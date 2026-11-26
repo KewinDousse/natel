@@ -208,8 +208,9 @@ jobs:
         run: pnpm e2e
         env:
           E2E_SERVER: ${{ matrix.server }}
-      # The demo build (ADR 025) needs no server: once is enough.
-      - if: env.TESTS == 'true' && matrix.server == 'radicale'
+      # The demo build (ADR 025) needs no server: once is enough, in a job
+      # whose suite is among the shortest, so it lengthens none of the longest.
+      - if: env.TESTS == 'true' && matrix.server == 'xandikos'
         run: pnpm e2e:demo
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
