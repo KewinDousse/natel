@@ -251,17 +251,17 @@ export function encodeVcard3Semicolons(): void {
 }
 
 /**
- * ical.js's vCard 3.0 `detectType` types every BDAY as date/date-time and
- * drops `VALUE=text`, so a free-text birthday ("circa 1987") throws when
- * hydrated, and a birthday held as written (ADR 064) is shown as the date
- * ical.js makes of its digits ("12 avril 1987" as the year 12). Retype such
- * properties as text so the card parses and the value round-trips. See
- * DECISIONS.md 012 and 064.
+ * ical.js types every BDAY as a date: date/date-time in a 3.0 card, whose
+ * `detectType` drops `VALUE=text`, date-and-or-time in any other card, which
+ * parseWithWrittenTypes reads with the 4.0 types (ADR 062). A free-text
+ * birthday ("circa 1987") then throws when hydrated, and a birthday held as
+ * written (ADR 064) is shown as the date ical.js makes of its digits
+ * ("12 avril 1987" as the year 12). Retype such properties as text so the card
+ * parses and the value round-trips. See DECISIONS.md 012 and 064.
  */
 export function retypeTextBirthdays(raw: RawComponent): void {
-  // ical.js reads a card with VERSION 2.1 or none with the 3.0 design.
   const codecs = (
-    versionOf(raw) === "4.0" ? ICAL.design.vcard.value : ICAL.design.vcard3.value
+    versionOf(raw) === "3.0" ? ICAL.design.vcard3.value : ICAL.design.vcard.value
   ) as Record<string, DateCodec | undefined>;
   for (const prop of raw.getAllProperties("bday")) {
     const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
