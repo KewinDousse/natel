@@ -90,6 +90,10 @@ properties Natel does not edit.
 - One edit on the phone in each DAVx⁵ group mode lost a group
   ([2026-11-23](device-checks/2026-11-23-android.md)); see
   [Groups edited on Android](#groups-edited-on-android).
+- With the book set to categories in Natel and DAVx⁵ in "groups are
+  per-contact categories" mode, a group made in Natel shows as a label,
+  and adding or removing a member syncs both ways
+  ([2026-11-27](device-checks/2026-11-27-android.md)).
 
 ### iPhone: Contacts and Safari
 
@@ -222,7 +226,8 @@ Address books: group cards for "groups are separate vCards", categories for
 "groups are per-contact categories"; see [Groups](#groups). Groups already
 stored in the other form stay in it, and Natel adds new members to them in
 that form, so they remain exposed to the loss above. Categories with
-"groups are per-contact categories" were not checked.
+"groups are per-contact categories" sync both ways
+([2026-11-27](device-checks/2026-11-27-android.md)).
 
 ### Photos rewritten by iPhone Contacts
 
