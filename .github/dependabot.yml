@@ -41,6 +41,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # PHP tags its release candidates like 8.6.0RC5, which Dependabot
+    # doesn't read as a pre-release; only final releases are tested.
+    ignore:
+      - dependency-name: php
+        versions: ["*RC*"]
 
   - package-ecosystem: npm
     directory: /
