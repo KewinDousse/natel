@@ -71,6 +71,11 @@ dedicated rules in `CONTRIBUTING.md`. The required **Changelog decision** check 
 applies to documentation and dependency changes. Release preparation is the
 validated exception that consumes notes instead of adding one.
 
+## Dependabot's change notes
+
+The **Changelog decision** check leaves the note optional on a pull request
+Dependabot opens (ADR 067).
+
 ## Stack — do not substitute
 
 - Vite, React 19, TypeScript `strict` + `noUncheckedIndexedAccess`

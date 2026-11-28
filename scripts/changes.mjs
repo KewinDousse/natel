@@ -295,8 +295,12 @@ export function verifyPrepared(version, ref = "HEAD") {
   return releaseNotes(changelog, version);
 }
 
-export function checkChanges(base) {
+// Dependabot's version bumps rarely change what users see; a note stays possible when one does.
+const dependabot = "dependabot[bot]";
+
+export function checkChanges(base, author = "") {
   const notes = fragments();
+  if (author === dependabot) return;
   const added = git(
     "diff",
     "--name-only",
@@ -326,16 +330,16 @@ export function checkChanges(base) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [command, value] = process.argv.slice(2);
+  const [command, value, author] = process.argv.slice(2);
   try {
-    if (command === "check") checkChanges(value);
+    if (command === "check") checkChanges(value, author);
     else if (command === "validate") fragments();
     else if (command === "notes")
       process.stdout.write(`${releaseNotes(readFileSync("CHANGELOG.md", "utf8"), value)}\n`);
     else if (command === "verify") process.stdout.write(`${verifyPrepared(value)}\n`);
     else
       throw new Error(
-        "Usage: node scripts/changes.mjs check BASE | validate | notes VERSION | verify VERSION",
+        "Usage: node scripts/changes.mjs check BASE [AUTHOR] | validate | notes VERSION | verify VERSION",
       );
   } catch (error) {
     // A stack trace would bury the note's diagnosis in the check's log.
