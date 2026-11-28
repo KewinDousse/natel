@@ -1,29 +1,33 @@
-# Weekly updates, grouped so each ecosystem opens one pull request a week at
-# most; a major npm version gets its own. Actions and base images are pinned
-# by digest, which Dependabot moves along with their version comments.
-# A release is proposed a week after it came out: a compromised one is
-# usually pulled by then. Security updates don't wait.
+# Monthly updates in two pull requests: the tooling (actions, base images and
+# e2e servers), whose updates rarely break, and npm, whose updates sometimes
+# do, so one doesn't hold up the other; a major npm version gets its own.
+# Actions and base images are pinned by digest, which Dependabot moves along
+# with their version comments. A release is proposed a week after it came out:
+# a compromised one is usually pulled by then. Security updates don't wait.
 version: 2
+multi-ecosystem-groups:
+  tooling:
+    schedule:
+      interval: monthly
+
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
-    groups:
-      actions:
-        patterns: ["*"]
+    multi-ecosystem-group: tooling
+    patterns: ["*"]
 
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
-    groups:
-      images:
-        patterns: ["*"]
+    multi-ecosystem-group: tooling
+    patterns: ["*"]
     # A new Node major is a deliberate move, made by hand once it is LTS:
     # Node 25+ drops corepack, which the Dockerfile enables.
     ignore:
@@ -34,13 +38,14 @@ updates:
       - dependency-name: alpine
         update-types: ["version-update:semver-minor"]
 
-  # Apart, so a PHP update Baïkal can't take doesn't hold up the images above.
   - package-ecosystem: docker
     directory: /tests/e2e/baikal
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
+    multi-ecosystem-group: tooling
+    patterns: ["*"]
     # PHP's release candidates (8.6.0RC5) only come with a new minor or
     # major, and no ignore condition matches them alone, so those PHP
     # versions are moved by hand.
@@ -48,22 +53,21 @@ updates:
       - dependency-name: php
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
+  - package-ecosystem: pip
+    directory: /tests/e2e
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    multi-ecosystem-group: tooling
+    patterns: ["*"]
+
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     groups:
       npm:
         update-types: [minor, patch]
-
-  - package-ecosystem: pip
-    directory: /tests/e2e
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    groups:
-      e2e-servers:
-        patterns: ["*"]

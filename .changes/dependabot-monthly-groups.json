@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Have Dependabot open its updates monthly, in one pull request for the tooling and one for npm. Contributor tooling only, with no effect on Natel."
+}
