@@ -237,14 +237,11 @@ describe("group failures and conflicts", () => {
     expect(mocks.updateCard).toHaveBeenCalledTimes(1);
   });
 
-  it("carries a CATEGORIES removal onto the fresh card when overwriting the contact", async () => {
+  it("carries a CATEGORIES removal onto the fresh card when merging the contact", async () => {
     mocks.updateCard.mockRejectedValueOnce(new DavError("412", "CONFLICT"));
     await renderEdit(ADA);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /Retirer de «\s?Travail\s?»/ }));
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await screen.findByRole("button", { name: "Écraser avec ma version" });
-
     cards[ADA] = card([
       "UID:ada",
       "FN:Ada Lovelace",
@@ -252,7 +249,8 @@ describe("group failures and conflicts", () => {
       "CATEGORIES:Travail,Club",
       "NOTE:changed elsewhere",
     ]);
-    await user.click(screen.getByRole("button", { name: "Écraser avec ma version" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await user.click(await screen.findByRole("button", { name: "Enregistrer la fusion" }));
     await screen.findByText("Enregistré");
     const text = mocks.updateCard.mock.calls[1]?.[3] as string;
     expect(text).toContain("NOTE:changed elsewhere");
@@ -361,13 +359,10 @@ describe("a group stored only as CATEGORIES (ADR 052, rule 1)", () => {
     expect(groupInput()).toHaveProperty("value", "");
   });
 
-  it("carries the CATEGORIES value onto the fresh card when overwriting the contact", async () => {
+  it("carries the CATEGORIES value onto the fresh card when merging the contact", async () => {
     mocks.updateCard.mockRejectedValueOnce(new DavError("412", "CONFLICT"));
     await renderEdit(ADA);
     const user = await addGroup("Club");
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await screen.findByRole("button", { name: "Écraser avec ma version" });
-
     cards[ADA] = card([
       "UID:ada",
       "FN:Ada Lovelace",
@@ -375,7 +370,8 @@ describe("a group stored only as CATEGORIES (ADR 052, rule 1)", () => {
       "CATEGORIES:Travail,Lecture",
       "NOTE:changed elsewhere",
     ]);
-    await user.click(screen.getByRole("button", { name: "Écraser avec ma version" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await user.click(await screen.findByRole("button", { name: "Enregistrer la fusion" }));
     await screen.findByText("Enregistré");
     const text = mocks.updateCard.mock.calls[1]?.[3] as string;
     expect(text).toContain("NOTE:changed elsewhere");
@@ -384,10 +380,10 @@ describe("a group stored only as CATEGORIES (ADR 052, rule 1)", () => {
   });
 });
 
-describe("Écraser on the contact, then a failed group", () => {
+describe("A merge on the contact, then a failed group", () => {
   const ADA = `${BOOK.href}ada.vcf`;
 
-  it("keeps what the overwrite took from the server when the group is retried", async () => {
+  it("keeps what the merge took from the server when the group is retried", async () => {
     cards[ADA] = card(["UID:ada", "FN:Ada Lovelace", "N:Lovelace;Ada;;;", "CATEGORIES:Travail"]);
     mocks.updateCard.mockRejectedValueOnce(new DavError("412", "CONFLICT"));
     mocks.createCard.mockRejectedValueOnce(new DavError("offline", "NETWORK"));
@@ -396,9 +392,6 @@ describe("Écraser on the contact, then a failed group", () => {
     await user.click(screen.getByRole("button", { name: /Retirer de «\s?Travail\s?»/ }));
     await user.type(groupInput(), "Club{Enter}");
     await chooseFormat(user, "cards");
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await screen.findByRole("button", { name: "Écraser avec ma version" });
-
     cards[ADA] = card([
       "UID:ada",
       "FN:Ada Lovelace",
@@ -406,7 +399,8 @@ describe("Écraser on the contact, then a failed group", () => {
       "CATEGORIES:Travail",
       "NOTE:changed elsewhere",
     ]);
-    await user.click(screen.getByRole("button", { name: "Écraser avec ma version" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await user.click(await screen.findByRole("button", { name: "Enregistrer la fusion" }));
     await screen.findByText(/ces groupes n’ont pas été mis à jour/);
     expect(mocks.updateCard.mock.calls[1]?.[3]).toContain("NOTE:changed elsewhere");
 

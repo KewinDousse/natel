@@ -178,14 +178,13 @@ byte-equal where the library allows it.
    made since, becomes the cache and the next edit's base. An ETag read on
    its own is never paired with the text sent: it may name that other
    change, and the next save would write over it.
-4. `412` → read the card again, then show the conflict
-   ([DESIGN.md](DESIGN.md#states)): reloading takes the server version,
-   overwriting refetches for a fresh ETag and applies only the fields the
-   user changed (ADR 013). Overwriting is offered only while the phone,
-   e-mail and address lists the user changed are as read (ADR 038). Never
-   auto-merge in v0.x.
-5. Delete: `DELETE` with `If-Match`. `412` → the same conflict, with reload
-   only.
+4. `412` → read the card again, then let the user pick what to keep and
+   confirm it ([DESIGN.md](DESIGN.md#states), ADR 065): the merge (ADR 013,
+   refused under ADR 038), the user's version, or the other version, which
+   writes nothing. Both writing outcomes go onto the card read again with
+   `If-Match` on its ETag. Nothing is written before the user confirms.
+5. Delete: `DELETE` with `If-Match`. `412` → a conflict in the bottom bar,
+   with reload only.
 
 ## Authentication
 

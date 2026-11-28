@@ -1,8 +1,9 @@
 /**
  * useRefetchCard — fetches a fresh copy of a single vCard from the server.
  *
- * Used after a 412, to compare the lists the user changed with the card's
- * (ADR 038), and by the overwrite to obtain a fresh ETag before the PUT.
+ * Used after a 412 on saving (ADR 065): the conflict dialog compares the card
+ * read again with the version edited, and its writing outcomes go onto it,
+ * with its ETag.
  * Throws DavError on network/auth failures.
  */
 import { fetchCard } from "@/dav";

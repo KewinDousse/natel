@@ -3,14 +3,7 @@ import { useI18n } from "@/i18n/react";
 import type { ContactDraft } from "@/lib/contact-edit";
 import type { DraftAction } from "@/lib/draft-reducer";
 import { EditRow } from "./contact-editor-parts";
-import {
-  AddFieldButton,
-  appleLabelText,
-  kindLabelKey,
-  RemoveButton,
-  Section,
-  TypeSelect,
-} from "./contact-fields";
+import { AddFieldButton, kindText, RemoveButton, Section, TypeSelect } from "./contact-fields";
 import { fieldClass } from "./ui/button";
 import { PhoneIcon } from "./ui/icons";
 
@@ -54,7 +47,7 @@ export function ContactEditorPhones({
               type="tel"
               inputMode="tel"
               autoComplete="tel"
-              aria-label={`${t("label_tel")} (${field.type === "label" ? appleLabelText(field._orig.label ?? "", t) : t(kindLabelKey(field.type))})`}
+              aria-label={`${t("label_tel")} (${kindText(field.type, field._orig.label, t)})`}
               value={field.value}
               onChange={(e) => dispatch({ type: "SET_TEL", index: i, value: e.target.value })}
               className={fieldClass("h-11 tabular")}

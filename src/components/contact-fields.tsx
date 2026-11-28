@@ -6,7 +6,13 @@
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
-import { type AddressKind, appleBuiltInOf, type Kind, kindOf } from "@/lib/contact-edit";
+import {
+  type AddressKind,
+  appleBuiltInOf,
+  type FieldKind,
+  type Kind,
+  kindOf,
+} from "@/lib/contact-edit";
 import { cn } from "@/lib/utils";
 import { buttonClass, FOCUS_RING, fieldClass } from "./ui/button";
 import { CopyIcon, PencilIcon, PlusIcon, TrashIcon } from "./ui/icons";
@@ -60,6 +66,15 @@ export function appleLabelText(label: string, t: (key: TranslationKey) => string
   const name = builtIn.toLowerCase();
   const key = Object.hasOwn(APPLE_LABELS, name) ? APPLE_LABELS[name] : undefined;
   return key === undefined ? builtIn : t(key);
+}
+
+/** A row's type as read: an Apple label's text, else its kind's name. */
+export function kindText(
+  kind: FieldKind,
+  label: string | undefined,
+  t: (key: TranslationKey) => string,
+): string {
+  return kind === "label" ? appleLabelText(label ?? "", t) : t(kindLabelKey(kind));
 }
 
 /** What a phone can be, and what an e-mail or an address can be. */

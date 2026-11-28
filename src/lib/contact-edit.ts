@@ -13,8 +13,17 @@ import type {
   VCardAddressField,
   VCardBirthdayField,
 } from "@/model/contact";
-import { type ContactList, changedLists, savedLabelOf, writesAddress } from "@/vcard";
+import {
+  type ContactList,
+  changedLists,
+  samePhotos,
+  sameVersion,
+  savedLabelOf,
+  takeProperties,
+  writesAddress,
+} from "@/vcard";
 import { isUri, websiteUri } from "./contact-links";
+import type { SortBy } from "./contact-list";
 
 // ---------------------------------------------------------------------------
 // Draft type — the shape the UI works with during editing
@@ -223,7 +232,8 @@ export function parseBirthdayPart(value: string): number | null {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
 }
 
-function fromDraftBirthday(bday: DraftBirthday): VCardBirthdayField {
+/** A birthday as typed, parsed as the save reads it. */
+export function fromDraftBirthday(bday: DraftBirthday): VCardBirthdayField {
   return {
     source: bday.source,
     valueType: bday.valueType,
@@ -337,58 +347,247 @@ export function isDirty(dirty: DirtyFields): boolean {
 // Conflict summary
 // ---------------------------------------------------------------------------
 
-/**
- * The contact page's sections a conflict names, in the form's order, by the
- * draft fields they hold. Not the photo: a card is always read with it
- * unchanged, so it never differs.
- */
-const SECTIONS = {
-  name: ["family", "given"],
-  org: ["org"],
-  title: ["title"],
-  tel: ["tel"],
-  email: ["email"],
-  adr: ["adr"],
-  bday: ["bday"],
-  url: ["url", "urlType"],
-  nickname: ["nickname"],
-  note: ["note"],
-} satisfies Record<string, (keyof DirtyFields)[]>;
-
-export type ContactSection = keyof typeof SECTIONS;
+/** The draft fields a conflict compares, in the form's order. */
+const CONFLICT_FIELDS = [
+  "given",
+  "family",
+  "org",
+  "title",
+  "tel",
+  "email",
+  "adr",
+  "bday",
+  "url",
+  "urlType",
+  "nickname",
+  "photo",
+  "note",
+] as const satisfies readonly (keyof DirtyFields)[];
+export type ConflictFieldName = (typeof CONFLICT_FIELDS)[number];
 
 const LISTS: ContactList[] = ["tel", "email", "adr"];
 
-/** The sections holding a dirty field, in the form's order. */
-export function dirtySections(dirty: DirtyFields): ContactSection[] {
-  return (Object.keys(SECTIONS) as ContactSection[]).filter((section) =>
-    SECTIONS[section].some((field) => dirty[field]),
-  );
+/** What a writing outcome knows when it decides to take a property back. */
+type TakeBack = {
+  /** The outcome keeps the draft's value of the field. */
+  keeps: boolean;
+  mine: boolean;
+  draft: ContactDraft;
+  conflict: CardConflict;
+};
+
+/** How a conflict treats one field, read by the write and the window alike (ADR 065). */
+type ConflictFieldRule = {
+  /** Another client's change the form's values can't show, told apart on the cards. */
+  changedOnCards?: (base: Contact, fetched: Contact) => boolean;
+  /** That change can read the same in the window, though an outcome replaces it. */
+  readsSame?: true;
+  /**
+   * The property an outcome takes back from the version edited, so the draft
+   * lands on it as a plain save would, and when.
+   */
+  takeBack?: { property: string; when: (take: TakeBack) => boolean };
+  /** Kept along with the website: without one, neither side is kept. */
+  goesWithUrl?: true;
+};
+
+const listChanged =
+  (list: ContactList) =>
+  (base: Contact, fetched: Contact): boolean =>
+    changedLists(base, fetched, [list]).length > 0;
+
+/** Rows land by position: on another client's phones or e-mails, they'd take its labels. */
+const takeListBack = (list: ContactList) => ({
+  property: list,
+  when: ({ keeps, conflict }: TakeBack) => keeps && conflict.listsElsewhere.includes(list),
+});
+
+const CONFLICT_RULES: Record<ConflictFieldName, ConflictFieldRule> = {
+  given: {},
+  family: {},
+  org: {},
+  title: {},
+  tel: { changedOnCards: listChanged("tel"), readsSame: true, takeBack: takeListBack("tel") },
+  email: { changedOnCards: listChanged("email"), readsSame: true, takeBack: takeListBack("email") },
+  // Addresses find their own property, as on an overwrite (ADR 036).
+  adr: { changedOnCards: listChanged("adr"), readsSame: true },
+  bday: {
+    // The draft has no parts for a birthday held as text: its text tells them apart.
+    changedOnCards: (base, fetched) => birthdayText(base) !== birthdayText(fetched),
+    // A birthday emptied, absent or held as text has no parts to tell it from the other one.
+    takeBack: {
+      property: "bday",
+      when: ({ keeps, conflict }) => keeps && conflict.changed.has("bday"),
+    },
+  },
+  url: {},
+  urlType: {
+    // The form can't show an Apple label's text: the cards tell it apart.
+    changedOnCards: (base, fetched) =>
+      base.fields.urlField?.label !== fetched.fields.urlField?.label,
+    readsSame: true,
+    // The form can't pick a label, so the merge always keeps the other version's.
+    // With none edited, the draft's empty website removes only the first, as a plain save does.
+    takeBack: {
+      property: "url",
+      when: ({ mine, conflict }) =>
+        mine && conflict.changed.has("urlType") && conflict.base.fields.urlField !== undefined,
+    },
+    goesWithUrl: true,
+  },
+  nickname: {},
+  photo: {
+    // A card is always read with its photo unchanged: the cards tell it apart.
+    changedOnCards: (base, fetched) => !samePhotos(base, fetched),
+    readsSame: true,
+    takeBack: {
+      property: "photo",
+      when: ({ keeps, draft, conflict }) =>
+        keeps && draft.photo.kind === "unchanged" && conflict.changed.has("photo"),
+    },
+  },
+  note: {},
+};
+
+/** The name's parts in the order the form shows them, which follows the list's sort. */
+export function nameOrderOf(
+  sortBy: SortBy,
+): readonly ["given", "family"] | readonly ["family", "given"] {
+  return sortBy === "given" ? ["given", "family"] : ["family", "given"];
 }
 
-/** What a 412 found on the card read again. Nothing is merged. */
+/** A 412's outcomes, once the card is read again (ADR 065). */
+export type ConflictOutcome = "merge" | "mine" | "theirs";
+
+/** What a 412 on saving found on the card read again (ADR 065). Nothing is written yet. */
 export type CardConflict = {
-  /** The lists changed on both sides (ADR 038), empty when overwriting is offered. */
-  lists: ContactList[];
-  /** The other sections changed elsewhere, in the form's order. */
-  elsewhere: ContactSection[];
+  /** The version edited. */
+  base: Contact;
+  /** The card read again: the writing outcomes go onto it, with its ETag. */
+  fetched: Contact;
+  theirs: ContactDraft;
+  /** The lists changed elsewhere, compared as ADR 038 does. */
+  listsElsewhere: ContactList[];
+  /** The fields changed elsewhere. */
+  changed: Set<ConflictFieldName>;
+  sameVersion: boolean;
 };
 
 /**
  * How `fetched`, the card read again after a 412, differs from `base`, the
  * one the draft was built from.
  */
-export function cardConflict(base: Contact, fetched: Contact, dirty: DirtyFields): CardConflict {
-  const lists = changedLists(
+export function cardConflict(base: Contact, fetched: Contact): CardConflict {
+  const theirs = draftOf(fetched);
+  const diff = dirtyDiff(base, theirs);
+  const onCards = CONFLICT_FIELDS.filter((field) =>
+    CONFLICT_RULES[field].changedOnCards?.(base, fetched),
+  );
+  const changed = new Set<ConflictFieldName>([
+    ...CONFLICT_FIELDS.filter((field) => diff[field]),
+    ...onCards,
+  ]);
+  const listsElsewhere = LISTS.filter((list) => onCards.includes(list));
+  return {
     base,
     fetched,
-    LISTS.filter((list) => dirty[list]),
-  );
-  const changed = dirtySections(dirtyDiff(base, draftOf(fetched)));
-  return {
-    lists,
-    elsewhere: changed.filter((section) => !lists.includes(section as ContactList)),
+    theirs,
+    listsElsewhere,
+    changed,
+    sameVersion: sameVersion(base, fetched),
   };
+}
+
+function birthdayText({ fields: { bday } }: Contact): string | undefined {
+  return bday?.valueType === "text" ? bday.source : undefined;
+}
+
+/** A field changed on one side at least, and whether the draft changed it. */
+export type ConflictRow = { field: ConflictFieldName; edited: boolean };
+
+/** What the conflict window shows for the draft's changes. */
+export type ConflictChoice = {
+  /** The fields changed here or elsewhere, in the form's order. */
+  rows: ConflictRow[];
+  /** The lists changed on both sides (ADR 038): the merge isn't offered. */
+  lists: ContactList[];
+  offered: Record<ConflictOutcome, boolean>;
+  /** The outcome checked first: the merge, else the user's version. */
+  initial: ConflictOutcome;
+};
+
+/** The choice `conflict` offers for the draft's changes. The name parts follow `sortBy`. */
+export function conflictChoice(
+  conflict: CardConflict,
+  dirty: DirtyFields,
+  sortBy: SortBy,
+): ConflictChoice {
+  const fields = [
+    ...nameOrderOf(sortBy),
+    ...CONFLICT_FIELDS.filter((field) => field !== "given" && field !== "family"),
+  ];
+  const rows = fields
+    .filter((field) => dirty[field] || conflict.changed.has(field))
+    .map((field) => ({ field, edited: dirty[field] }));
+  const lists = conflict.listsElsewhere.filter((list) => dirty[list]);
+  const offered = { merge: lists.length === 0, mine: conflict.sameVersion, theirs: true };
+  return {
+    rows,
+    lists,
+    offered,
+    initial: offered.merge ? "merge" : offered.mine ? "mine" : "theirs",
+  };
+}
+
+/** Whether `outcome` keeps the draft's value of `row`, or the other version's. */
+export function keepsDraft(row: ConflictRow, outcome: ConflictOutcome): boolean {
+  return outcome === "mine" || (outcome === "merge" && row.edited);
+}
+
+/** Whether an outcome can replace `field` with another client's version that reads the same. */
+export function replacedUnseen(field: ConflictFieldName, conflict: CardConflict): boolean {
+  return CONFLICT_RULES[field].readsSame === true && conflict.changed.has(field);
+}
+
+/** The side of `row` that `outcome` keeps, or none when it keeps nothing there. */
+export function keptSide(
+  row: ConflictRow,
+  outcome: ConflictOutcome,
+  choice: ConflictChoice,
+  conflict: CardConflict,
+  draft: ContactDraft,
+): "mine" | "theirs" | null {
+  if (CONFLICT_RULES[row.field].goesWithUrl) {
+    const urlRow = choice.rows.find(({ field }) => field === "url");
+    const url =
+      urlRow === undefined || keepsDraft(urlRow, outcome) ? draft.url : conflict.theirs.url;
+    if (url.trim().length === 0) return null;
+  }
+  return keepsDraft(row, outcome) ? "mine" : "theirs";
+}
+
+/**
+ * The card a writing outcome puts onto the card read again, a copy of it.
+ * The merge (ADR 013) takes the fields the draft changed. Keeping the
+ * user's version takes every field the form edits. The properties
+ * `CONFLICT_RULES` takes back come from the version edited first.
+ */
+export function conflictCard(
+  conflict: CardConflict,
+  outcome: Exclude<ConflictOutcome, "theirs">,
+  draft: ContactDraft,
+  dirty: DirtyFields,
+): Contact {
+  const mine = outcome === "mine";
+  const only: DirtyFields = { ...dirty };
+  const names: string[] = [];
+  for (const field of CONFLICT_FIELDS) {
+    const keeps = keepsDraft({ field, edited: dirty[field] }, outcome);
+    only[field] = keeps;
+    const take = CONFLICT_RULES[field].takeBack;
+    if (take?.when({ keeps, mine, draft, conflict })) names.push(take.property);
+  }
+  return applyDraft(takeProperties(conflict.fetched, conflict.base, names), draft, only);
 }
 
 // ---------------------------------------------------------------------------
@@ -434,45 +633,52 @@ export function validateDraft(draft: ContactDraft, dirty?: DirtyFields): Validat
     errors.url = "field_url_invalid";
   }
 
-  // BDAY day/month/year ranges and NaN guards
-  if (draft.bday) {
-    const { year, month, day } = fromDraftBirthday(draft.bday);
-    if (month !== null) {
-      if (!Number.isInteger(month) || month < 1 || month > 12) {
-        errors.bday_month = "field_bday_month";
-      }
-    }
-    if (day !== null) {
-      if (!Number.isInteger(day) || day < 1 || day > 31) {
-        errors.bday_day = "field_bday_day";
-      }
-    }
-    if (year !== null) {
-      if (!Number.isInteger(year) || year < 1) {
-        errors.bday_year = "field_bday_year";
-      }
-    }
-    // Day requires month
-    if (day !== null && month === null) {
+  if (draft.bday) Object.assign(errors, birthdayErrors(draft.bday, dirty?.bday ?? true));
+
+  return errors;
+}
+
+/**
+ * A birthday's day/month/year range and NaN errors. A day its month doesn't
+ * have counts only when `edited`.
+ */
+export function birthdayErrors(bday: DraftBirthday, edited: boolean): ValidationErrors {
+  const errors: ValidationErrors = {};
+  const { year, month, day } = fromDraftBirthday(bday);
+  if (month !== null) {
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
       errors.bday_month = "field_bday_month";
     }
-    // Month requires year or day — a lone month is not representable in RFC 6350
-    if (month !== null && year === null && day === null) {
-      errors.bday_month = "field_bday_month";
-    }
-    if (
-      (dirty?.bday ?? true) &&
-      errors.bday_day === undefined &&
-      errors.bday_month === undefined &&
-      errors.bday_year === undefined &&
-      day !== null &&
-      month !== null &&
-      day > daysInMonth(month, year)
-    ) {
+  }
+  if (day !== null) {
+    if (!Number.isInteger(day) || day < 1 || day > 31) {
       errors.bday_day = "field_bday_day";
     }
   }
-
+  if (year !== null) {
+    if (!Number.isInteger(year) || year < 1) {
+      errors.bday_year = "field_bday_year";
+    }
+  }
+  // Day requires month
+  if (day !== null && month === null) {
+    errors.bday_month = "field_bday_month";
+  }
+  // Month requires year or day — a lone month is not representable in RFC 6350
+  if (month !== null && year === null && day === null) {
+    errors.bday_month = "field_bday_month";
+  }
+  if (
+    edited &&
+    errors.bday_day === undefined &&
+    errors.bday_month === undefined &&
+    errors.bday_year === undefined &&
+    day !== null &&
+    month !== null &&
+    day > daysInMonth(month, year)
+  ) {
+    errors.bday_day = "field_bday_day";
+  }
   return errors;
 }
 

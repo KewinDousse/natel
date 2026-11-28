@@ -4,14 +4,7 @@ import type { TranslationKey } from "@/i18n/setup";
 import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
 import type { DraftAction } from "@/lib/draft-reducer";
 import { EditRow, ErrorText } from "./contact-editor-parts";
-import {
-  AddFieldButton,
-  appleLabelText,
-  kindLabelKey,
-  RemoveButton,
-  Section,
-  TypeSelect,
-} from "./contact-fields";
+import { AddFieldButton, kindText, RemoveButton, Section, TypeSelect } from "./contact-fields";
 import { fieldClass } from "./ui/button";
 import { MailIcon } from "./ui/icons";
 
@@ -64,7 +57,7 @@ export function ContactEditorEmails({
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                aria-label={`${t("label_email")} (${field.type === "label" ? appleLabelText(field._orig.label ?? "", t) : t(kindLabelKey(field.type))})`}
+                aria-label={`${t("label_email")} (${kindText(field.type, field._orig.label, t)})`}
                 value={field.value}
                 onChange={(e) => dispatch({ type: "SET_EMAIL", index: i, value: e.target.value })}
                 onBlur={onBlurValidate}

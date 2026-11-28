@@ -210,9 +210,9 @@ export function moveToFreeGroup(raw: RawComponent, prop: RawProperty): string {
   return to;
 }
 
-/** The first `itemN` group no property of the card uses, as Apple names them. */
-function freeGroup(raw: RawComponent): string {
-  const used = new Set(raw.getAllProperties().map(groupOf));
+/** The first `itemN` group no property of these cards uses, as Apple names them. */
+export function freeGroup(...raws: RawComponent[]): string {
+  const used = new Set(raws.flatMap((raw) => raw.getAllProperties().map(groupOf)));
   let n = 1;
   while (used.has(`item${n}`)) n++;
   return `item${n}`;

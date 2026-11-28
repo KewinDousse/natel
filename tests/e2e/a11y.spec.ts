@@ -181,7 +181,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       // Another client changes the card before this one saves.
       await putCard("ada", ADA.replace("ORG:Analytical Engines", "ORG:Difference Engines"));
       await page.getByRole("button", { name: "Save" }).click();
-      await expect(page.getByText("This contact was modified elsewhere.")).toBeVisible();
+      await expect(
+        page.getByRole("dialog", {
+          name: "This contact changed elsewhere while you were editing it",
+        }),
+      ).toBeVisible();
       await expectNoViolations(page, "conflict");
     });
 

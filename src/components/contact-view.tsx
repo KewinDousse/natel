@@ -15,6 +15,7 @@ import {
   orderedNameOf,
   primaryNumberOf,
 } from "@/lib/contact-list";
+import { addressLinesOf } from "@/lib/format-address";
 import { ageOf, birthdayCopyText, birthdayDateTime, formatBirthday } from "@/lib/format-birthday";
 import { cardDateTime, formatCardDate } from "@/lib/format-card-date";
 import { formatPhone } from "@/lib/format-phone";
@@ -32,7 +33,6 @@ import {
   orgOf,
   revisionOf,
   typeValuesOf,
-  type VCardAddress,
 } from "@/vcard";
 import { CopyButton, SectionEditButton, TypeLabel } from "./contact-fields";
 import { ReadingRow as Row, ReadingSection as Section } from "./contact-reading-fields";
@@ -401,18 +401,6 @@ function keyed<T>(items: readonly T[], keyOf: (item: T) => string): [string, T][
 
 function fieldKey(field: { value: string; params?: unknown }): string {
   return `${field.value}\u0000${JSON.stringify(field.params ?? {})}`;
-}
-
-/** An address as it is written on an envelope: what the card has, line by line. */
-export function addressLinesOf(address: VCardAddress): string[] {
-  return [
-    address.poBox,
-    address.extended,
-    address.street,
-    [address.postalCode, address.locality].filter((part) => part.length > 0).join(" "),
-    address.region,
-    address.country,
-  ].filter((line) => line.trim().length > 0);
 }
 
 function AddressBlock({ lines }: { lines: string[] }) {

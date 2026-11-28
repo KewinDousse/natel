@@ -1,0 +1,4 @@
+{
+  "type": "Changed",
+  "text": "When a contact was changed elsewhere while you edited it, Natel now shows your version and the other one field by field and lets you merge them, keep yours or keep the other, saving nothing until you confirm."
+}

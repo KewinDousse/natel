@@ -16,12 +16,14 @@ import {
   appleLabelOf,
   appleLabelProperty,
   dropAppleLabel,
+  freeGroup,
   groupOf,
   labelledField,
   nValueToStruct,
   propertyToField,
   replacePropertiesInPlace,
   valueText,
+  versionOf,
 } from "./fields";
 import {
   decodeEscapedSemicolons,
@@ -188,20 +190,119 @@ export type ContactList = "tel" | "email" | "adr";
  * (ADR 038).
  */
 export function changedLists(read: Contact, fetched: Contact, lists: ContactList[]): ContactList[] {
-  const listOf = (contact: Contact, name: ContactList) =>
-    JSON.stringify(
-      contact.raw.getAllProperties(name).map((prop) => {
-        const group = groupOf(prop);
-        const companions = contact.raw
-          .getAllProperties()
-          .filter(
-            (other) =>
-              COMPANIONS.includes(other.name) && group !== undefined && groupOf(other) === group,
-          );
-        return [prop.toJSON(), ...companions.map((other) => other.toJSON())];
-      }),
-    );
-  return lists.filter((name) => listOf(read, name) !== listOf(fetched, name));
+  return lists.filter((name) => propertiesKey(read, name) !== propertiesKey(fetched, name));
+}
+
+/** True when both cards hold the same `PHOTO` properties, as written. */
+export function samePhotos(a: Contact, b: Contact): boolean {
+  return propertiesKey(a, "photo") === propertiesKey(b, "photo");
+}
+
+/** A card's `name` properties as written, each with its group's `X-ABLABEL` and `X-ABADR`. */
+function propertiesKey(contact: Contact, name: string): string {
+  return JSON.stringify(
+    contact.raw.getAllProperties(name).map((prop) => {
+      const group = groupOf(prop);
+      const companions = contact.raw
+        .getAllProperties()
+        .filter(
+          (other) =>
+            COMPANIONS.includes(other.name) && group !== undefined && groupOf(other) === group,
+        );
+      return [prop.toJSON(), ...companions.map((other) => other.toJSON())];
+    }),
+  );
+}
+
+/**
+ * True when both cards are read with the same types: the same `VERSION` 3.0
+ * or 4.0, or neither, as with 2.1 or no `VERSION` (ADR 062).
+ */
+export function sameVersion(a: Contact, b: Contact): boolean {
+  return versionOf(a.raw) === versionOf(b.raw);
+}
+
+/**
+ * A copy of `card` holding the properties `names` of `from`, an earlier
+ * version of the same card, in place of its own, so a draft built from `from`
+ * lands on them as a plain save would (ADR 065, a conflict outcome that
+ * keeps the user's value).
+ *
+ * - A property taken brings its group, with the group's `X-ABLABEL` and `X-ABADR`.
+ * - Another property of `card` in that group stays in it when `from` holds it there too.
+ * - Otherwise it moves to a free group, with its own labels.
+ * - Labels left in a group with no property go.
+ * - Of a property the contact page shows once, only the first is taken; the card's others follow it.
+ * - Neither card is changed.
+ */
+export function takeProperties(card: Contact, from: Contact, names: string[]): Contact {
+  const { raw } = parse(card.raw.toString(), card.href, card.etag);
+  const inGroup = (component: RawComponent, group: string) =>
+    component.getAllProperties().filter((prop) => groupOf(prop) === group);
+  // Shared by every name: a group one of them already brought is not moved again.
+  const groups = new Set<string>();
+  for (const name of names) {
+    const own = raw.getAllProperties(name);
+    const once = SHOWN_FIRST.has(name);
+    const rest = once ? own.slice(1) : [];
+    for (const prop of once ? own.slice(0, 1) : own) {
+      const group = groupOf(prop);
+      raw.removeProperty(prop);
+      if (group === undefined) continue;
+      const left = inGroup(raw, group);
+      // The last property of a group takes its companions with it.
+      if (left.every((other) => COMPANIONS.includes(other.name))) {
+        for (const companion of left) raw.removeProperty(companion);
+      }
+    }
+    const taking = from.raw.getAllProperties(name);
+    for (const prop of once ? taking.slice(0, 1) : taking) {
+      const group = groupOf(prop);
+      const first = group !== undefined && !groups.has(group);
+      if (first) {
+        groups.add(group);
+        const held = inGroup(raw, group);
+        const fromHeld = new Set(inGroup(from.raw, group).map(ungroupedJCal));
+        const others = held.filter((other) => !COMPANIONS.includes(other.name));
+        if (others.every((other) => fromHeld.has(ungroupedJCal(other)))) {
+          // The same group in both cards: what it holds stays, under `from`'s labels.
+          for (const other of held) {
+            if (COMPANIONS.includes(other.name)) raw.removeProperty(other);
+          }
+        } else {
+          const to = freeGroup(raw, from.raw);
+          for (const other of held) other.setParameter("group", to);
+        }
+      }
+      raw.addProperty(copyOf(prop));
+      if (first) {
+        for (const companion of inGroup(from.raw, group)) {
+          if (COMPANIONS.includes(companion.name)) raw.addProperty(copyOf(companion));
+        }
+      }
+    }
+    // Moved to the end, the property taken stays the first the page reads.
+    for (const prop of rest) {
+      raw.removeProperty(prop);
+      raw.addProperty(prop);
+    }
+  }
+  return parse(raw.toString(), card.href, card.etag);
+}
+
+/** A property's jCal without its group, to tell the same property in two cards. */
+function ungroupedJCal(prop: RawProperty): string {
+  // The jCal, not the line: a detached property would print with the iCalendar
+  // design set, which throws on a multi-valued parameter such as TYPE=CELL,VOICE.
+  const [name, params, ...rest] = prop.toJSON() as [string, Record<string, unknown>, ...unknown[]];
+  const { group: _group, ...others } = params;
+  return JSON.stringify([name, others, ...rest]);
+}
+
+/** A detached copy: a property belongs to one component, and the source card stays as it is. */
+function copyOf(prop: RawProperty): ICAL.Property {
+  // A property's toJSON is its jCal array.
+  return new ICAL.Property(structuredClone(prop.toJSON()) as unknown[]);
 }
 
 /**

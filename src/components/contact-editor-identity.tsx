@@ -2,7 +2,7 @@ import type { Dispatch } from "react";
 import { useId } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
-import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
+import { type ContactDraft, nameOrderOf, type ValidationErrors } from "@/lib/contact-edit";
 import type { DraftAction } from "@/lib/draft-reducer";
 import { usePreferences } from "@/store/preferences";
 import { Field } from "./contact-editor-parts";
@@ -23,8 +23,7 @@ export function ContactEditorIdentity({
   const nameErrorId = useId();
   const nameInvalid = errors.name !== undefined;
   const sortBy = usePreferences((state) => state.sortBy);
-  const nameOrder =
-    sortBy === "given" ? (["given", "family"] as const) : (["family", "given"] as const);
+  const nameOrder = nameOrderOf(sortBy);
   return (
     <div className="mt-5 grid grid-cols-2 gap-3">
       {nameOrder.map((part) => (

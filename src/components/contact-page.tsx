@@ -19,10 +19,12 @@ import {
   applyDraft,
   buildDraft,
   type CardConflict,
+  type ConflictOutcome,
   type ContactDraft,
   cardConflict,
+  conflictCard,
+  conflictChoice,
   dirtyDiff,
-  dirtySections,
   isDirty,
   isValid,
   rebaseDraft,
@@ -69,6 +71,7 @@ import {
   removeCategory,
   unshownPropertiesOf,
 } from "@/vcard";
+import { ConflictDialog } from "./conflict-dialog";
 import { ConfirmDialog, UnshownPropertiesDialog } from "./contact-dialogs";
 import { ContactEditBar } from "./contact-edit-bar";
 import { ContactEditor } from "./contact-editor";
@@ -82,13 +85,6 @@ import { useToast } from "./ui/toast";
 import { writeErrorText } from "./write-error";
 
 const NO_GROUPS: BookGroupFormats = { cards: new Set(), categories: new Set(), complete: true };
-
-/** Lists the overwrite found changed elsewhere since they were read (ADR 038). */
-class ListsConflict extends Error {
-  constructor(readonly conflict: CardConflict) {
-    super("Lists changed elsewhere");
-  }
-}
 
 type ContactPageProps = {
   /** Contacts of the selected book; undefined while the book is loading. */
@@ -259,7 +255,9 @@ function ContactFiche({
   const [errors, setErrors] = useState<ValidationErrors>({});
   // Fields the last save attempt found to correct, for the bottom bar.
   const [invalidCount, setInvalidCount] = useState(0);
-  const [conflict, setConflict] = useState<CardConflict | null>(null);
+  // A save's 412 (ADR 065): the card read again, and a key that opens a new
+  // window for each one.
+  const [conflict, setConflict] = useState<{ card: CardConflict; key: number } | null>(null);
   // A 412 on delete or move: only reloading makes sense, there is no version
   // to push. The value picks the hint.
   const [deleteConflict, setDeleteConflict] = useState<"delete" | "move" | null>(null);
@@ -335,6 +333,11 @@ function ContactFiche({
 
   const dirty = useMemo(() => dirtyDiff(editBase, draft), [editBase, draft]);
   const hasChanges = isDirty(dirty) || hasGroupChanges(delta);
+  const sortBy = usePreferences((state) => state.sortBy);
+  const choice = useMemo(
+    () => (conflict ? conflictChoice(conflict.card, dirty, sortBy) : null),
+    [conflict, dirty, sortBy],
+  );
 
   // Draft and base are taken from the current version when edit mode starts,
   // and deliberately not refreshed while editing.
@@ -479,10 +482,21 @@ function ContactFiche({
     [draftGroups, setDraftGroups, busy, needsFormat],
   );
 
-  // Esc closes the open dialog (photo, delete, move, discard or the group
-  // format question), otherwise it cancels editing.
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const conflictOpen = conflict !== null;
+  const conflictWasOpen = useRef(false);
+  // Save was disabled while the window ran, so the focus has nothing to go back to.
+  useEffect(() => {
+    if (conflictWasOpen.current && !conflictOpen) saveRef.current?.focus();
+    conflictWasOpen.current = conflictOpen;
+  }, [conflictOpen]);
+
+  // Esc closes the open dialog (edit conflict, photo, delete, move, discard or
+  // the group format question), otherwise it cancels editing.
   const handleEscape = useCallback(() => {
-    if (asking !== null) {
+    if (conflict !== null) {
+      if (!busy) setConflict(null);
+    } else if (asking !== null) {
       dismissQuestion();
     } else if (chosenPhoto !== null) {
       setChosenPhoto(null);
@@ -498,6 +512,8 @@ function ContactFiche({
       handleCancel();
     }
   }, [
+    conflict,
+    busy,
     asking,
     dismissQuestion,
     chosenPhoto,
@@ -556,16 +572,6 @@ function ContactFiche({
     [selectedBook, saveGroups, showToast, t, exitEdit],
   );
 
-  // When the card can't be fetched, the warning has no summary and the
-  // overwrite checks the lists again first.
-  const readConflict = useCallback(async (): Promise<CardConflict> => {
-    try {
-      return cardConflict(editBase, await refetchCard(editBase.href), dirty);
-    } catch {
-      return { lists: [], elsewhere: [] };
-    }
-  }, [dirty, editBase, refetchCard]);
-
   // Runs one save attempt and maps its outcome onto the bottom bar. `put`
   // writes the contact's card and resolves to the saved version, or to null
   // when nothing on it changed. Results that settle after edit mode has
@@ -577,7 +583,6 @@ function ContactFiche({
       const inCategories = categoryAdded;
       setSaveStatus("saving");
       setSaveError(null);
-      setConflict(null);
       setDeleteConflict(null);
       clearGroupFailures();
       let saved: Contact;
@@ -585,26 +590,37 @@ function ContactFiche({
         saved = (await put()) ?? editBase;
       } catch (err) {
         if (session !== editSession.current) return;
-        if (err instanceof ListsConflict) {
-          setConflict(err.conflict);
-        } else if (err instanceof DavError && err.code === "CONFLICT") {
-          // A 412 on a create means a card already has this UID's href, most
-          // likely an earlier attempt whose answer was lost: reload/overwrite
-          // would make no sense, the list should be reloaded instead.
-          if (isNew) setSaveError(t("err_create_exists"));
-          else {
-            // Still saving: the bar offers nothing until it knows what to offer.
-            const found = await readConflict();
+        if (err instanceof DavError && err.code === "CONFLICT" && !isNew) {
+          // Still saving: nothing is offered until the card is read again.
+          let fetched: Contact;
+          try {
+            fetched = await refetchCard(editBase.href);
+          } catch {
             if (session !== editSession.current) return;
-            setConflict(found);
+            setConflict(null);
+            setSaveError(t("conflict_unread"));
+            setSaveStatus("idle");
+            return;
           }
+          if (session !== editSession.current) return;
+          const card = cardConflict(editBase, fetched);
+          setConflict((open) => ({ card, key: (open?.key ?? 0) + 1 }));
         } else {
-          setSaveError(writeErrorText(err, "save", t, locale));
+          setConflict(null);
+          // A 412 on a create means a card already has this UID's href, most
+          // likely an earlier attempt whose answer was lost: the list should
+          // be reloaded instead.
+          setSaveError(
+            err instanceof DavError && err.code === "CONFLICT"
+              ? t("err_create_exists")
+              : writeErrorText(err, "save", t, locale),
+          );
         }
         setSaveStatus("idle");
         return;
       }
       if (session !== editSession.current) return;
+      setConflict(null);
       const savedId = contactIdOf(saved);
       // A UID given for a first group changes the contact's route: the page
       // (keyed by href) follows it while the group cards are written.
@@ -631,7 +647,7 @@ function ContactFiche({
       routeId,
       onIdChange,
       locale,
-      readConflict,
+      refetchCard,
       clearGroupFailures,
       book,
     ],
@@ -746,19 +762,22 @@ function ContactFiche({
     exitEdit();
   }, [queryClient, exitEdit]);
 
-  // Conflict — overwrite: refetch for a fresh ETag first, apply only the fields
-  // the user changed and the group changes, then a conditional PUT. A second
-  // 412, or a list changed elsewhere since (ADR 038), surfaces the conflict
-  // again.
-  const handleConflictOverwrite = useCallback(async () => {
-    await runSave(draft, async () => {
-      const fetched = await refetchCard(editBase.href);
-      const found = cardConflict(editBase, fetched, dirty);
-      if (found.lists.length > 0) throw new ListsConflict(found);
-      const freshContact = applyGroupChanges(applyDraft(fetched, draft, dirty));
-      return await updateContact.mutateAsync(freshContact);
-    });
-  }, [draft, dirty, editBase, refetchCard, applyGroupChanges, updateContact, runSave]);
+  // The outcome the user confirmed in the conflict window (ADR 065). Both
+  // writing outcomes go on the card read again, with its ETag.
+  const handleConflictConfirm = useCallback(
+    async (outcome: ConflictOutcome) => {
+      if (conflict === null) return;
+      if (outcome === "theirs") {
+        handleConflictReload();
+        return;
+      }
+      const card = conflict.card;
+      await runSave(draft, async () =>
+        updateContact.mutateAsync(applyGroupChanges(conflictCard(card, outcome, draft, dirty))),
+      );
+    },
+    [conflict, handleConflictReload, draft, dirty, applyGroupChanges, updateContact, runSave],
+  );
 
   // A group card changed elsewhere (ADR 022, as ADR 013): fetch each failed
   // one again and apply only this contact's change to it; a group card that
@@ -979,8 +998,6 @@ function ContactFiche({
 
       {edit && (
         <ContactEditBar
-          conflict={conflict}
-          edited={dirtySections(dirty)}
           deleteConflict={deleteConflict}
           groupFailures={groupFailures}
           saveError={saveError}
@@ -990,9 +1007,21 @@ function ContactFiche({
           deleting={deleting}
           onCancel={handleCancel}
           onSave={() => void handleSave()}
+          saveRef={saveRef}
           onReload={handleConflictReload}
-          onOverwrite={() => void handleConflictOverwrite()}
           onGroupOverwrite={() => void handleGroupOverwrite()}
+        />
+      )}
+
+      {conflict && choice && (
+        <ConflictDialog
+          key={conflict.key}
+          conflict={conflict.card}
+          choice={choice}
+          draft={draft}
+          saving={saveStatus === "saving"}
+          onBack={() => setConflict(null)}
+          onConfirm={(outcome) => void handleConflictConfirm(outcome)}
         />
       )}
 

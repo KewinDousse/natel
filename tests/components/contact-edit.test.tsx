@@ -829,30 +829,6 @@ describe("edit mode — ignoreBlocker on intentional exit (review item 4)", () =
     // No second dialog should appear
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-
-  it("Recharger exits edit with no discard prompt", async () => {
-    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
-    const { article } = await renderEditView("editable");
-    const user = userEvent.setup();
-
-    // Make the draft dirty and save to trigger conflict
-    await user.type(screen.getByDisplayValue("John"), "x");
-    const saveBtn = screen.getByRole("button", { name: "Enregistrer" });
-    await user.click(saveBtn);
-
-    // Conflict banner should appear
-    await waitFor(() => expect(screen.getByText(/modifié ailleurs/)).toBeTruthy());
-
-    // Click Recharger — runs exitEdit which navigates with ignoreBlocker: true
-    const reloadBtn = screen.getByRole("button", { name: /recharger/i });
-    await user.click(reloadBtn);
-
-    // Should exit edit mode without showing any discard dialog
-    await waitFor(() => {
-      expect(article.getAttribute("data-mode")).toBe("view");
-    });
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
 });
 
 describe("edit mode — save error", () => {
@@ -904,195 +880,499 @@ describe("edit mode — save error", () => {
   });
 });
 
-describe("edit mode — conflict", () => {
-  it("shows conflict banner on 412", async () => {
+describe("edit mode — conflict window (ADR 065)", () => {
+  const elsewhere = (vcardText: string, etag = '"elsewhere"') =>
+    mockFetchCard.mockResolvedValue({
+      href: "https://dav.example.org/dav/books/a/editable.vcf",
+      etag,
+      vcardText,
+    });
+  const conflictDialog = () =>
+    screen.findByRole("dialog", { name: /Ce contact a changé ailleurs/ });
+  const backButton = () => screen.getByRole("button", { name: "Revenir à l’édition" });
+
+  async function saveTheGivenName() {
     mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
-    await renderEditView("editable");
+    const page = await renderEditView("editable");
     const user = userEvent.setup();
-
     await user.type(screen.getByDisplayValue("John"), "x");
-    const saveBtn = screen.getByRole("button", { name: "Enregistrer" });
-    await user.click(saveBtn);
-
-    await waitFor(() => expect(screen.getByText(/modifié ailleurs/)).toBeTruthy());
-  });
-
-  it("shows conflict banner again on Écraser if the PUT gets a second 412", async () => {
-    // First save → CONFLICT, then overwrite PUT → CONFLICT again
-    mockUpdateCard.mockRejectedValue(new DavError("Conflict", "CONFLICT"));
-    await renderEditView("editable");
-    const user = userEvent.setup();
-
-    // Make a change and save
-    await user.type(screen.getByDisplayValue("John"), "x");
-    const saveBtn = screen.getByRole("button", { name: "Enregistrer" });
-    await user.click(saveBtn);
-
-    // Conflict banner must appear
-    await waitFor(() => expect(screen.getByText(/modifié ailleurs/)).toBeTruthy());
-
-    // Click "Écraser" — the overwrite flow refetches and PUTs, which also fails
-    const ecraserBtn = screen.getByRole("button", { name: /écraser/i });
-    await user.click(ecraserBtn);
-
-    // The conflict banner must still be visible (not replaced by "Erreur inattendue")
-    await waitFor(() => expect(screen.getByText(/modifié ailleurs/)).toBeTruthy());
-  });
-});
-
-describe("edit mode — conflict on a list changed elsewhere (ADR 038)", () => {
-  const phonesElsewhere = CARD_EDITABLE.replace("+1-555-222-2222", "+1-555-333-3333");
-  const fetched = (vcardText: string) => ({
-    href: "https://dav.example.org/dav/books/a/editable.vcf",
-    etag: '"elsewhere"',
-    vcardText,
-  });
-
-  async function saveAPhone() {
-    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
-    await renderEditView("editable");
-    const user = userEvent.setup();
-    await user.type(screen.getByDisplayValue("+1-555-111-1111"), "9");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    return user;
+    return { ...page, user };
   }
 
-  it("offers only to reload when the phones changed elsewhere too", async () => {
-    mockFetchCard.mockResolvedValue(fetched(phonesElsewhere));
-    await saveAPhone();
-
-    await waitFor(() =>
-      expect(screen.getByText(/Modifiés ici et ailleurs : Téléphones\./)).toBeTruthy(),
+  /** One version of a value: its lines, « vide » when there are none, then ✓ when it is kept. */
+  const valueText = (value: HTMLElement) => {
+    const lines = [...value.querySelectorAll("span.block, img")].map((line) =>
+      line instanceof HTMLImageElement ? line.alt : line.textContent,
     );
-    expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /écraser/i })).toBeNull();
+    const kept = value.textContent?.includes("(gardé)") ? " ✓" : "";
+    return `${lines.length > 0 ? lines.join("\n") : "vide"}${kept}`;
+  };
+  /** Each row of the window's values: the field, then the user's version, then the other. */
+  const valueRows = async () =>
+    within(await conflictDialog())
+      .getAllByRole("term")
+      .map((term) => [
+        term.textContent,
+        ...within(term.parentElement as HTMLElement)
+          .getAllByRole("definition")
+          .map(valueText),
+      ]);
+
+  it("reads the card again and opens the window with the merge checked, writing nothing", async () => {
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
+    await saveTheGivenName();
+
+    const dialog = await conflictDialog();
+    const merge = within(dialog).getByRole("radio", { name: /Fusionner/ });
+    expect(merge).toHaveProperty("checked", true);
+    expect(document.activeElement).toBe(merge);
+    expect(mockFetchCard).toHaveBeenCalledTimes(1);
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByRole("button", { name: "Enregistrer la fusion" })).toBeTruthy();
   });
 
-  it("offers to overwrite when only other fields changed elsewhere", async () => {
-    mockFetchCard.mockResolvedValue(
-      fetched(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14")),
-    );
-    await saveAPhone();
+  it.each([
+    ["the button", async (user: ReturnType<typeof userEvent.setup>) => user.click(backButton())],
+    ["Escape", async (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
+  ])("goes back to the form with %s, keeping the draft and writing nothing", async (_, back) => {
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
+    const { article, user } = await saveTheGivenName();
+    await conflictDialog();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /écraser/i })).toBeTruthy());
-    expect(screen.queryByText(/ici et ailleurs/)).toBeNull();
+    await back(user);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(article.getAttribute("data-mode")).toBe("edit");
+    expect(screen.getByDisplayValue("Johnx")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1);
+
+    // The next save sends the version edited's ETag again, so it meets the conflict again.
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await conflictDialog();
+    expect(mockUpdateCard.mock.calls[1]?.[2]).toBe(mockUpdateCard.mock.calls[0]?.[2]);
+  });
+
+  it("saves the merge onto the card read again, with its ETag", async () => {
+    elsewhere(CARD_EDITABLE.replace("+1-555-222-2222", "+1-555-999-9999"), '"fresh"');
+    const { article, user } = await saveTheGivenName();
+    await user.click(await screen.findByRole("button", { name: "Enregistrer la fusion" }));
+
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    const [, , etag, vcardText] = mockUpdateCard.mock.calls[1] ?? [];
+    expect(etag).toBe('"fresh"');
+    expect(vcardText).toContain("N:Doe;Johnx;;;");
+    expect(vcardText).toContain("TEL;TYPE=WORK:+1-555-999-9999");
+    expect(vcardText).not.toContain("+1-555-222-2222");
+  });
+
+  it("saves the user's version of every field onto the card read again", async () => {
+    elsewhere(
+      CARD_EDITABLE.replace("+1-555-222-2222", "+1-555-999-9999").replace(
+        "BDAY:1987-03-14",
+        "BDAY:1988-03-14",
+      ),
+      '"fresh"',
+    );
+    const { article, user } = await saveTheGivenName();
+    await user.click(
+      within(await conflictDialog()).getByRole("radio", { name: /Garder ma version/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Enregistrer ma version" }));
+
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    const [, , etag, vcardText] = mockUpdateCard.mock.calls[1] ?? [];
+    expect(etag).toBe('"fresh"');
+    expect(vcardText).toContain("N:Doe;Johnx;;;");
+    expect(vcardText).toContain("+1-555-222-2222");
+    expect(vcardText).toMatch(/BDAY[^:]*:1987-?03-?14/);
+    expect(vcardText).not.toContain("+1-555-999-9999");
+  });
+
+  it.each([
+    ["the merge", async () => {}, "Enregistrer la fusion"],
+    [
+      "the user's version",
+      async (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(
+          within(await conflictDialog()).getByRole("radio", { name: /Garder ma version/ }),
+        ),
+      "Enregistrer ma version",
+    ],
+  ])("writes for %s exactly the values the window ticks", async (_, choose, confirm) => {
+    elsewhere(
+      CARD_EDITABLE.replace("+1-555-222-2222", "+1-555-999-9999").replace(
+        "BDAY:1987-03-14",
+        "BDAY:1988-03-14",
+      ),
+      '"fresh"',
+    );
+    const { user } = await saveTheGivenName();
+    await choose(user);
+    const rows = await valueRows();
+    await user.click(screen.getByRole("button", { name: confirm }));
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
+
+    // How each shown value reads in the vCard written.
+    const written = new Map<string, (line: string) => RegExp>([
+      ["Prénom", (line) => new RegExp(`^N:Doe;${line};`, "m")],
+      ["Téléphones", (line) => new RegExp(`^TEL[^:]*:\\${line.split(" ")[0]}`, "m")],
+      [
+        "Anniversaire",
+        (line) =>
+          ({
+            "14 mars 1987": /^BDAY[^:]*:1987-?03-?14/m,
+            "14 mars 1988": /^BDAY[^:]*:1988-?03-?14/m,
+          })[line] ?? /^$/,
+      ],
+    ]);
+    const vcardText = String(mockUpdateCard.mock.calls[1]?.[3]);
+    expect(rows.map(([field]) => field)).toEqual([...written.keys()]);
+    for (const [field, mine = "", theirs = ""] of rows) {
+      const toPattern = written.get(field ?? "");
+      if (!toPattern) continue;
+      const kept = (mine.endsWith(" ✓") ? mine : theirs).replace(/ ✓$/, "").split("\n");
+      const dropped = (mine.endsWith(" ✓") ? theirs : mine).split("\n");
+      for (const line of kept) expect(vcardText).toMatch(toPattern(line));
+      for (const line of dropped.filter((line) => !kept.includes(line))) {
+        expect(vcardText).not.toMatch(toPattern(line));
+      }
+    }
+  });
+
+  it("leaves edit mode without a write or a discard prompt on keeping the other version", async () => {
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
+    const { article, user } = await saveTheGivenName();
+    await user.click(
+      within(await conflictDialog()).getByRole("radio", { name: /Garder l’autre version/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Abandonner mes modifications" }));
+
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the card again and opens the window again on a second 412", async () => {
+    mockUpdateCard.mockRejectedValue(new DavError("Conflict", "CONFLICT"));
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
+    const { user } = await saveTheGivenName();
+    await user.click(await screen.findByRole("button", { name: "Enregistrer la fusion" }));
+
+    await waitFor(() => expect(mockFetchCard).toHaveBeenCalledTimes(2));
+    expect(await conflictDialog()).toBeTruthy();
+    expect(mockUpdateCard).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/inattendue/)).toBeNull();
+  });
+
+  it("gives the focus back to Save when a confirmed outcome fails", async () => {
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
+    const { user } = await saveTheGivenName();
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Offline", "NETWORK"));
+    await user.click(await screen.findByRole("button", { name: "Enregistrer la fusion" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Enregistrer" })),
+    );
+    expect(screen.getByDisplayValue("Johnx")).toBeTruthy();
+  });
+
+  it("keeps the draft and writes nothing when the card can't be read again", async () => {
+    mockFetchCard.mockRejectedValue(new DavError("Offline", "NETWORK"));
+    await saveTheGivenName();
+
+    expect(await screen.findByText(/Natel n’a pas pu le relire/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByDisplayValue("Johnx")).toBeTruthy();
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1);
   });
 
   it("keeps saving while it reads the card again", async () => {
-    let answer: (card: ReturnType<typeof fetched>) => void = () => {};
+    let answer: (card: { href: string; etag: string; vcardText: string }) => void = () => {};
     mockFetchCard.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    const user = await saveAPhone();
+    const { user } = await saveTheGivenName();
 
     await waitFor(() => expect(mockFetchCard).toHaveBeenCalled());
     const save = screen.getByRole("button", { name: /Enregistre/ }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     await user.click(save);
-    answer(fetched(phonesElsewhere));
+    answer({ href: "editable", etag: '"elsewhere"', vcardText: CARD_EDITABLE });
 
-    await waitFor(() => expect(screen.getByText(/Modifiés ici et ailleurs/)).toBeTruthy());
+    expect(await conflictDialog()).toBeTruthy();
     expect(mockUpdateCard).toHaveBeenCalledTimes(1);
   });
 
-  it("checks the lists again before overwriting when it couldn't read the card", async () => {
-    mockFetchCard
-      .mockRejectedValueOnce(new DavError("Offline", "NETWORK"))
-      .mockResolvedValue(fetched(phonesElsewhere));
-    const user = await saveAPhone();
-    await user.click(await screen.findByRole("button", { name: /écraser/i }));
-
-    await waitFor(() =>
-      expect(screen.getByText(/Modifiés ici et ailleurs : Téléphones\./)).toBeTruthy(),
-    );
-    expect(mockUpdateCard).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses the overwrite when the phones changed after the warning", async () => {
-    mockFetchCard
-      .mockResolvedValueOnce(fetched(CARD_EDITABLE))
-      .mockResolvedValue(fetched(phonesElsewhere));
-    const user = await saveAPhone();
-    await user.click(await screen.findByRole("button", { name: /écraser/i }));
-
-    await waitFor(() =>
-      expect(screen.getByText(/Modifiés ici et ailleurs : Téléphones\./)).toBeTruthy(),
-    );
-    expect(mockUpdateCard).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("edit mode — conflict summary", () => {
-  const elsewhere = (vcardText: string) =>
-    mockFetchCard.mockResolvedValue({
-      href: "https://dav.example.org/dav/books/a/editable.vcf",
-      etag: '"elsewhere"',
-      vcardText,
-    });
-
-  async function saveTheGivenName() {
+  it("refuses the merge when the phones changed on both sides (ADR 038), checking the user's version", async () => {
+    elsewhere(CARD_EDITABLE.replace("+1-555-222-2222", "+1-555-333-3333"));
     mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
     await renderEditView("editable");
     const user = userEvent.setup();
-    await user.type(screen.getByDisplayValue("John"), "x");
+    await user.type(screen.getByDisplayValue("+1-555-111-1111"), "9");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-  }
 
-  it("names what changed elsewhere, which overwriting keeps", async () => {
-    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
-    await saveTheGivenName();
-
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          "Modifiés ailleurs : Anniversaire. Écraser garde ces modifications et n'écrit que les vôtres.",
-        ),
-      ).toBeTruthy(),
+    const dialog = await conflictDialog();
+    expect(within(dialog).getByRole("radio", { name: /Fusionner/ })).toHaveProperty(
+      "disabled",
+      true,
     );
-    expect(screen.getByRole("button", { name: /écraser/i })).toBeTruthy();
+    expect(
+      within(dialog).getByText(/Indisponible : modifications ici et ailleurs \(Téléphones\)\./),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole("radio", { name: /Garder ma version/ })).toHaveProperty(
+      "checked",
+      true,
+    );
   });
 
-  it("says which of them overwriting replaces", async () => {
+  it("refuses the user's version when the other one has another vCard version", async () => {
     elsewhere(
-      CARD_EDITABLE.replace("N:Doe;John;;;", "N:Doe;Johnny;;;").replace(
+      CARD_EDITABLE.replace("VERSION:3.0", "VERSION:4.0").replace(
         "BDAY:1987-03-14",
         "BDAY:1988-03-14",
       ),
     );
     await saveTheGivenName();
 
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          "Modifiés ailleurs : Nom, Anniversaire. Écraser remplace l'autre version de : Nom.",
-        ),
-      ).toBeTruthy(),
+    const dialog = await conflictDialog();
+    expect(within(dialog).getByRole("radio", { name: /Garder ma version/ })).toHaveProperty(
+      "disabled",
+      true,
     );
+    expect(within(dialog).getByText(/autre format de vCard/)).toBeTruthy();
   });
 
-  it("follows the draft changed with the conflict shown", async () => {
-    elsewhere(CARD_EDITABLE.replace("END:VCARD", "ORG:Acme\r\nEND:VCARD"));
+  it("shows both versions of each field, checking the one the merge keeps", async () => {
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
     await saveTheGivenName();
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          "Modifiés ailleurs : Organisation. Écraser garde ces modifications et n'écrit que les vôtres.",
-        ),
-      ).toBeTruthy(),
-    );
 
-    await userEvent.setup().type(screen.getByLabelText("Organisation"), "Mine");
-    expect(
-      screen.getByText(
-        "Modifiés ailleurs : Organisation. Écraser remplace l'autre version de : Organisation.",
+    expect(await valueRows()).toEqual([
+      ["Prénom", "Johnx ✓", "John"],
+      ["Anniversaire", "14 mars 1987", "14 mars 1988 ✓"],
+    ]);
+  });
+
+  it("moves the checks with the outcome chosen", async () => {
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:1988-03-14"));
+    const { user } = await saveTheGivenName();
+
+    await user.click(
+      within(await conflictDialog()).getByRole("radio", { name: /Garder ma version/ }),
+    );
+    expect(await valueRows()).toEqual([
+      ["Prénom", "Johnx ✓", "John"],
+      ["Anniversaire", "14 mars 1987 ✓", "14 mars 1988"],
+    ]);
+    await user.click(screen.getByRole("radio", { name: /Garder l’autre version/ }));
+    expect(await valueRows()).toEqual([
+      ["Prénom", "Johnx", "John ✓"],
+      ["Anniversaire", "14 mars 1987", "14 mars 1988 ✓"],
+    ]);
+  });
+
+  it("keeps the draft's value of a field changed on both sides for the merge", async () => {
+    elsewhere(CARD_EDITABLE.replace("N:Doe;John;;;", "N:Doe;Johnny;;;"));
+    await saveTheGivenName();
+
+    expect(await valueRows()).toEqual([["Prénom", "Johnx ✓", "Johnny"]]);
+  });
+
+  it("keeps the other name part changed elsewhere, in the form's name order", async () => {
+    elsewhere(CARD_EDITABLE.replace("N:Doe;John;;;", "N:Doer;John;;;"));
+    const { user } = await saveTheGivenName();
+
+    expect(await valueRows()).toEqual([
+      ["Nom", "Doe", "Doer ✓"],
+      ["Prénom", "Johnx ✓", "John"],
+    ]);
+    act(() => usePreferences.setState({ sortBy: "given" }));
+    expect((await valueRows()).map(([field]) => field)).toEqual(["Prénom", "Nom"]);
+    await user.click(screen.getByRole("button", { name: "Enregistrer la fusion" }));
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
+    expect(mockUpdateCard.mock.calls[1]?.[3]).toContain("N:Doer;Johnx;;;");
+  });
+
+  it("shows a change to a row's type alone", async () => {
+    elsewhere(
+      CARD_EDITABLE.replace(
+        "EMAIL;TYPE=WORK:john@work.example",
+        "EMAIL;TYPE=HOME:john@work.example",
       ),
-    ).toBeTruthy();
-  });
-
-  it("shows the conflict without a summary when the card can't be read again", async () => {
-    mockFetchCard.mockRejectedValue(new DavError("Offline", "NETWORK"));
+    );
     await saveTheGivenName();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /écraser/i })).toBeTruthy());
-    expect(screen.queryByText(/Modifiés ailleurs/)).toBeNull();
+    expect(await valueRows()).toContainEqual([
+      "E⁠-⁠mails",
+      "john@work.example (Travail)\njohn@home.example (Domicile)",
+      "john@work.example (Domicile)\njohn@home.example (Domicile) ✓",
+    ]);
+  });
+
+  it("shows a birthday held as text elsewhere", async () => {
+    elsewhere(CARD_EDITABLE.replace("BDAY:1987-03-14", "BDAY:circa 1980"));
+    await saveTheGivenName();
+
+    expect(await valueRows()).toContainEqual(["Anniversaire", "14 mars 1987", "circa 1980 ✓"]);
+  });
+
+  it("shows a two-digit year as typed rather than as 19xx", async () => {
+    elsewhere(CARD_EDITABLE.replace("END:VCARD", "ORG:Acme\r\nEND:VCARD"));
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+    await renderEditView("editable");
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText("Année"));
+    await user.type(screen.getByLabelText("Année"), "19");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await valueRows()).toContainEqual(["Anniversaire", "14 mars 19 ✓", "14 mars 1987"]);
+  });
+
+  it("shows an address with its type, and a website and its type in rows of their own", async () => {
+    elsewhere(
+      CARD_EDITABLE.replace("ADR;TYPE=HOME:;;123 Main St", "ADR;TYPE=WORK:;;9 Side St").replace(
+        "END:VCARD",
+        "URL;TYPE=WORK:https://elsewhere.example\r\nEND:VCARD",
+      ),
+    );
+    await saveTheGivenName();
+
+    const rows = await valueRows();
+    expect(rows).toContainEqual([
+      "Adresses",
+      "123 Main St, 12345 Springfield, US (Domicile)",
+      "9 Side St, 12345 Springfield, US (Travail) ✓",
+    ]);
+    expect(rows).toContainEqual(["Site web", "vide", "https://elsewhere.example ✓"]);
+    expect(rows).toContainEqual(["Type de site web", "vide", "Travail ✓"]);
+  });
+
+  it("shows a website's type changed alone elsewhere", async () => {
+    elsewhere(cardWithUrl("bareurl", "website.example").replace("URL:", "URL;TYPE=HOME:"));
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+    await renderEditView("bareurl");
+    const user = userEvent.setup();
+    await user.type(screen.getByDisplayValue("bareurl"), "x");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    const rows = await valueRows();
+    expect(rows.map(([title]) => title)).not.toContain("Site web");
+    expect(rows).toContainEqual(["Type de site web", "Autre", "Domicile ✓"]);
+  });
+
+  it("shows an Apple label and a custom address label as the row's type", async () => {
+    elsewhere(
+      CARD_EDITABLE.replace(
+        "EMAIL;TYPE=HOME:john@home.example",
+        "item1.EMAIL:john@club.example\r\nitem1.X-ABLabel:Club",
+      ).replace(
+        "ADR;TYPE=HOME:;;123 Main St;Springfield;;12345;US",
+        "item2.ADR:;;9 Side St;Springfield;;12345;US\r\nitem2.X-ABLabel:Chalet",
+      ),
+    );
+    await saveTheGivenName();
+
+    const rows = await valueRows();
+    expect(rows).toContainEqual([
+      "E⁠-⁠mails",
+      "john@work.example (Travail)\njohn@home.example (Domicile)",
+      "john@work.example (Travail)\njohn@club.example (Club) ✓",
+    ]);
+    expect(rows).toContainEqual([
+      "Adresses",
+      "123 Main St, 12345 Springfield, US (Domicile)",
+      "9 Side St, 12345 Springfield, US (Chalet) ✓",
+    ]);
+  });
+
+  it("leaves out a field whose two versions read the same", async () => {
+    elsewhere(CARD_EDITABLE.replace("END:VCARD", "ORG:Acme\r\nEND:VCARD"));
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+    await renderEditView("editable");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Organisation"), "Acme");
+    await user.type(screen.getByDisplayValue("John"), "x");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await valueRows()).toEqual([["Prénom", "Johnx ✓", "John"]]);
+  });
+
+  it("keeps the row of a list whose parameters alone changed elsewhere, since an outcome replaces it", async () => {
+    elsewhere(CARD_EDITABLE.replace("TEL;TYPE=CELL:", "TEL;TYPE=CELL,PREF:"));
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+    await renderEditView("editable");
+    const user = userEvent.setup();
+    await user.type(screen.getByDisplayValue("John"), "x");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    const phones = "+1-555-111-1111 (Mobile)\n+1-555-222-2222 (Travail)";
+    expect(await valueRows()).toContainEqual([
+      "Téléphones",
+      phones,
+      `${phones}\nAutres détails différents ✓`,
+    ]);
+  });
+
+  it("names a website's label in the user's version", async () => {
+    const labelled = CARD_EDITABLE.replace(
+      "END:VCARD",
+      "item1.URL:https://john.example\r\nitem1.X-ABLABEL:_$!<HomePage>!$_\r\nEND:VCARD",
+    );
+    const original = CARDS.editable;
+    CARDS.editable = labelled;
+    try {
+      elsewhere(
+        labelled.replace(/item1\.URL:(.*)\r\nitem1\.X-ABLABEL:.*\r\n/, "URL;TYPE=work:$1\r\n"),
+      );
+      mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+      await renderEditView("editable");
+      const user = userEvent.setup();
+      await user.type(screen.getByDisplayValue("John"), "x");
+      await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+      expect(await valueRows()).toContainEqual(["Type de site web", "Page d’accueil", "Travail ✓"]);
+    } finally {
+      CARDS.editable = original ?? "";
+    }
+  });
+
+  it("shows a website label changed elsewhere that reads the same on both sides", async () => {
+    const labelled = (label: string) =>
+      CARD_EDITABLE.replace(
+        "END:VCARD",
+        `item1.URL:https://john.example\r\nitem1.X-ABLABEL:${label}\r\nEND:VCARD`,
+      );
+    const original = CARDS.editable;
+    CARDS.editable = labelled("Page d’accueil");
+    try {
+      elsewhere(labelled("_$!<HomePage>!$_"));
+      mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+      await renderEditView("editable");
+      const user = userEvent.setup();
+      await user.type(screen.getByDisplayValue("John"), "x");
+      await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+      expect(await valueRows()).toContainEqual([
+        "Type de site web",
+        "Page d’accueil",
+        "Page d’accueil\nAutres détails différents ✓",
+      ]);
+    } finally {
+      CARDS.editable = original ?? "";
+    }
+  });
+
+  it("says so when every field changed reads the same on both sides", async () => {
+    elsewhere(CARD_EDITABLE.replace("END:VCARD", "ORG:Acme\r\nEND:VCARD"));
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
+    await renderEditView("editable");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Organisation"), "Acme");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    const dialog = await conflictDialog();
+    expect(within(dialog).getByText(/affichent les mêmes valeurs/)).toBeTruthy();
+    expect(within(dialog).queryByRole("term")).toBeNull();
   });
 });
 
@@ -1302,7 +1582,7 @@ describe("edit mode — delete", () => {
     expect(screen.getByRole("status").textContent).toBe("Contact supprimé");
   });
 
-  it("clears the delete conflict when saving instead, so only one banner shows", async () => {
+  it("clears the delete conflict when saving instead, so only the conflict window shows", async () => {
     mockDeleteCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
     mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
     await renderEditView("editable");
@@ -1315,9 +1595,10 @@ describe("edit mode — delete", () => {
     await user.type(screen.getByDisplayValue("John"), "x");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /écraser/i })).toBeTruthy());
-    expect(screen.getAllByText(/modifié ailleurs/)).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Recharger" })).toHaveLength(1);
+    expect(
+      await screen.findByRole("dialog", { name: /Ce contact a changé ailleurs/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/modifié ailleurs/)).toBeNull();
   });
 
   it("leaves edit mode on Recharger after a delete conflict", async () => {
@@ -1365,25 +1646,20 @@ describe("free-text birthday (VALUE=text on vCard 3.0)", () => {
     expect(within(article).getByText("circa 1987")).toBeTruthy();
   });
 
-  it("Écraser refetches and PUTs the card with the birthday intact", async () => {
-    mockUpdateCard
-      .mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"))
-      .mockImplementationOnce(async (_auth, href, _etag, vcardText) => ({
-        href,
-        etag: '"new-etag"',
-        vcardText,
-      }));
+  it.each([
+    ["the merge", "Fusionner", "Enregistrer la fusion"],
+    ["the user's version", "Garder ma version", "Enregistrer ma version"],
+  ])("keeps the birthday intact when saving %s after a conflict", async (_, outcome, confirm) => {
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"));
     await renderEditView("textbday");
     const user = userEvent.setup();
 
     await user.type(screen.getByDisplayValue("Text"), "x");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await waitFor(() => expect(screen.getByText(/modifié ailleurs/)).toBeTruthy());
-
-    await user.click(screen.getByRole("button", { name: /écraser/i }));
+    await user.click(await screen.findByRole("radio", { name: new RegExp(outcome) }));
+    await user.click(screen.getByRole("button", { name: confirm }));
 
     await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
-    expect(mockFetchCard).toHaveBeenCalled();
     const [, , etag, vcardText] = mockUpdateCard.mock.calls[1] ?? [];
     expect(etag).toBe('"e"');
     expect(vcardText).toContain("BDAY;VALUE=TEXT:circa 1987");
@@ -1576,33 +1852,6 @@ describe("switching contacts", () => {
 
     await waitFor(() => expect(screen.getByDisplayValue("Minimal")).toBeTruthy());
     expect(screen.queryByDisplayValue("John")).toBeNull();
-  });
-});
-
-describe("edit mode — Écraser keeps changes made elsewhere", () => {
-  it("PUTs the server's fresh card with only the user's changed fields applied", async () => {
-    mockUpdateCard
-      .mockRejectedValueOnce(new DavError("Conflict", "CONFLICT"))
-      .mockResolvedValueOnce({ href: "editable", etag: '"new-etag"' });
-    mockFetchCard.mockImplementation(async (_auth, href) => ({
-      href,
-      etag: '"fresh"',
-      vcardText: CARD_EDITABLE.replace("+1-555-222-2222", "+1-555-999-9999"),
-    }));
-    await renderEditView("editable");
-    const user = userEvent.setup();
-
-    await user.type(screen.getByDisplayValue("John"), "ny");
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await waitFor(() => expect(screen.getByText(/modifié ailleurs/)).toBeTruthy());
-    await user.click(screen.getByRole("button", { name: /écraser/i }));
-
-    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
-    const [, , etag, vcardText] = mockUpdateCard.mock.calls[1] ?? [];
-    expect(etag).toBe('"fresh"');
-    expect(vcardText).toContain("N:Doe;Johnny;;;");
-    expect(vcardText).toContain("TEL;TYPE=WORK:+1-555-999-9999");
-    expect(vcardText).not.toContain("+1-555-222-2222");
   });
 });
 

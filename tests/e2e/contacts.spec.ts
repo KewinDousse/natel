@@ -184,6 +184,9 @@ test("creates a contact", async ({ page }) => {
   expect(cards.find((c) => c.includes("N:Hopper;Grace"))).toContain("VERSION:3.0");
 });
 
+const conflictDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "This contact changed elsewhere while you were editing it" });
+
 /**
  * Edits the phone number while another client writes `theirs`, which changes
  * the organisation, then saves.
@@ -198,41 +201,58 @@ async function saveOverConcurrentEdit(page: Page, theirs: string): Promise<void>
 
   await primaryPhoneInput(page).fill("+41 79 000 00 22");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("This contact was modified elsewhere.")).toBeVisible();
+  await expect(conflictDialog(page)).toBeVisible();
   // Nothing was written over the other client's version.
   expect(await getCard("ada")).toContain("ORG:Difference Engines");
 }
 
 const ORG_ELSEWHERE = ADA.replace("ORG:Analytical Engines", "ORG:Difference Engines");
 
-test("offers only to reload when the other client changed the phones too", async ({ page }) => {
+test("refuses the merge when the other client changed the phones too", async ({ page }) => {
   await saveOverConcurrentEdit(page, ORG_ELSEWHERE.replace("+41 79 000 00 01", "+41 79 000 00 21"));
-  await expect(page.getByText("Changed elsewhere: Organisation.", { exact: true })).toBeVisible();
-  // Writing this list over theirs would mean guessing which phone is which (ADR 038).
-  await expect(
-    page.getByText("Changed here and elsewhere: Phones.", { exact: false }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Overwrite with my version" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Reload" }).click();
-  await expect(page.getByText("This contact was modified elsewhere.")).toBeHidden();
+  const dialog = conflictDialog(page);
+  // Merging this list with theirs would mean guessing which phone is which (ADR 038).
+  await expect(dialog.getByRole("radio", { name: /Merge/ })).toBeDisabled();
+  await expect(dialog.getByText("Unavailable: Phones changed here and elsewhere.")).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: /Keep my version/ })).toBeChecked();
+  await dialog.getByRole("radio", { name: /Keep the other version/ }).check();
+  await dialog.getByRole("button", { name: "Discard my changes" }).click();
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole("link", { name: "079 000 00 21" }).first()).toBeVisible();
 });
 
-test("overwrites only the fields the user changed after a conflict", async ({ page }) => {
+test("merges the fields the user changed into the other version after a conflict", async ({
+  page,
+}) => {
   await saveOverConcurrentEdit(page, ORG_ELSEWHERE);
-  await expect(
-    page.getByText(
-      "Changed elsewhere: Organisation. Overwriting keeps these changes and writes only yours.",
-    ),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Overwrite with my version" }).click();
-  // The banner goes away as the PUT starts; the toast shows once it has landed.
+  const dialog = conflictDialog(page);
+  // Both versions of each field changed, the one the merge keeps checked.
+  await expect(dialog.getByRole("definition")).toHaveText([
+    "My version: Analytical Engines",
+    "Other version: Difference Engines (kept)",
+    "My version: +41 79 000 00 22 (Mobile) (kept)",
+    "Other version: +41 79 000 00 01 (Mobile)",
+  ]);
+  await dialog.getByRole("button", { name: "Save the merge" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
 
   const saved = await getCard("ada");
   // The user's phone number wins; the other client's organisation stays (ADR 013).
   expect(saved).toContain("+41 79 000 00 22");
   expect(saved).toContain("ORG:Difference Engines");
+  expectUnknownKept(saved);
+});
+
+test("keeps the user's version of every field after a conflict", async ({ page }) => {
+  await saveOverConcurrentEdit(page, ORG_ELSEWHERE);
+  const dialog = conflictDialog(page);
+  await dialog.getByRole("radio", { name: /Keep my version/ }).check();
+  await dialog.getByRole("button", { name: "Save my version" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+
+  const saved = await getCard("ada");
+  expect(saved).toContain("+41 79 000 00 22");
+  expect(saved).toContain("ORG:Analytical Engines");
   expectUnknownKept(saved);
 });
 
@@ -293,7 +313,7 @@ test("after a save, a change made since its PUT is a conflict, not overwritten",
   await startEditing(page);
   await primaryPhoneInput(page).fill("+41 79 000 00 23");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("This contact was modified elsewhere.")).toBeVisible();
+  await expect(conflictDialog(page)).toBeVisible();
   const saved = await getCard("ada");
   expect(saved).toContain("ORG:Difference Engines");
   expect(saved).toContain("+41 79 000 00 22");
@@ -353,7 +373,7 @@ test("a background refresh during editing does not write over another client's c
 
   await primaryPhoneInput(page).fill("+41 79 000 00 22");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("This contact was modified elsewhere.")).toBeVisible();
+  await expect(conflictDialog(page)).toBeVisible();
   const saved = await getCard("ada");
   expect(saved).toContain("ORG:Difference Engines");
   expect(saved).toContain("N:King;Ada;;;");
