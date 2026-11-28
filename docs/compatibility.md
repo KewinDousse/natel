@@ -203,8 +203,10 @@ Apple's unmarked year 1604 convention needs special handling in Natel
 ### Group formats
 
 Nextcloud Contacts does not show group cards. For a book you use with it,
-choose categories; see [Groups](#groups). For DAVx⁵, see
-[Groups edited on Android](#groups-edited-on-android).
+choose categories; see [Groups](#groups). With categories, a group made in
+Natel shows in Nextcloud Contacts, and adding or removing a member syncs
+both ways ([2026-11-28](device-checks/2026-11-28-nextcloud.md)). For
+DAVx⁵, see [Groups edited on Android](#groups-edited-on-android).
 
 ### Groups edited on Android
 
