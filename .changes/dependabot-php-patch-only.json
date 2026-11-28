@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Make the Dependabot configuration valid again by proposing only PHP patch updates for the Baikal test server. Test tooling only, with no effect on Natel."
+}
