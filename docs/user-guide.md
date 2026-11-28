@@ -102,10 +102,22 @@ before importing again.
 ## Concurrent edits
 
 If a phone or another client changed a contact after Natel read it, saving
-shows a conflict. **Reload** takes the current server version and discards
-your draft. **Overwrite with my version** reads the current card, then
-applies only the fields you changed, with another conditional write.
-It can report another conflict if the card changes again.
+writes nothing and opens a conflict window. It lists each field changed here
+or elsewhere, your version beside the other one, and a ✓ marks what your
+choice keeps.
+
+**Merge** applies the fields you changed to the other version. It is
+unavailable when a phone, email or address list you changed was changed
+elsewhere too. **Keep my version** saves your form exactly as it is.
+**Keep the other version** discards your changes.
+
+Nothing is written until you confirm, and **Back to editing** returns to your
+draft. If the contact changes again before the save, the window opens again
+on the new version.
+
+When a group card changed elsewhere, the bottom bar offers **Reload**, which
+discards your draft, or **Overwrite with my version**, which applies only
+this contact's group change to the current group card.
 
 A conflict while deleting offers a reload so you can inspect the contact
 before deciding to delete it again.
