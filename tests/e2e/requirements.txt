@@ -808,9 +808,9 @@ pytz==2026.4 \
     --hash=sha256:464303645bafafd72418898368b2429458f709cf1eb6a15372fbcc396b64da63 \
     --hash=sha256:9d514388fbc89ca0833203464272ac485b8828568ab73532f5020f17e892a0ff
     # via vobject
-radicale==3.9.1 \
-    --hash=sha256:1a4188770b605e93642c55212638513aef9116514c0089e28acf7799a117d88c \
-    --hash=sha256:f7bbee73377c669dbdce48ee8ee59d594ece246922535860c20b182a33147c87
+radicale==3.9.2 \
+    --hash=sha256:88a28c460af1f1c09745fefe1fb91aaf1b631499240eaaef5796a347b4c965ba \
+    --hash=sha256:d0ac4d537d0d357507eab9792183aee8861bfe8330fa4787574a276a4b091695
     # via -r requirements.in
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
@@ -832,9 +832,9 @@ vobject==0.9.9 \
     # via
     #   radicale
     #   xandikos
-xandikos==0.4.10 \
-    --hash=sha256:4001da97240a66dd24068eee0d16b7bcb772f4cef77a3b02be97a375e6a8fd81 \
-    --hash=sha256:caac813eb7848dab25b253088e9e7ce189defee1a169557f94fa23625b5f3146
+xandikos==0.4.11 \
+    --hash=sha256:53b025c58307ec01d845e6237fe8770a72685aa21345ec4238c579ad2ba7aedf \
+    --hash=sha256:cee9917569af6ceb45006ee7a6094b5e69d8a471dc7ea614bf50c71241d01d50
     # via -r requirements.in
 yarl==1.25.1 \
     --hash=sha256:0136d640dfa9b0523853e411430a99f8a91eca85774c6420285a33b755bc6de3 \
