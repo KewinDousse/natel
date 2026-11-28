@@ -1433,10 +1433,6 @@ by `dependabot[bot]` without a note. It still validates every note such a
 pull request adds, and a person adds one when the update changes what users
 see or fixes a known vulnerability.
 
-**Rejected.** A workflow committing a `None` note to each Dependabot branch:
-GitHub gives the workflows a Dependabot pull request starts a read-only
-token, and Dependabot stops rebasing a branch someone else pushed to.
-
 **Consequences.** A security update merges without a note unless a person
 writes one, a judgment a new version alone never settles. Only the pull
 request's author counts: a person's commits on a Dependabot branch leave the
