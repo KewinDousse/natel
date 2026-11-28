@@ -797,7 +797,8 @@ one.
 **Consequences.** The notes are still written by hand; the release only
 assembles and publishes them after approval. A candidate waits at most
 seven days for approval. Pushing `main` and creating the tag aren't atomic,
-but a failed run resumes while `main` still matches.
+but a failed run resumes while `main` still matches. Amended by ADR 067 for
+Dependabot's pull requests.
 
 ## 042 — Preview an import, and flag the cards that look like the book's
 
@@ -1420,3 +1421,23 @@ requires, so an untouched note in such a card changes bytes but not text.
 Amended by ADR 062, which reads such a card with the 4.0 types: after a
 card nested in any card that does not open with `VERSION:3.0`, such as a
 vCard 2.1 `AGENT`, ical.js still splits a `NOTE`, and Natel joins it.
+
+## 067 — Dependabot's pull requests need no change note
+
+**Context.** ADR 041 makes every pull request add a note under `.changes/`.
+Dependabot opens several version updates a month, and each needs a person
+to commit a note, usually `None`, before it can merge.
+
+**Decision.** The **Changelog decision** check accepts a pull request opened
+by `dependabot[bot]` without a note. It still validates every note such a
+pull request adds, and a person adds one when the update changes what users
+see or fixes a known vulnerability.
+
+**Rejected.** A workflow committing a `None` note to each Dependabot branch:
+GitHub gives the workflows a Dependabot pull request starts a read-only
+token, and Dependabot stops rebasing a branch someone else pushed to.
+
+**Consequences.** A security update merges without a note unless a person
+writes one, a judgment a new version alone never settles. Only the pull
+request's author counts: a person's commits on a Dependabot branch leave the
+note optional.

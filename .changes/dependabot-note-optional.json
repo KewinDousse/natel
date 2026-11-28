@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Let Dependabot's pull requests pass the changelog check without a note. Contributor tooling only, with no effect on Natel."
+}

@@ -142,6 +142,28 @@ describe("the release preparation contract", () => {
     f.git("commit", "-qm", "Record the decision");
     expect(() => f.run(`changes.checkChanges(${JSON.stringify(f.base)})`)).not.toThrow();
   });
+  it("leaves the note optional on Dependabot's pull requests, but still validates one", () => {
+    const f = fixture();
+    writeFileSync(join(f.cwd, "package.json"), '{ "version": "0.3.1" }\n');
+    f.git("add", ".");
+    f.git("commit", "-qm", "Bump a dependency");
+    const check = (author: string) =>
+      f.run(`changes.checkChanges(${JSON.stringify(f.base)}, ${JSON.stringify(author)})`);
+    expect(() => check("dependabot[bot]")).not.toThrow();
+    expect(() => check("someone")).toThrow(/adds no committed file under \.changes\//);
+    const cli = (...author: string[]) =>
+      execFileSync(process.execPath, [fileURLToPath(script), "check", f.base, ...author], {
+        cwd: f.cwd,
+        stdio: "pipe",
+      });
+    expect(() => cli("dependabot[bot]")).not.toThrow();
+    expect(() => cli()).toThrow();
+    expect(() => cli("")).toThrow();
+    writeFileSync(join(f.cwd, ".changes/bump.json"), JSON.stringify({ type: "Fixed" }));
+    f.git("add", ".");
+    f.git("commit", "-qm", "Add an incomplete note");
+    expect(() => check("dependabot[bot]")).toThrow(/bump\.json/);
+  });
 });
 
 type GitHubState = {

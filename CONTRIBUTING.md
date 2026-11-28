@@ -170,6 +170,12 @@ pull request is marked ready.
 Commit and pull request titles are not release notes. Publishing a release is
 described in [docs/releasing.md](docs/releasing.md).
 
+### Dependabot's pull requests
+
+The **Changelog decision** check accepts a pull request Dependabot opens
+without a note. Add one when the update changes what users see or fixes a
+known vulnerability.
+
 ### Who reads a note
 
 A note is read in the release notes by someone about to update Natel. From it
