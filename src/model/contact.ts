@@ -134,6 +134,35 @@ export type VCardBirthdayField = {
   valueType?: string;
 };
 
+/** An ADR property as read: its parts, type and label, with the property itself. */
+export type VCardAddress = Omit<VCardAddressField, "source" | "dropLabel" | "customLabel"> & {
+  source: AddressSource;
+};
+
+/** BDAY as plain date parts plus the raw stored text (used for copy). */
+export type Birthday = {
+  /** Property value as the parser normalises it: a date read in the extended
+   *  form ("19870314" as "1987-03-14", "--0314" as "--03-14"), any other
+   *  value as written ("Mai 1987", ADR 064). */
+  source: string;
+  year: number | null;
+  month: number | null;
+  day: number | null;
+  /** jCal value type (e.g. "text", "date", "date-time"). When undefined the default date type applies. */
+  valueType?: string;
+};
+
+/** A date a card records about itself, such as its `REV`. */
+export type CardDate = {
+  /** Local midnight for a date alone, local time for a time without a zone. */
+  date: Date;
+  /** False for a date alone. */
+  hasTime: boolean;
+};
+
+/** A photo as the page shows it: base64 image data and its media type. */
+export type Photo = { mediaType: string; base64: string };
+
 export type Contact = {
   /** Resource URL on the server. */
   href: string;

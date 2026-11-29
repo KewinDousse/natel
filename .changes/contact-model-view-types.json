@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Internal refactor: the address, birthday, date and photo types move into the contact model, and Biome keeps that model free of other imports, with no change to Natel itself."
+}

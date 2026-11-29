@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { ageOf, birthdayCopyText, birthdayDateTime, formatBirthday } from "@/lib/format-birthday";
-import type { Birthday } from "@/vcard";
+import type { Birthday } from "@/model/contact";
 
 const bday = (overrides: Partial<Birthday>): Birthday => ({
   source: "",

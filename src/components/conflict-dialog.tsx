@@ -30,8 +30,8 @@ import {
 } from "@/lib/contact-edit";
 import { addressLinesOf } from "@/lib/format-address";
 import { formatBirthday } from "@/lib/format-birthday";
-import type { Contact } from "@/model/contact";
-import { type Photo, photoOf } from "@/vcard";
+import type { Contact, Photo } from "@/model/contact";
+import { photoOf } from "@/vcard";
 import { kindText } from "./contact-fields";
 import { buttonClass } from "./ui/button";
 import { Dialog, DialogTitle } from "./ui/dialog";

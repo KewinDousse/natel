@@ -4,11 +4,8 @@
  */
 
 import ICAL from "ical.js";
-import type { Contact, PhotoEdit, RawComponent, RawProperty } from "../model/contact";
+import type { Contact, Photo, PhotoEdit, RawComponent, RawProperty } from "../model/contact";
 import { addPropertyWithValue, versionOf } from "./fields";
-
-/** A photo as the page shows it: base64 image data and its media type. */
-export type Photo = { mediaType: string; base64: string };
 
 /** `TYPE` values naming an image format, as 3.0 cards write them. */
 const IMAGE_TYPES: Record<string, string> = {

@@ -7,7 +7,7 @@
  * produce an Invalid Date.
  */
 
-import type { Birthday } from "@/vcard";
+import type { Birthday } from "@/model/contact";
 import { isoDay } from "./iso-day";
 
 /** Local midnight on the given date. `new Date(year, …)` reads a year from 0 to 99 as 1900 + year. */

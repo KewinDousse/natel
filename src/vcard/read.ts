@@ -4,11 +4,12 @@
  */
 
 import type {
-  AddressSource,
+  Birthday,
+  CardDate,
   Contact,
   RawComponent,
   RawProperty,
-  VCardAddressField,
+  VCardAddress,
 } from "../model/contact";
 import { appleOmittedYear } from "./apple-birthday";
 import { addressCodesOf, appleLabelOf, groupOf, valueText } from "./fields";
@@ -68,11 +69,6 @@ export function readTitle(raw: RawComponent): string {
   return typeof value === "string" ? value : "";
 }
 
-/** An ADR property as read: its parts, type and label, with the property itself. */
-export type VCardAddress = Omit<VCardAddressField, "source" | "dropLabel" | "customLabel"> & {
-  source: AddressSource;
-};
-
 /** Every ADR property of the card, in order. */
 export function addressesOf(contact: Contact): VCardAddress[] {
   return readAddresses(contact.raw);
@@ -130,19 +126,6 @@ function readAddress(raw: RawComponent, prop: RawProperty): VCardAddress {
     ...(label === undefined ? {} : { label }),
   };
 }
-
-/** BDAY as plain date parts plus the raw stored text (used for copy). */
-export type Birthday = {
-  /** Property value as ical.js holds it: a date it reads in the extended
-   *  form ("19870314" as "1987-03-14", "--0314" as "--03-14"), any other
-   *  value as written ("Mai 1987", ADR 064). */
-  source: string;
-  year: number | null;
-  month: number | null;
-  day: number | null;
-  /** jCal value type (e.g. "text", "date", "date-time"). When undefined the default date type applies. */
-  valueType?: string;
-};
 
 /**
  * BDAY for display, read from the parsed raw component. Partial dates are
@@ -249,14 +232,6 @@ export function groupCardOf(contact: Contact): { name: string; members: string[]
   }
   return { name, members };
 }
-
-/** A date a card records about itself, such as its `REV`. */
-export type CardDate = {
-  /** Local midnight for a date alone, local time for a time without a zone. */
-  date: Date;
-  /** False for a date alone. */
-  hasTime: boolean;
-};
 
 // A date, basic or extended, then an optional time down to the hour, fraction and zone.
 const CARD_DATE =

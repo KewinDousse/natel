@@ -61,13 +61,11 @@ import {
   updateStringProperty,
 } from "./write";
 
-export { canReplacePhoto, type Photo, photoOf, sniffImageType } from "./photo";
+export { canReplacePhoto, photoOf, sniffImageType } from "./photo";
 export {
   addressesOf,
   addressTypesOf,
-  type Birthday,
   birthdayOf,
-  type CardDate,
   createdOf,
   groupCardOf,
   groupsOf,
@@ -78,7 +76,6 @@ export {
   revisionOf,
   type TypedProp,
   typeValuesOf,
-  type VCardAddress,
 } from "./read";
 export { savedLabelOf, writesAddress } from "./write";
 

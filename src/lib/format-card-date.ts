@@ -3,7 +3,7 @@
  * current locale.
  */
 
-import type { CardDate } from "@/vcard";
+import type { CardDate } from "@/model/contact";
 import { isoDay } from "./iso-day";
 
 /** The day alone, "12 novembre 2026" / "November 12, 2026". */

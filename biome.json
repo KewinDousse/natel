@@ -71,6 +71,30 @@
       }
     },
     {
+      "includes": ["src/model/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["tsdav", "tsdav/**", "ical.js", "ical.js/**"],
+                    "message": "CardDAV goes through src/dav/ and vCard parsing through src/vcard/ (AGENTS.md)."
+                  },
+                  {
+                    "group": ["@/**", "!@/model/**", "../**"],
+                    "message": "src/model/ is plain data and pure functions: it imports nothing else of src/ (ADR 069)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["tests/**"],
       "linter": {
         "rules": {

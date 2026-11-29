@@ -21,12 +21,11 @@ import { cardDateTime, formatCardDate } from "@/lib/format-card-date";
 import { formatPhone } from "@/lib/format-phone";
 import { deviceMapApp, mapLinkOf } from "@/lib/map-link";
 import { cn } from "@/lib/utils";
-import type { Contact } from "@/model/contact";
+import type { CardDate, Contact } from "@/model/contact";
 import { usePreferences } from "@/store/preferences";
 import {
   addressesOf,
   birthdayOf,
-  type CardDate,
   createdOf,
   jobTitleOf,
   noteOf,

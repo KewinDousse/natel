@@ -2,7 +2,7 @@
  * Where an address opens (ADR 037): the map the settings choose, or, on
  * "auto", the one the device opens best.
  */
-import type { VCardAddress } from "@/vcard";
+import type { VCardAddress } from "@/model/contact";
 
 export const MAP_APPS = ["osm", "geo", "apple", "google"] as const;
 export type MapApp = (typeof MAP_APPS)[number];

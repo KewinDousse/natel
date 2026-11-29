@@ -1,4 +1,4 @@
-import type { VCardAddress } from "@/vcard";
+import type { VCardAddress } from "@/model/contact";
 
 /** An address as it is written on an envelope: what the card has, line by line. */
 export function addressLinesOf(
