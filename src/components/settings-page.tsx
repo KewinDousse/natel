@@ -7,14 +7,14 @@
  */
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useI18n } from "@/i18n/react";
 import { APP_REVISION, APP_VERSION } from "@/lib/app-info";
 import type { SortBy } from "@/lib/contact-list";
 import { IS_DEMO } from "@/lib/demo";
 import { formatPhone, type PhoneFormat } from "@/lib/format-phone";
-import { GROUP_FORMATS } from "@/lib/group-format";
+import type { GroupFormat } from "@/lib/group-format";
 import { MAP_APPS, type MapApp } from "@/lib/map-link";
 import type { Theme } from "@/lib/theme";
 import { bookName } from "@/lib/vcf-file";
@@ -23,6 +23,7 @@ import { bookFormatKey, useGroupFormats } from "@/store/group-formats";
 import { type AvatarShape, type LabelPosition, usePreferences } from "@/store/preferences";
 import { useAuth, useBookParam } from "@/store/session";
 import { ReadingRow, ReadingSection } from "./contact-reading-fields";
+import { GroupFormatDialog } from "./group-format-dialog";
 import { InstallApp } from "./install-app";
 import { openShortcuts } from "./keyboard-shortcuts";
 import { LanguageSelect } from "./language-select";
@@ -275,37 +276,44 @@ function BookFormats() {
   const { data: books = [] } = useAddressBooks(auth ?? undefined);
   const formats = useGroupFormats((state) => state.formats);
   const setFormat = useGroupFormats((state) => state.setFormat);
+  const [editing, setEditing] = useState<string | null>(null);
   if (auth === null || books.length === 0) return null;
+  const book = books.find((one) => one.href === editing);
   return (
     <SettingsSection title={t("settings_books")}>
-      {books.map((book) => {
-        const key = bookFormatKey(auth.username, book.href);
-        const id = `setting-book-${key}`;
+      <p className="text-sm text-muted-foreground">{t("settings_books_hint")}</p>
+      {books.map((one) => {
+        const name = bookName(one);
         return (
-          <Field key={book.href} id={id} label={bookName(book)}>
-            <NativeSelect
-              id={id}
-              aria-describedby="books-hint"
-              value={formats[key] ?? AUTO}
-              onChange={(event) => {
-                const format = GROUP_FORMATS.find((one) => one === event.target.value);
-                setFormat(key, format ?? null);
-              }}
-              className={fieldClass("h-12 lg:h-11")}
+          <div key={one.href} className="flex items-center justify-between gap-4">
+            <span className="min-w-0">
+              <span className="block text-sm font-bold">{name}</span>
+              <span className="block text-sm text-muted-foreground">
+                {t(`group_format_${formats[bookFormatKey(auth.username, one.href)] ?? "auto"}`)}
+              </span>
+            </span>
+            <button
+              type="button"
+              aria-label={t("settings_books_edit", { book: name })}
+              onClick={() => setEditing(one.href)}
+              className={buttonClass({ variant: "outline" })}
             >
-              <option value={AUTO}>{t("group_format_auto")}</option>
-              {GROUP_FORMATS.map((format) => (
-                <option key={format} value={format}>
-                  {t(`group_format_${format}`)}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
+              {t("edit")}
+            </button>
+          </div>
         );
       })}
-      <p id="books-hint" className="text-sm text-muted-foreground">
-        {t("settings_books_hint")}
-      </p>
+      {book && (
+        <GroupFormatDialog
+          book={bookName(book)}
+          current={formats[bookFormatKey(auth.username, book.href)] ?? null}
+          onCancel={() => setEditing(null)}
+          onConfirm={(format: GroupFormat | null) => {
+            setFormat(bookFormatKey(auth.username, book.href), format);
+            setEditing(null);
+          }}
+        />
+      )}
     </SettingsSection>
   );
 }

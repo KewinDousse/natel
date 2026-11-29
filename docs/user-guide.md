@@ -80,7 +80,9 @@ the book doesn't show it clearly, Natel asks once and keeps the answer for
 that book in this browser. **Settings → Address books** shows or changes
 each book's format: a change applies to the groups a contact joins
 afterwards, and converts nothing. Pick the format of the other apps you use
-with the book; see [compatibility](compatibility.md#groups).
+with the book; see [compatibility](compatibility.md#groups). If you use
+DAVx⁵, pick the format of its group mode: otherwise it loses the groups you
+edit on the phone.
 
 ## Import and export
 

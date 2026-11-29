@@ -148,9 +148,15 @@ test("writes new groups in the format the settings choose", async ({ page }) => 
   await editAda(page);
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("link", { name: "Settings" }).filter({ visible: true }).first().click();
-  const select = page.locator('select[aria-describedby="books-hint"]').first();
-  await expect(select).toHaveValue("auto");
-  await select.selectOption("cards");
+  await page
+    .getByRole("button", { name: /^Edit the group format of/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: /^Group format of/ });
+  await expect(dialog.getByRole("radio", { name: /^Automatic/ })).toBeChecked();
+  await dialog.getByRole("radio", { name: /^Group cards/ }).check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
 
   await page.getByRole("link", { name: /Lovelace/ }).click();
   await page.getByRole("button", { name: /^Edit/ }).filter({ visible: true }).first().click();

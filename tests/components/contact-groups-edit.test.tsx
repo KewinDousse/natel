@@ -524,8 +524,10 @@ describe("the group format question (ADR 052, rule 4)", () => {
     const dialog = await screen.findByRole("dialog", {
       name: /^Comment stocker les groupes de «\s?Perso\s?»\s?\?$/,
     });
-    expect(dialog.textContent).toMatch(/Natel va stocker «\s?Club\s?» sur le serveur/);
-    expect(dialog.textContent).toContain("Ce carnet n’a encore aucun groupe.");
+    expect(dialog.textContent).toContain(
+      "Vos autres applications ne voient un groupe que dans leur format.",
+    );
+    expect(dialog.textContent).not.toMatch(/Ce carnet/);
     const cardsRadio = within(dialog).getByRole("radio", { name: FORMATS.cards });
     expect(cardsRadio).toHaveProperty("checked", true);
     expect(document.activeElement).toBe(cardsRadio);
@@ -804,6 +806,18 @@ describe("the group format question (ADR 052, rule 4)", () => {
 
     await screen.findByText(/ces groupes n’ont pas été mis à jour/);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Enregistrer" }));
+  });
+
+  it("gives the focus back to the group field when a question raised by Save is cancelled", async () => {
+    await renderEdit(ADA);
+    const user = userEvent.setup();
+    await user.type(groupInput(), "Club");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    const dialog = await findQuestion();
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(groupInput());
   });
 
   it("keeps the focus off the group field when the press on Save took none", async () => {

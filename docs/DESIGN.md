@@ -298,15 +298,21 @@ and it is as tall as a select.
 
 ### Group format setting
 
-An "Address books" section (ADR 052) lists the account's books, each with a
-select: Automatic (the default, nothing stored), Group cards, or Categories on
-each contact. Automatic detects the format from the book and asks when in
-doubt (see Group format question). A hint under the section, linked to each
-select with `aria-describedby`, says what each format stores and which
-clients it suits, as the question does, that a change applies to memberships
-added afterwards and converts nothing, and that a group that already exists
-in one format keeps it. The choice applies at once and is kept in this
-browser. Without a book, the section is absent.
+An "Address books" section (ADR 052) opens with a one-line hint: the
+format Natel stores new groups in, to match the apps used with each book.
+Each book follows, its name in bold over its format in muted text:
+Automatic (the default, nothing stored), Group cards, or Categories on
+each contact. Its "Edit" button, named with the book for screen readers,
+opens the group format dialog (see Group format question) in its settings
+form: the title names the book, the intro is the question's, and an
+Automatic option comes first, saying Natel
+detects the format and asks when in doubt. With no group being added, the
+options describe their format in general terms and the drawings show the
+sample name. The last line says a change applies to memberships added
+afterwards and converts nothing, since an existing group keeps its format.
+"Save" stores the choice, kept in this browser; Cancel, `Esc` or a click
+outside change nothing, and the focus goes back to the book's "Edit"
+button. Without a book, the section is absent.
 
 ### Settings sections
 
@@ -318,7 +324,8 @@ the list) and the contact image shape. Contact details holds the phone number
 format, the label position and its preview, the map preference and the card
 dates preference.
 Preference labels sit above controls on phones and beside them from `sm`;
-changes apply without a save button.
+changes apply without a save button, except Address books, saved from the
+group format dialog.
 
 ### Reading view, top to bottom
 1. Mobile only: a top bar, back left, "Edit" right. The back link names the selected book, so the page says which book it belongs to; with no book, it reads "Contacts".
@@ -426,36 +433,41 @@ that adds the name still typed there. Leaving the field adds a typed name
 only when its format is known; otherwise the name stays typed, and nothing
 asks. During a save, a delete or a move, `Enter` adds the chip without
 asking, and the next save asks.
-- Title: how “<book>” should store its groups. The text names the group
-  being added, says it is stored on the server in the chosen format, and
-  that other apps only see a group in their own format, so the user picks
-  the one of the apps they use with this book. One sentence then says what
-  Natel found, the first that applies: cards that could not be read,
-  groups stored both ways, categories that may be groups or tags, or no
-  group yet. That text stays at two short sentences plus the finding, and
-  every other text in the dialog at a line or two, so it gets read rather
-  than skipped.
+- Title: how “<book>” should store its groups. The text says other apps
+  only see a group in their own format. One sentence then says what Natel
+  found, the first that applies: cards that could not be read, groups
+  stored both ways, or categories that may be groups or tags. A book with
+  no group yet adds nothing, since nothing favours either format. Every
+  text in the dialog stays at a line or two, so it gets read rather than
+  skipped.
 - Two options, stacked as cards with a radio, the checked one with an ink
-  border. Each gives its name, what it stores and the clients it suits:
-  Group cards (a separate card lists the members; Apple Contacts, iCloud,
-  DAVx⁵ in its default setup) and Categories on each contact (each contact
-  carries the group's name; Nextcloud Contacts, DAVx⁵ in categories mode).
+  border. Each gives its name, then, in ink, what it stores for the group
+  being added: Group cards (a card named after the group lists its
+  members) or Categories on each contact (each member carries the group's
+  name as a tag). Under that, borderless `muted` pills in muted `caption`
+  text, a look no button uses, name the apps whose default it is: Apple
+  Contacts, iCloud and DAVx⁵ by default, or Nextcloud Contacts and DAVx⁵
+  in categories mode. Screen readers hear "Used by" before them.
+- Under the options, one sentence in ink asks DAVx⁵ users to pick the
+  format of its group mode, since with the other one DAVx⁵ loses the
+  groups edited on the phone.
 - Beside each option's text, on a muted tile, a drawing shows where the
   group lives, the group in ink and the contacts in grey: one card headed
-  by a sample group name and listing three contacts, or three contacts
-  each carrying that name as a tag. It is hidden from screen readers,
-  since the text says the same. Its only text, the group name on ink,
-  keeps 4.5:1 in both themes. On phones the tile is smaller, and the sheet
-  scrolls like any dialog when it outgrows the screen.
+  by the group's name and listing three contacts, or three contacts each
+  carrying that name as a tag. A long name is narrowed to fit, then ends
+  with an ellipsis where narrowing would make it unreadable. It is hidden
+  from screen readers, since the text says the same. Its only text, the
+  group name on ink, keeps 4.5:1 in both themes. On phones the tile is
+  smaller, and the sheet scrolls like any dialog when it outgrows the
+  screen.
 - Categories is preselected for a book with categories and no group cards,
   Group cards otherwise. When the cards read hold groups in one format
   only, the preselected option also carries a "Recommended" badge: a
   filled `secondary` pill in bold `caption` after its name, a look no
   button uses, inside its label so screen readers read it. A mixed book,
   or one with no group, gets none.
-- A last line says the choice is kept for this book in this browser, can
-  be changed in settings, and that a group already stored in one format
-  keeps it.
+- A last line says the choice is kept in this browser and
+  can be changed in settings.
 - "Use this format" (primary) stores the choice and keeps the chip. Cancel,
   `Esc` or a click outside store nothing and remove that chip; the form's
   other changes stay.

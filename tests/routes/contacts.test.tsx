@@ -28,6 +28,7 @@ import type { Contact, RawComponent } from "@/model/contact";
 import { createQueryClient } from "@/queries";
 import { addressBooksKey } from "@/queries/keys";
 import { routeTree } from "@/routeTree.gen";
+import { bookFormatKey, useGroupFormats } from "@/store/group-formats";
 import { usePreferences } from "@/store/preferences";
 import { useSessionStore } from "@/store/session";
 
@@ -406,6 +407,45 @@ describe("address books", () => {
 
     const back = await screen.findByRole("link", { name: "Retour aux contacts" });
     expect(back.textContent).toBe("Contacts");
+  });
+
+  it("changes a book's group format in settings through the format dialog", async () => {
+    useGroupFormats.setState({ formats: {} });
+    await renderLoggedIn("/settings");
+    const user = userEvent.setup();
+
+    const edit = await screen.findByRole("button", {
+      name: "Modifier le format des groupes de «\u00a0Pro\u00a0»",
+    });
+    expect(edit.closest("div")?.textContent).toContain("Automatique");
+    await user.click(edit);
+    const dialog = screen.getByRole("dialog", { name: "Format des groupes de «\u00a0Pro\u00a0»" });
+    await user.click(within(dialog).getByRole("radio", { name: /^Catégories sur chaque contact/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(useGroupFormats.getState().formats).toEqual({
+      [bookFormatKey(AUTH.username, BOOK_B.href)]: "categories",
+    });
+    expect(edit.closest("div")?.textContent).toContain("Catégories sur chaque contact");
+  });
+
+  it("closes the format dialog on Esc, stays in settings and gives the focus back", async () => {
+    useGroupFormats.setState({ formats: {} });
+    const router = await renderLoggedIn("/settings");
+    const user = userEvent.setup();
+
+    const edit = await screen.findByRole("button", {
+      name: "Modifier le format des groupes de « Pro »",
+    });
+    await user.click(edit);
+    await user.click(screen.getByRole("radio", { name: /^Catégories sur chaque contact/ }));
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(router.state.location.pathname).toBe("/settings");
+    expect(document.activeElement).toBe(edit);
+    expect(useGroupFormats.getState().formats).toEqual({});
   });
 });
 
