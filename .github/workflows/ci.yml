@@ -113,8 +113,8 @@ jobs:
           # shellcheck disable=SC2016
           image=$(sed -n 's/^FROM --platform=$BUILDPLATFORM \(golang:[^ ]*\) AS session$/\1/p' Dockerfile)
           test -n "$image"
-          docker run --rm -v "$PWD/session:/src" -w /src "$image" \
-            sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test ./...'
+          docker run --rm -v "$PWD:/src:ro" -w /src/session "$image" \
+            sh ../scripts/session-check.sh
       - if: env.TESTS == 'true'
         run: pnpm build
       # The demo's CardDAV stand-in (ADR 025) never ships in the image's build.

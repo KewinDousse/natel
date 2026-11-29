@@ -152,6 +152,7 @@ scripts/
   brand-images.ts  renders the brand images that carry text, the README's
                  screenshots and the manifest's (`pnpm brand:images`)
   demo-screens.ts  screens of the demo build, signed in, without its reminders
+  session-check.sh  natel-session's checks, analysers included
   spike.ts       phase-1 exploration script, kept as documentation
 ```
 

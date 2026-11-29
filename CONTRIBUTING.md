@@ -69,18 +69,21 @@ pnpm check       # typecheck, Biome lint/format, unit tests
 ```
 
 `natel-session`, the image's entrypoint and session process, is Go with no
-dependency. Changes under `session/` need its checks, with Go 1.27 from
-`session/`:
+dependency. Changes under `session/` need its checks: `gofmt`, `go vet`,
+`staticcheck`, `govulncheck` and the tests. The script fetches both analysers
+at pinned versions. With Go 1.27, from `session/`:
 
 ```sh
-test -z "$(gofmt -l .)" && go vet ./... && go test ./...
+sh ../scripts/session-check.sh
 ```
 
-or with Docker, from the repository's root:
+or with Docker, from the repository's root, closer to CI: `govulncheck`
+checks the standard library of the Go that runs it, and CI uses the
+Dockerfile's Go image:
 
 ```sh
-docker run --rm -v "$PWD/session":/src -w /src golang:1.27-alpine \
-  sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test ./...'
+docker run --rm -v "$PWD":/src -w /src/session golang:1.27-alpine \
+  sh ../scripts/session-check.sh
 ```
 
 `pnpm dev` and the end-to-end suite don't need Go: Vite mirrors the session

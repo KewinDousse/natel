@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Adds staticcheck and govulncheck to the checks of the session process; nothing changes for users or hosts."
+}
