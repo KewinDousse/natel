@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "A contact whose phone, email or address repeats `TYPE` with a list, such as `TYPE=pref;TYPE=work,cell`, can be opened and saved again, its types written back as one list."
+}

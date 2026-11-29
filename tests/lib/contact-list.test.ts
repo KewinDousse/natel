@@ -16,6 +16,7 @@ import {
   matchesQuery,
   namePartsOf,
   orderedNameOf,
+  primaryNumberOf,
   RAIL_LETTERS,
   RAIL_SLOT_MIN,
   railIndexAt,
@@ -245,6 +246,22 @@ describe("trailingValueOf", () => {
       tel: [{ value: "079 000 00 06", params: { TYPE: ["cell", "voice"] } }],
     });
     expect(trailingValueOf(contact)).toEqual({ kind: "tel", value: "079 000 00 06" });
+  });
+
+  it("finds the cell number of a card that repeats TYPE with a list (ADR 070)", () => {
+    const contact = parse(
+      [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "FN:A",
+        "TEL;TYPE=work:021 000 00 05",
+        "TEL;TYPE=pref;TYPE=work,cell:079 000 00 06",
+        "END:VCARD",
+        "",
+      ].join("\r\n"),
+    );
+    expect(trailingValueOf(contact)).toEqual({ kind: "tel", value: "079 000 00 06" });
+    expect(primaryNumberOf(contact)?.value).toBe("079 000 00 06");
   });
 
   it("falls back to the first TEL, then EMAIL, then ORG", () => {

@@ -1464,3 +1464,22 @@ tests in `tests/vcard/` unchanged. A `Contact` keeps the card as read, which
 only `src/vcard/` reads and writes, so every property the UI does not edit is
 written back unchanged (ADR 005). `src/vcard/` must copy every value the
 views read onto `Contact`, so `Contact` grows with each field Natel shows.
+
+## 070 — A parameter given more than once is read as one list
+
+**Context.** A client may write a parameter more than once, such as
+`TEL;TYPE=pref;TYPE=work,cell`. When an occurrence after the first holds
+a list, ical.js reads the parameter as a list that nests that list. Natel
+then throws when it reads the property's types to show them or writes the
+card, so the contact can't be shown or saved.
+
+**Decision.** `flattenRepeatedParameters` in `src/vcard/`, a named
+workaround, turns each such nested list into one flat list of the values
+in their written order, when Natel reads a card, before ical.js builds it.
+
+**Consequences.** Natel shows and saves such a contact. A save writes the
+parameter as one list, `TYPE=pref,work,cell`. RFC 2426 §3.3.1 gives both
+forms as the same types in 3.0. RFC 6350 says nothing on a repeated
+parameter, and Natel reads a 2.1 and a 4.0 card the same way, as ical.js
+already does for `TYPE=work;TYPE=cell` in every version. An untouched line
+then changes bytes but not types.

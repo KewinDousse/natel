@@ -377,14 +377,39 @@ export function parseWithWrittenTypes(text: string): CardJCal {
   const first: readonly unknown[] = Array.isArray(jCal[1][0]) ? jCal[1][0] : [];
   const [name, params, , value] = first;
   const grouped = typeof params === "object" && params !== null && "group" in params;
-  if (name === "version" && (value === "3.0" || (value === "4.0" && !grouped))) return jCal;
+  if (name === "version" && (value === "3.0" || (value === "4.0" && !grouped))) {
+    return flattenRepeatedParameters(jCal);
+  }
   const { lines, begin } = splitAtBegin(card);
   if (begin === -1) throw new Error("not a vCard");
   lines.splice(begin + 1, 0, "VERSION:4.0\r\n");
   const read: unknown = ICAL.parse(lines.join(""));
   if (!isCard(read)) throw new Error("not a vCard");
   read[1].shift();
-  return read;
+  return flattenRepeatedParameters(read);
+}
+
+/**
+ * ical.js reads a parameter given more than once, such as
+ * `TYPE=pref;TYPE=work,cell`, as a list that nests the later list in it,
+ * which throws when the card is written or its types are read. Hold it as
+ * one flat list of the values in their order, which ical.js writes as
+ * `TYPE=pref,work,cell`, the same types (RFC 2426 §3.3.1). See DECISIONS.md 070.
+ */
+function flattenRepeatedParameters<T extends readonly unknown[]>(jCal: T): T {
+  const [, properties, components] = jCal;
+  for (const property of Array.isArray(properties) ? properties : []) {
+    const params: unknown = Array.isArray(property) ? property[1] : undefined;
+    if (typeof params !== "object" || params === null) continue;
+    const named = params as Record<string, unknown>;
+    for (const [key, value] of Object.entries(named)) {
+      if (Array.isArray(value) && value.some(Array.isArray)) named[key] = value.flat();
+    }
+  }
+  for (const component of Array.isArray(components) ? components : []) {
+    if (Array.isArray(component)) flattenRepeatedParameters(component);
+  }
+  return jCal;
 }
 
 type CardJCal = [name: "vcard", properties: unknown[], components: unknown[]];
