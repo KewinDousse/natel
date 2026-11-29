@@ -718,8 +718,9 @@ function isValidEmail(value: string): boolean {
  * the overwrite flow applies just what the user changed onto the server's
  * fresh copy, so edits made elsewhere to other fields survive.
  *
- * FN is updated only when the original FN was derived from N parts
- * ("Given Family" or "Family Given" convention). Custom FN values like
+ * FN is updated only when the edit changes N's given or family part and the
+ * original FN was derived from N parts ("Given Family" or "Family Given"
+ * convention), and an empty FN is always filled from N. Custom FN values like
  * "Maman", "Dupont, Jean", or prefix/suffix forms are preserved untouched.
  * A card left without a person's name is named after its organisation, when
  * its FN was empty, the organisation's, or derived from N.
@@ -781,7 +782,8 @@ export function applyDraft(contact: Contact, draft: ContactDraft, only?: DirtyFi
 /**
  * Attempt to derive a new FN from N parts when the original FN was itself
  * a plain composition of the old N parts. Returns the new FN, or null when
- * the original FN is custom and must be preserved untouched.
+ * N's parts are unchanged or the original FN is custom and must be preserved
+ * untouched.
  *
  * Two conventions are recognised (compared case-insensitively, trimmed):
  *   "Given Family"  — e.g. N:Doe;John → FN:John Doe
@@ -809,10 +811,12 @@ function deriveFnFromN(
     return newGiven.length > 0 ? `${newGiven} ${newFamily}` : newFamily;
   }
 
+  // The matches below ignore case and spaces, so FN only follows an N that changed.
+  if (newGiven === oldGiven && newFamily === oldFamily) return null;
+
   const fnTrimmed = currentFn.trim();
 
   // Check "Given Family" convention: "John Doe" ← N:Doe;John
-  if (fnTrimmed.length === 0) return null;
   if (
     oldGiven.length > 0 &&
     oldFamily.length > 0 &&

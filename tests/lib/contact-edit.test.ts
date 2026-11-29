@@ -677,6 +677,48 @@ describe("withKind", () => {
   });
 });
 
+describe("applyDraft on a name written from N", () => {
+  const card = (fn: string) =>
+    parse(
+      `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:fn@example.com\r\nFN:${fn}\r\nN:Doe;John;;;\r\nEND:VCARD`,
+    );
+
+  it.each(["JOHN DOE", "John Doe ", "doe john"])(
+    "keeps FN %j as written when the edit doesn't touch the name",
+    (fn) => {
+      const contact = card(fn);
+      const draft = { ...buildDraft(contact), note: "Rappeler lundi" };
+      expect(applyDraft(contact, draft).fields.fn).toBe(fn);
+    },
+  );
+
+  it("follows a renamed given name when FN differs from N only by case", () => {
+    const contact = card("JOHN DOE");
+    const draft = { ...buildDraft(contact), given: "Johnny" };
+    expect(applyDraft(contact, draft).fields.fn).toBe("Johnny Doe");
+  });
+
+  it("keeps FN when the edit only adds spaces around N's parts", () => {
+    const contact = card("JOHN DOE");
+    const draft = { ...buildDraft(contact), given: " John " };
+    expect(applyDraft(contact, draft).fields.fn).toBe("JOHN DOE");
+  });
+
+  it("keeps FN when N is edited then put back", () => {
+    const contact = card("JOHN DOE");
+    const draft = buildDraft(contact);
+    draft.given = "Johnny";
+    draft.given = "John";
+    expect(applyDraft(contact, draft).fields.fn).toBe("JOHN DOE");
+  });
+
+  it("names a card with an empty FN after N", () => {
+    const contact = card("");
+    const draft = { ...buildDraft(contact), note: "Rappeler lundi" };
+    expect(applyDraft(contact, draft).fields.fn).toBe("John Doe");
+  });
+});
+
 describe("applyDraft limited to dirty fields", () => {
   const MINE = `BEGIN:VCARD
 VERSION:3.0

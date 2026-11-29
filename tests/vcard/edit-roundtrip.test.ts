@@ -200,6 +200,18 @@ describe("edit round-trip — FN preservation (item 2)", () => {
   });
 });
 
+describe("edit round-trip — FN written from N", () => {
+  it("writes FN back as it was when only the note changes", () => {
+    const result = editField(
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:fn@example.com\r\nFN:JOHN DOE\r\nN:Doe;John;;;\r\nEND:VCARD",
+      (draft) => {
+        draft.note = "Rappeler lundi";
+      },
+    );
+    expect(result.replace(/\r\n/g, "\n")).toContain("\nFN:JOHN DOE\n");
+  });
+});
+
 describe("edit round-trip — ORG secondary component preservation (item 3)", () => {
   it("preserves ORG secondary component on untouched round-trip", () => {
     const contact = parse(VCARD_ORG_UNIT);

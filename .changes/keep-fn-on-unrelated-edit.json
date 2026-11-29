@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "Saving a contact no longer rewrites the capitalisation or spacing of its name, such as \"JOHN DOE\" written as \"John Doe\", when the edit leaves the first and last names alone."
+}
