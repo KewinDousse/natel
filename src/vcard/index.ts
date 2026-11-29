@@ -35,6 +35,7 @@ import {
   keepUrisAsWritten,
   keepVcard3OffsetsAsWritten,
   parseWithWrittenTypes,
+  readContentLinesAsRfc6350,
   retypeEditedNumbersAndBooleans,
   retypeTextBirthdays,
   unescapeDataUriSemicolons,
@@ -85,6 +86,7 @@ export { savedLabelOf, writesAddress } from "./write";
 ICAL.foldLength = 74;
 decodeEscapedSemicolons();
 keepUrisAsWritten();
+readContentLinesAsRfc6350();
 keepTimestampsAsWritten();
 keepNonDatesAsWritten();
 keepNumbersAndBooleansAsWritten();

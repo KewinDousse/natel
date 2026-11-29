@@ -29,9 +29,8 @@ export function decodeEscapedSemicolons(): void {
   // the decoder already patched.
   if (codec.fromICAL[DECODES_SEMICOLONS]) return;
   const fromICAL = codec.fromICAL.bind(codec);
-  // ical.js passes `false` for a property value that isn't structured, `";"`
-  // for a structured one, and nothing for a parameter, where a backslash is
-  // a plain character (RFC 6868 escapes with `^`): only the first changes.
+  // ical.js passes `false` for a property value that isn't structured and
+  // `";"` for a structured one: only the first changes.
   const decoding: FromICAL = (value, structuredEscape) =>
     fromICAL(value, structuredEscape === false ? ";" : structuredEscape);
   decoding[DECODES_SEMICOLONS] = true;
@@ -49,6 +48,196 @@ export function keepUrisAsWritten(): void {
   if (!codec) throw new Error("ical.js has no vCard uri value");
   codec.fromICAL = (value) => value;
   codec.toICAL = (value) => value;
+}
+
+type ParameterDesign = {
+  multiValue?: string;
+  multiValueSeparateDQuote?: boolean;
+};
+type ParameterDesignSet = { param: Record<string, ParameterDesign | undefined> };
+type ParseValue = (
+  value: string,
+  type: string,
+  designSet: unknown,
+  structuredValue?: string | false,
+) => unknown;
+type ParseMultiValue = (
+  buffer: string,
+  delim: string,
+  type: string,
+  result: unknown[],
+  innerMulti: string | null,
+  designSet: unknown,
+  structuredValue?: string | false,
+) => unknown;
+type ParseParameters = ((
+  line: string,
+  start: number,
+  designSet: ParameterDesignSet,
+) => [params: Record<string, unknown>, value: unknown, valuePos: number]) & {
+  [READS_CONTENT_LINES]?: true;
+};
+type ContentLineParser = {
+  _parseValue: ParseValue;
+  _parseMultiValue: ParseMultiValue;
+  _parseParameters: ParseParameters;
+  _rfc6868Escape: (value: string) => string;
+};
+type ScannedParameter = { name: string; values: string[]; quoted: boolean };
+
+const READS_CONTENT_LINES = Symbol.for("natel.vcard.readsContentLines");
+
+/** The first `delim` from `from` on that an even run of backslashes precedes. */
+function unescapedIndexOf(buffer: string, delim: string, from: number): number {
+  for (let pos = buffer.indexOf(delim, from); pos !== -1; pos = buffer.indexOf(delim, pos + 1)) {
+    let backslashes = 0;
+    while (buffer[pos - backslashes - 1] === "\\") backslashes++;
+    if (backslashes % 2 === 0) return pos;
+  }
+  return -1;
+}
+
+/**
+ * The parameters from `start` to the `:` that ends them, each value of a
+ * list as written between its commas, quoted or not. A vCard 2.1 bare
+ * parameter joins the next name, as ical.js reads `TEL;HOME;TYPE=a` as
+ * `home;type`. Undefined for a line ical.js reads on its own, such as one
+ * that ends in a bare `;HOME:`.
+ */
+const scanParameters = (
+  line: string,
+  start: number,
+): { parameters: ScannedParameter[]; end: number } | undefined => {
+  const name = /;([^=:"]+)=/y;
+  const value = /"([^"]*)"|[^,;:"]*/y;
+  const parameters: ScannedParameter[] = [];
+  let pos = start;
+  while (line[pos] === ";") {
+    name.lastIndex = pos;
+    const named = name.exec(line);
+    if (!named?.[1]) return undefined;
+    const parameter: ScannedParameter = { name: named[1], values: [], quoted: false };
+    pos = name.lastIndex;
+    for (;;) {
+      value.lastIndex = pos;
+      const read = value.exec(line);
+      if (!read) return undefined;
+      parameter.values.push(read[1] ?? read[0]);
+      parameter.quoted ||= read[1] !== undefined;
+      pos = value.lastIndex;
+      if (line[pos] !== ",") break;
+      pos += 1;
+    }
+    parameters.push(parameter);
+  }
+  return line[pos] === ":" ? { parameters, end: pos } : undefined;
+};
+
+/**
+ * ical.js reads three parts of a content line otherwise than RFC 6350, so
+ * Natel's save of another field would rewrite an untouched property:
+ *
+ * - it splits a structured or multi-valued value such as `ADR` at each `;`
+ *   or `,` no backslash directly precedes, so `ADR:;;a\\;b` (street `a\`,
+ *   locality `b`) reads as one street `a\;b`. Split after an even run of
+ *   backslashes instead, as §3.4 reads it.
+ * - it decodes a parameter value as vCard text, so `X-P="a\\;b"` loses a
+ *   backslash on each save. A parameter has no backslash escaping (RFC 6868
+ *   escapes with `^`): hold it as written, and split `TYPE` at every comma.
+ * - it drops what follows a quoted value up to the next `;`, so
+ *   `TYPE="home",work` loses `work`. §5 lets each value of a list be quoted
+ *   on its own: read such a list one value at a time.
+ *
+ * One function replaces the three readers, so none wraps another. Every
+ * other line reads as before. See DECISIONS.md 068.
+ */
+export function readContentLinesAsRfc6350(): void {
+  const parser = ICAL.parse as unknown as ContentLineParser;
+  if (
+    typeof parser._parseValue !== "function" ||
+    typeof parser._parseMultiValue !== "function" ||
+    typeof parser._parseParameters !== "function" ||
+    typeof parser._rfc6868Escape !== "function"
+  ) {
+    throw new Error("ical.js has no content line readers");
+  }
+  // Called again when index.ts is re-evaluated (hot reload, tests), it finds
+  // the parser already patched.
+  if (parser._parseParameters[READS_CONTENT_LINES]) return;
+  const parseValue = parser._parseValue;
+  const parseParameters = parser._parseParameters;
+  const listOrOne = (result: unknown[]) => (result.length === 1 ? result[0] : result);
+
+  // ical.js passes no structuredValue for a parameter value only.
+  const readValue: ParseValue = (value, type, designSet, structuredValue) =>
+    structuredValue === undefined ? value : parseValue(value, type, designSet, structuredValue);
+
+  const splitValue: ParseMultiValue = (
+    buffer,
+    delim,
+    type,
+    result,
+    innerMulti,
+    designSet,
+    structuredValue,
+  ) => {
+    if (delim.length === 0) return buffer;
+    if (structuredValue === undefined) {
+      result.push(...buffer.split(delim));
+      return listOrOne(result);
+    }
+    const piece = (value: string) =>
+      innerMulti
+        ? splitValue(value, innerMulti, type, [], null, designSet, structuredValue)
+        : readValue(value, type, designSet, structuredValue);
+    let last = 0;
+    for (let pos = unescapedIndexOf(buffer, delim, 0); pos !== -1; ) {
+      result.push(piece(buffer.slice(last, pos)));
+      last = pos + delim.length;
+      pos = unescapedIndexOf(buffer, delim, last);
+    }
+    result.push(piece(buffer.slice(last)));
+    return listOrOne(result);
+  };
+
+  const readParameters: ParseParameters = (line, start, designSet) => {
+    const scanned = line.includes('"', start) ? scanParameters(line, start) : undefined;
+    const designs =
+      scanned?.parameters.map(({ name }) => designSet.param[name.toLowerCase()]) ?? [];
+    if (
+      !scanned?.parameters.some(({ values, quoted }) => quoted && values.length > 1) ||
+      designs.some((design) => design?.multiValueSeparateDQuote)
+    ) {
+      const read = parseParameters(line, start, designSet);
+      const [params, value, valuePos] = read;
+      const values = [value].flat().map(String);
+      if (valuePos === -1 || line.includes(":", valuePos + values.join("").length)) return read;
+      // On a malformed line whose only `:` is quoted, a value held as written
+      // reaches past it, and ical.js would throw: measure it decoded instead.
+      return [params, values.map((v) => String(parseValue(v, "text", designSet))), valuePos];
+    }
+    const params: Record<string, unknown> = {};
+    scanned.parameters.forEach(({ name, values }, index) => {
+      const key = name.toLowerCase();
+      const multiValue = designs[index]?.multiValue;
+      const written = parser._rfc6868Escape(values.join(multiValue ?? ","));
+      const value = multiValue ? listOrOne(written.split(multiValue)) : written;
+      // ical.js gathers a repeated multi-valued parameter, and keeps the last
+      // of any other. Flat, since Natel reads a parameter's values as strings.
+      const earlier = params[key];
+      if (!multiValue || !(key in params)) params[key] = value;
+      else if (Array.isArray(earlier)) earlier.push(...[value].flat());
+      else params[key] = [earlier, value].flat();
+    });
+    // ical.js finds the property value at the first `:` after the returned
+    // value's length plus position.
+    return [params, "", scanned.end];
+  };
+  readParameters[READS_CONTENT_LINES] = true;
+
+  parser._parseValue = readValue;
+  parser._parseMultiValue = splitValue;
+  parser._parseParameters = readParameters;
 }
 
 const READS_AS_DATE = Symbol.for("natel.vcard.readsAsDate");

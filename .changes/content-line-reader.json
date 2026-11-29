@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "Saving a contact no longer changes the parts, types or labels of a property it does not edit when another app wrote them with backslashes or quotes, such as `work` dropped from `TYPE=\"home\",work`."
+}

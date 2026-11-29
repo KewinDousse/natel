@@ -1438,6 +1438,56 @@ writes one, a judgment a new version alone never settles. Only the pull
 request's author counts: a person's commits on a Dependabot branch leave the
 note optional.
 
+## 068 — Natel reads a content line's values and parameters as RFC 6350 writes them
+
+**Context.** ical.js reads three parts of a content line otherwise than
+RFC 6350, and Natel's save of any other field rewrote the untouched property,
+against ADR 005:
+
+- In a structured or multi-valued property such as `N`, `ADR`, `ORG`,
+  `CATEGORIES` or `NICKNAME`, it reads every `;` or `,` that a backslash
+  directly precedes as escaped. It reads `ADR:;;a\\;b;;;;` (street `a\`,
+  locality `b`, since §3.4 escapes the backslash and keeps the separator)
+  as one street `a\;b`.
+- It decodes a parameter value as vCard text, and writes it back without
+  encoding it: `X-P="a\\;b"` lost a backslash each time Natel saved the
+  card. Neither RFC 6350 nor RFC 2426 escapes a parameter value with a
+  backslash. RFC 6868 escapes with `^`, which ical.js reads and writes.
+- §5 lets each value of a parameter list be quoted on its own, as in
+  `TYPE="home",work`. ical.js reads a quoted value up to its closing quote
+  and drops what follows up to the next `;`, so Natel's save lost `work`.
+
+**Decision.** `readContentLinesAsRfc6350` in `src/vcard/`, one named
+workaround, replaces the three ical.js readers at once, so the order in
+which Natel installs its workarounds does not matter. Natel:
+
+- splits a property value at a separator that an even run of backslashes
+  precedes, and treats one after an odd run as escaped, in every vCard
+  version (ical.js already reads a 2.1 card's `\\` as one backslash);
+- holds each parameter value as written, after the `^` escapes, and splits
+  a multi-valued parameter such as `TYPE` at every comma, a backslash before
+  it included;
+- reads a parameter list that holds a quoted value among several one value
+  at a time, without its quotes. A vCard 2.1 bare parameter before it joins
+  the next name, as ical.js reads `TEL;HOME;TYPE=a` with a `home;type`
+  parameter.
+
+ical.js reads every other line as before, so a card without these forms is
+written back byte for byte as before.
+
+**Consequences.** Natel shows and saves each part and each parameter value
+as the card holds it. It reads `TYPE=h\,cell` as the two types `h\` and
+`cell`. Natel's save writes a quoted list in ical.js's form, `TYPE=home,work`,
+and adds or drops quotes as a value's characters require, which changes
+bytes but not values.
+
+Two gaps remain. ical.js holds every parameter but `TYPE` as one value, so
+Natel joins such a parameter's quoted list with commas: `X-P="q",r` or
+`PID="1.1",2.1`, two values under §5, is written `X-P="q,r"` or
+`PID="1.1,2.1"`, one value. A list followed by a trailing 2.1 bare parameter,
+as in `TEL;TYPE="a",b;HOME:1`, stays with ical.js, which writes
+`TEL;TYPE=a:1`.
+
 ## 069 — The contact domain is plain data in `src/model/`
 
 **Context.** Issue #61 asks for contact logic with no I/O and no library
