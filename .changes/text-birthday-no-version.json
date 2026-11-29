@@ -1,4 +1,0 @@
-{
-  "type": "Fixed",
-  "text": "A birthday that is not a date, such as \"12 avril 1987\", in a vCard 2.1 or one without a version is shown as written instead of as the year of its first digits."
-}

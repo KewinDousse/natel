@@ -1,4 +1,0 @@
-{
-  "type": "None",
-  "text": "Stop Dependabot from proposing PHP release candidates for the Baikal test server. Test tooling only, with no effect on Natel."
-}

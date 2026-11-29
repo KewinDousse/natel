@@ -1,4 +1,0 @@
-{
-  "type": "None",
-  "text": "CI only: the demo's end-to-end tests run in the Xandikos job instead of the Radicale one, with no change to Natel itself."
-}

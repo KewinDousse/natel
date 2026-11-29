@@ -6,6 +6,17 @@ Notable changes to Natel. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
+### Changed
+
+- When a contact was changed elsewhere while you edited it, Natel now shows your version and the other one field by field and lets you merge them, keep yours or keep the other, saving nothing until you confirm.
+- The group format question names the group and the apps that use each format, warns that DAVx⁵ loses the groups you edit on the phone unless you pick the format of its group mode, and Settings → Address books edits a book's format in that dialog.
+
+### Fixed
+
+- A birthday that is not a date, such as "12 avril 1987", in a vCard 2.1 or one without a version is shown as written instead of as the year of its first digits.
+
 ## [0.7.0] - 2026-11-25
 
 ### Upgrade notes
