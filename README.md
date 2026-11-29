@@ -57,11 +57,6 @@ Manager examples. Natel also [runs without Docker](docs/bare-metal.md).
 - **Your password never touches a disk.** It stays in memory until the
   [session](docs/user-guide.md#sign-in-and-sign-out) ends.
 
-> [!WARNING]
-> Natel is beta software. Before your first edit, export each address book
-> from the address-book menu, or back up your server.
-> [What is tested](docs/compatibility.md).
-
 ## What it does
 
 Search · several address books · create, edit, delete and move contacts ·
@@ -75,8 +70,8 @@ shortcuts · installable as an app.
 - [User guide](docs/user-guide.md) · [Compatibility](docs/compatibility.md) ·
   [Deployment and updates](docs/deployment.md) ·
   [Troubleshooting](docs/troubleshooting.md)
-- **What's next:** [0.6.1](https://github.com/KewinDousse/natel/milestone/1),
-  then [1.0.0](https://github.com/KewinDousse/natel/milestone/2) leaves beta.
+- **What's next:** [1.1.0](https://github.com/KewinDousse/natel/milestone/4),
+  then [later ideas](https://github.com/KewinDousse/natel/milestone/3).
 - **Update checks:** Natel looks for new releases from your server, sending
   no contacts or credentials. [Turn them off](docs/deployment.md#update-checks).
 - **Help:** [open an issue](https://github.com/KewinDousse/natel/issues/new/choose);
