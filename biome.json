@@ -6,7 +6,18 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        "noNonNullAssertion": "error"
+        "noNonNullAssertion": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["tsdav", "tsdav/**", "ical.js", "ical.js/**"],
+                "message": "CardDAV goes through src/dav/ and vCard parsing through src/vcard/ (AGENTS.md)."
+              }
+            ]
+          }
+        }
       }
     }
   },
@@ -49,6 +60,16 @@
     ]
   },
   "overrides": [
+    {
+      "includes": ["src/dav/**", "src/vcard/**", "tests/dav/**", "tests/vcard/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
     {
       "includes": ["tests/**"],
       "linter": {

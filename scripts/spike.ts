@@ -19,7 +19,9 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+// biome-ignore lint/style/noRestrictedImports: exploration script that talks to a server directly (ADR 011)
 import ICAL from "ical.js";
+// biome-ignore lint/style/noRestrictedImports: exploration script that talks to a server directly (ADR 011)
 import { createDAVClient } from "tsdav";
 
 // ---------------------------------------------------------------------------

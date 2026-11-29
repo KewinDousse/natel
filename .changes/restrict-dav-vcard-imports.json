@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Lint only: Biome now refuses an import of tsdav or ical.js outside the CardDAV and vCard modules and their tests, with no change to Natel itself."
+}
