@@ -1437,3 +1437,30 @@ see or fixes a known vulnerability.
 writes one, a judgment a new version alone never settles. Only the pull
 request's author counts: a person's commits on a Dependabot branch leave the
 note optional.
+
+## 069 — The contact domain is plain data in `src/model/`
+
+**Context.** Issue #61 asks for contact logic with no I/O and no library
+types, which is easier to test, to type-check and to read. Today that logic
+calls `src/vcard/` on the parsed card from `src/lib/`, `src/queries/` and the
+UI: the contact view reads the organisation with `orgOf`, for instance.
+
+**Decision.** The contact domain is plain data and pure functions in
+`src/model/`, which may use pure libraries such as libphonenumber-js but
+never ical.js or tsdav. Only `src/queries/` reaches `src/vcard/` and
+`src/dav/`, apart from `src/store/session.ts`, which imports `src/dav/` for
+the sign-in session. Only `src/vcard/` imports ical.js and only `src/dav/`
+imports tsdav. The contact view then reads the organisation from the
+`Contact` itself.
+
+**Rejected.**
+- The domain in `src/vcard/`: its functions would still take ical.js types.
+- A new `src/domain/` beside `src/model/`: two places for one rule.
+
+**Consequences.** Biome `noRestrictedImports` rules enforce these import
+boundaries, each added with the step that moves code behind it. Each step is
+its own pull request that changes no behaviour and leaves the round-trip
+tests in `tests/vcard/` unchanged. A `Contact` keeps the card as read, which
+only `src/vcard/` reads and writes, so every property the UI does not edit is
+written back unchanged (ADR 005). `src/vcard/` must copy every value the
+views read onto `Contact`, so `Contact` grows with each field Natel shows.
