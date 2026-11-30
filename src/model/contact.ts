@@ -163,6 +163,13 @@ export type CardDate = {
 /** A photo as the page shows it: base64 image data and its media type. */
 export type Photo = { mediaType: string; base64: string };
 
+/** A property the contact page neither shows nor edits, as its vCard line. */
+export type UnshownProperty = {
+  line: string;
+  /** The `CREATED` or `X-CREATED` the page shows under the sections when the dates show. */
+  created?: true;
+};
+
 export type Contact = {
   /** Resource URL on the server. */
   href: string;
@@ -171,6 +178,47 @@ export type Contact = {
   uid: string;
   /** The subset the UI edits. */
   fields: EditableFields;
+  // The values below are read from the card when it is parsed, for the
+  // views: a change to `raw` leaves them as read.
+  /** ORG as shown: every part, joined with ", ". */
+  organization: string;
+  /** CATEGORIES values, every property's, in order. */
+  groups: string[];
+  /** The photo to show (ADR 023), null when no `PHOTO` qualifies. */
+  photo: Photo | null;
+  /** Whether a new photo can be written: on a 3.0 or 4.0 card only (ADR 023). */
+  photoWritable: boolean;
+  /** From the first readable `CREATED` or `X-CREATED`. */
+  created: CardDate | null;
+  /** From `REV`. */
+  revision: CardDate | null;
+  /** In the card's order. */
+  unshown: UnshownProperty[];
   /** The full parsed component, kept as-is for properties the UI never touches. */
   raw: RawComponent;
 };
+
+type TypedProp = { params?: Record<string, string | string[]> };
+
+/**
+ * TYPE parameter values of a TEL/EMAIL/ADR property, lowercased. Handles
+ * both spellings ical.js emits (lowercase `type` on parsed cards) and the
+ * uppercase `TYPE` constructed models use, plus string/array forms.
+ */
+export function typeValuesOf(typed: TypedProp): string[] {
+  const raw = typed.params?.TYPE ?? typed.params?.type;
+  if (raw === undefined) return [];
+  const values = Array.isArray(raw) ? raw : [raw];
+  return values.map((value) => value.toLowerCase());
+}
+
+/**
+ * The lines a save writes back unseen. With `datesShown`, the page shows the
+ * creation date under the sections, so its property is left out.
+ */
+export function unshownLinesOf(
+  unshown: UnshownProperty[],
+  { datesShown }: { datesShown: boolean },
+): string[] {
+  return unshown.filter((prop) => !(datesShown && prop.created)).map((prop) => prop.line);
+}

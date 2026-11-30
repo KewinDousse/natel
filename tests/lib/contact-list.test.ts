@@ -67,6 +67,13 @@ function makeContact(overrides: ContactOverrides = {}): Contact {
       note: "",
       photo: { kind: "unchanged" },
     },
+    organization: Array.isArray(org) ? org.join(", ") : (org ?? ""),
+    groups: [],
+    photo: null,
+    photoWritable: true,
+    created: null,
+    revision: null,
+    unshown: [],
     raw: {
       getFirstPropertyValue: (name: string) => (name === "org" ? (org ?? "") : ""),
     } as unknown as RawComponent,

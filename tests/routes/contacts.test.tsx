@@ -2,8 +2,8 @@
  * Tests for src/routes/contacts.tsx — the directory screen.
  *
  * Renders the real router (routeTree + memory history) so the beforeLoad
- * guards run. `@/dav` and `@/vcard` are mocked (real parse/orgOf kept in
- * vcard), so discovery/fetching never hits the network and contacts are
+ * guards run. `@/dav` and `@/vcard` are mocked (the rest of vcard is
+ * real), so discovery/fetching never hits the network and contacts are
  * controlled exactly.
  */
 
@@ -122,6 +122,13 @@ function makeContact(uid: string, overrides: Partial<Contact> = {}): Contact {
       note: "",
       photo: { kind: "unchanged" },
     },
+    organization: "",
+    groups: [],
+    photo: null,
+    photoWritable: true,
+    created: null,
+    revision: null,
+    unshown: [],
     raw: rawStub(),
   };
   return {

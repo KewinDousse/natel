@@ -1,10 +1,11 @@
 /**
- * Tests for unshownPropertiesOf: what the contact page lists under
+ * Tests for the unshown properties: what the contact page lists under
  * "informations non affichées", read-only.
  */
 
 import { describe, expect, it } from "vitest";
-import { parse, serialise, unshownPropertiesOf } from "@/vcard";
+import { unshownLinesOf } from "@/model/contact";
+import { parse } from "@/vcard";
 
 const CARD = [
   "BEGIN:VCARD",
@@ -32,9 +33,9 @@ const CARD = [
   "END:VCARD",
 ].join("\r\n");
 
-describe("unshownPropertiesOf", () => {
+describe("unshown properties", () => {
   it("lists what the page doesn't show, each as its vCard line", () => {
-    const lines = unshownPropertiesOf(parse(CARD), { datesShown: false });
+    const lines = unshownLinesOf(parse(CARD).unshown, { datesShown: false });
     expect(lines).toHaveLength(5);
     expect(lines).toContain("URL:https://example.org/other");
     expect(lines).toContain("NOTE:Seconde note");
@@ -44,7 +45,7 @@ describe("unshownPropertiesOf", () => {
   });
 
   it("leaves out what the page shows, every phone, e-mail, address and group included", () => {
-    const lines = unshownPropertiesOf(parse(CARD), { datesShown: false }).join("\n");
+    const lines = unshownLinesOf(parse(CARD).unshown, { datesShown: false }).join("\n");
     for (const shown of ["TEL", "EMAIL", "ADR", "CATEGORIES", "FN", "N:", "Première"]) {
       expect(lines).not.toContain(shown);
     }
@@ -55,15 +56,8 @@ describe("unshownPropertiesOf", () => {
       "END:VCARD",
       "PHOTO;VALUE=uri:https://example.org/a.png\r\nPHOTO;VALUE=uri:https://example.org/b.png\r\nEND:VCARD",
     );
-    expect(unshownPropertiesOf(parse(card), { datesShown: false }).join("\n")).not.toContain(
+    expect(unshownLinesOf(parse(card).unshown, { datesShown: false }).join("\n")).not.toContain(
       "PHOTO",
     );
-  });
-
-  it("reads without changing the card", () => {
-    const contact = parse(CARD);
-    const before = serialise(contact);
-    unshownPropertiesOf(contact, { datesShown: false });
-    expect(serialise(contact)).toBe(before);
   });
 });

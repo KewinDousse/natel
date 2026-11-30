@@ -4,7 +4,8 @@
  */
 import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
-import { parse, serialise, unshownPropertiesOf } from "@/vcard";
+import { unshownLinesOf } from "@/model/contact";
+import { parse, serialise } from "@/vcard";
 import { keepNonDatesAsWritten } from "@/vcard/ical-workarounds";
 
 const card = (version: string, lines: string[]) =>
@@ -35,7 +36,7 @@ describe.each(["3.0", "4.0"])("%s date that is not a date", (version) => {
   });
 
   it("is listed as written among the card's unshown properties", () => {
-    expect(unshownPropertiesOf(card(version, lines), { datesShown: false })).toEqual(lines);
+    expect(unshownLinesOf(card(version, lines).unshown, { datesShown: false })).toEqual(lines);
   });
 });
 

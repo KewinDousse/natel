@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyDraft, buildDraft, dirtyDiff, isDirty } from "@/lib/contact-edit";
 import { type DraftAction, draftReducer } from "@/lib/draft-reducer";
-import { parse, serialise, unshownPropertiesOf } from "@/vcard";
+import { unshownLinesOf } from "@/model/contact";
+import { parse, serialise } from "@/vcard";
 
 const CARD = [
   "BEGIN:VCARD",
@@ -43,7 +44,7 @@ describe("grouped X-ABLABEL", () => {
   });
 
   it("excludes only displayed label properties from unshown information", () => {
-    const unshown = unshownPropertiesOf(parse(CARD), { datesShown: false }).join("\n");
+    const unshown = unshownLinesOf(parse(CARD).unshown, { datesShown: false }).join("\n");
     expect(unshown).not.toContain("X-ABLABEL:Chalet");
     expect(unshown).not.toContain("X-ABLABEL:Atelier");
     expect(unshown).not.toContain("X-ABLABEL:Cabane");
@@ -230,7 +231,7 @@ describe("grouped X-ABLABEL", () => {
       ),
     );
     expect(contact.fields.tel[0]?.label).toBe("Chalet");
-    expect(unshownPropertiesOf(contact, { datesShown: false }).join("\n")).toContain(
+    expect(unshownLinesOf(contact.unshown, { datesShown: false }).join("\n")).toContain(
       "ITEM1.X-ABLABEL:Duplicate",
     );
   });

@@ -156,6 +156,13 @@ function makeContact(overrides: Partial<Contact> = {}): Contact {
       note: "",
       photo: { kind: "unchanged" },
     },
+    organization: "",
+    groups: [],
+    photo: null,
+    photoWritable: true,
+    created: null,
+    revision: null,
+    unshown: [],
     raw: { toString: () => "vcard" } as unknown as Contact["raw"],
   };
   return {

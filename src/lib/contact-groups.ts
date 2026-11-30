@@ -5,7 +5,7 @@
  */
 import { bookGroupFormats, groupNames } from "@/lib/group-format";
 import type { Contact } from "@/model/contact";
-import { groupCardOf, groupsOf } from "@/vcard";
+import { groupCardOf } from "@/vcard";
 
 type GroupCard = { name: string; members: string[] };
 
@@ -22,7 +22,7 @@ function namesOf(contact: Contact, groupCards: GroupCard[]): string[] {
       if (group.name.length > 0 && group.members.includes(uid)) names.add(group.name);
     }
   }
-  for (const name of groupsOf(contact)) names.add(name);
+  for (const name of contact.groups) names.add(name);
   return [...names];
 }
 

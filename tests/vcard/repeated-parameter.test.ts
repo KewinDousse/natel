@@ -2,7 +2,8 @@
  * Tests for a TYPE parameter given more than once, one of them a list (ADR 070).
  */
 import { describe, expect, it } from "vitest";
-import { parse, serialise, typeValuesOf } from "@/vcard";
+import { typeValuesOf } from "@/model/contact";
+import { parse, serialise } from "@/vcard";
 
 const card = (lines: string[]) => parse(["BEGIN:VCARD", ...lines, "END:VCARD", ""].join("\r\n"));
 

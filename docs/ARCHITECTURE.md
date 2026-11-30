@@ -127,10 +127,11 @@ src/
   lib/           Pure helpers: contact-list grouping, sorting, search logic;
                  edit drafts, dirty tracking and validation; display formatting;
                  the theme, which public/theme.js applies before the first paint.
-  model/         The contact domain (ADR 069): the Contact type and the
-                 address, birthday, date and photo the views read. Plain
-                 data, no I/O; imports nothing else of src/, so the layers
-                 built on it never loop back into it (Biome checks).
+  model/         The contact domain (ADR 069): the Contact type, with the
+                 values the views read, which vcard/ copies from the card
+                 when it parses it. Plain data and pure functions, no I/O;
+                 imports nothing else of src/, so the layers built on it
+                 never loop back into it (Biome checks).
   store/         Zustand: session (signed-in user, selected book, group filter),
                  memory only; preferences (sort, theme, map), stored like the
                  language (ADR 026, ADR 037); each book's group format, stored

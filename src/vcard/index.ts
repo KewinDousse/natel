@@ -10,7 +10,13 @@
  */
 
 import ICAL from "ical.js";
-import type { Contact, EditableFields, RawComponent, RawProperty } from "../model/contact";
+import type {
+  Contact,
+  EditableFields,
+  RawComponent,
+  RawProperty,
+  UnshownProperty,
+} from "../model/contact";
 import {
   addPropertyWithValue,
   appleLabelOf,
@@ -40,15 +46,18 @@ import {
   retypeTextBirthdays,
   unescapeDataUriSemicolons,
 } from "./ical-workarounds";
-import { updatePhotoProperty } from "./photo";
+import { readPhoto, readPhotoWritable, updatePhotoProperty } from "./photo";
 import {
   groupCardOf,
   groupsOf,
   readAddresses,
   readBirthday,
   readCreated,
+  readGroups,
   readNote,
   readOrg,
+  readOrgDisplay,
+  readRevision,
   readTitle,
 } from "./read";
 import {
@@ -61,22 +70,8 @@ import {
   updateStringProperty,
 } from "./write";
 
-export { canReplacePhoto, photoOf, sniffImageType } from "./photo";
-export {
-  addressesOf,
-  addressTypesOf,
-  birthdayOf,
-  createdOf,
-  groupCardOf,
-  groupsOf,
-  isGroupCard,
-  jobTitleOf,
-  noteOf,
-  orgOf,
-  revisionOf,
-  type TypedProp,
-  typeValuesOf,
-} from "./read";
+export { sniffImageType } from "./photo";
+export { addressTypesOf, groupCardOf, groupsOf, isGroupCard } from "./read";
 export { savedLabelOf, writesAddress } from "./write";
 
 // Reserve one octet for the continuation space (RFC 6350 §3.2).
@@ -146,7 +141,21 @@ export function parse(text: string, href = "", etag = ""): Contact {
     photo: { kind: "unchanged" },
   };
 
-  return { href, etag, uid, fields, raw };
+  const created = readCreated(raw);
+  return {
+    href,
+    etag,
+    uid,
+    fields,
+    organization: readOrgDisplay(raw),
+    groups: readGroups(raw),
+    photo: readPhoto(raw),
+    photoWritable: readPhotoWritable(raw),
+    created: created?.date ?? null,
+    revision: readRevision(raw),
+    unshown: readUnshown(raw, created?.prop),
+    raw,
+  };
 }
 
 /**
@@ -307,35 +316,35 @@ function copyOf(prop: RawProperty): ICAL.Property {
 /**
  * The card's properties the contact page neither shows nor edits, each as
  * its vCard line, for whoever wants to look: a save writes them back as they
- * are. With `datesShown`, the page shows the creation date under the
- * sections, so its property is left out. Read-only.
+ * are. `created` is the property the page shows as the creation date.
  */
-export function unshownPropertiesOf(
-  contact: Contact,
-  { datesShown }: { datesShown: boolean },
-): string[] {
+function readUnshown(raw: RawComponent, created: RawProperty | undefined): UnshownProperty[] {
   const seen = new Set<string>();
   const labels = new Set<RawProperty>();
-  const created = datesShown ? readCreated(contact.raw)?.prop : undefined;
   for (const name of ["tel", "email", "adr", "url"]) {
-    const properties = contact.raw.getAllProperties(name);
+    const properties = raw.getAllProperties(name);
     for (const prop of name === "url" ? properties.slice(0, 1) : properties) {
-      if (appleLabelOf(contact.raw, prop) === undefined) continue;
-      const label = appleLabelProperty(contact.raw, prop);
+      if (appleLabelOf(raw, prop) === undefined) continue;
+      const label = appleLabelProperty(raw, prop);
       if (label) labels.add(label);
     }
   }
-  return (contact.raw as unknown as ICAL.Component)
+  return (raw as unknown as ICAL.Component)
     .getAllProperties()
     .filter((prop) => {
       const name = prop.name.toLowerCase();
-      if (labels.has(prop) || prop === created) return false;
+      if (labels.has(prop)) return false;
       if (SHOWN_ALL.has(name)) return false;
       if (!SHOWN_FIRST.has(name) || seen.has(name)) return true;
       seen.add(name);
       return false;
     })
-    .map((prop) => prop.toICALString());
+    .map(
+      (prop): UnshownProperty => ({
+        line: prop.toICALString(),
+        ...(prop === created ? { created: true } : {}),
+      }),
+    );
 }
 
 /**

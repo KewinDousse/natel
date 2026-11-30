@@ -21,18 +21,8 @@ import { cardDateTime, formatCardDate } from "@/lib/format-card-date";
 import { formatPhone } from "@/lib/format-phone";
 import { deviceMapApp, mapLinkOf } from "@/lib/map-link";
 import { cn } from "@/lib/utils";
-import type { CardDate, Contact } from "@/model/contact";
+import { type CardDate, type Contact, typeValuesOf } from "@/model/contact";
 import { usePreferences } from "@/store/preferences";
-import {
-  addressesOf,
-  birthdayOf,
-  createdOf,
-  jobTitleOf,
-  noteOf,
-  orgOf,
-  revisionOf,
-  typeValuesOf,
-} from "@/vcard";
 import { CopyButton, SectionEditButton, TypeLabel } from "./contact-fields";
 import { ReadingRow as Row, ReadingSection as Section } from "./contact-reading-fields";
 import { BuildingAvatar, InitialsAvatar, PhotoAvatar } from "./photo-avatar";
@@ -61,17 +51,17 @@ export function ContactView({
   const { t, locale } = useI18n();
   const parts = namePartsOf(contact);
   const orgCard = isOrgCard(contact);
-  const jobTitle = jobTitleOf(contact);
-  const org = orgOf(contact);
+  const jobTitle = contact.fields.title;
+  const org = contact.organization;
   const primary = primaryNumberOf(contact);
   const firstEmail = contact.fields.email[0];
-  const addresses = addressesOf(contact)
+  const addresses = contact.fields.adr
     .map((address) => ({ address, lines: addressLinesOf(address) }))
     .filter(({ lines }) => lines.length > 0);
   const mapApp = usePreferences((state) => state.mapApp) ?? deviceMapApp(navigator.userAgent);
   const phoneFormat = usePreferences((state) => state.phoneFormat);
-  const birthday = birthdayOf(contact);
-  const note = noteOf(contact);
+  const birthday = contact.fields.bday;
+  const note = contact.fields.note;
   const nickname = contact.fields.nickname;
   // An organisation's card is already named after it: only its units remain.
   const orgLine = orgCard ? org.slice(contact.fields.org.length).replace(/^,\s*/, "") : org;
@@ -359,7 +349,7 @@ export function ContactView({
         </div>
       </div>
 
-      {showDates && <CardDates created={createdOf(contact)} revised={revisionOf(contact)} />}
+      {showDates && <CardDates created={contact.created} revised={contact.revision} />}
     </div>
   );
 }

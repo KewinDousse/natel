@@ -3,7 +3,7 @@
  * card, and in a card with VERSION 2.1 or none.
  */
 import { describe, expect, it } from "vitest";
-import { noteOf, parse, serialise, serialiseRaw } from "@/vcard";
+import { parse, serialise, serialiseRaw } from "@/vcard";
 
 const cardOf = (version: readonly string[]) => (note: string) =>
   parse(["BEGIN:VCARD", ...version, "FN:X", note, "END:VCARD", ""].join("\r\n"));
@@ -16,8 +16,8 @@ describe.each([
   const card = cardOf(version);
 
   it("shows the whole note, unescaped or escaped", () => {
-    expect(noteOf(card("NOTE:hello, world"))).toBe("hello, world");
-    expect(noteOf(card("NOTE:hello\\, world"))).toBe("hello, world");
+    expect(card("NOTE:hello, world").fields.note).toBe("hello, world");
+    expect(card("NOTE:hello\\, world").fields.note).toBe("hello, world");
   });
 
   it("writes an edited note as one value, its commas escaped", () => {
@@ -25,7 +25,7 @@ describe.each([
     contact.fields.note = "hello!, world";
     const text = serialise(contact);
     expect(text).toContain("\r\nNOTE:hello!\\, world\r\n");
-    expect(noteOf(parse(text))).toBe("hello!, world");
+    expect(parse(text).fields.note).toBe("hello!, world");
   });
 
   it("edits the first note only, keeping its parameters and a second note", () => {

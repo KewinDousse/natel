@@ -3,14 +3,8 @@
  */
 import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
-import {
-  addCategory,
-  groupsOf,
-  parse,
-  readImportCard,
-  serialise,
-  unshownPropertiesOf,
-} from "@/vcard";
+import { unshownLinesOf } from "@/model/contact";
+import { addCategory, groupsOf, parse, readImportCard, serialise } from "@/vcard";
 
 const card = (version: string, lines: string[]) =>
   parse(["BEGIN:VCARD", `VERSION:${version}`, "FN:X", ...lines, "END:VCARD", ""].join("\r\n"));
@@ -43,7 +37,7 @@ describe.each(["3.0", "4.0"])("%s integer, float and boolean values", (version) 
   });
 
   it("lists them as written among the card's unshown properties", () => {
-    expect(unshownPropertiesOf(card(version, lines), { datesShown: false })).toEqual(lines);
+    expect(unshownLinesOf(card(version, lines).unshown, { datesShown: false })).toEqual(lines);
   });
 });
 

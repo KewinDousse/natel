@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyDraft, buildDraft, type ContactDraft } from "../../src/lib/contact-edit";
 import { formatBirthday } from "../../src/lib/format-birthday";
-import { birthdayOf, parse, serialise } from "../../src/vcard";
+import { parse, serialise } from "../../src/vcard";
 
 function card(bdayLine: string, version = "3.0", prodid?: string): string {
   return [
@@ -41,16 +41,16 @@ const IOS_NO_MARKER = readFileSync(
 
 describe("reading", () => {
   it("reads Apple's omitted year as no year", () => {
-    expect(birthdayOf(parse(card(APPLE)))).toMatchObject({ year: null, month: 7, day: 14 });
+    expect(parse(card(APPLE)).fields.bday).toMatchObject({ year: null, month: 7, day: 14 });
   });
 
   it("keeps a year the parameter doesn't name", () => {
-    const bday = birthdayOf(parse(card("BDAY;X-APPLE-OMIT-YEAR=1604:1987-07-14")));
+    const bday = parse(card("BDAY;X-APPLE-OMIT-YEAR=1604:1987-07-14")).fields.bday;
     expect(bday).toMatchObject({ year: 1987, month: 7, day: 14 });
   });
 
   it("keeps the year of a year and month, which can't do without it", () => {
-    const bday = birthdayOf(parse(card("BDAY;X-APPLE-OMIT-YEAR=1604:1604-07")));
+    const bday = parse(card("BDAY;X-APPLE-OMIT-YEAR=1604:1604-07")).fields.bday;
     expect(bday).toMatchObject({ year: 1604, month: 7, day: null });
   });
 
@@ -60,7 +60,7 @@ describe("reading", () => {
 
   it("reads the iOS 3.0 placeholder without the marker as no year", () => {
     const contact = parse(IOS_NO_MARKER);
-    const birthday = birthdayOf(contact);
+    const birthday = contact.fields.bday;
     expect(birthday).toMatchObject({ year: null, month: 7, day: 14 });
     expect(buildDraft(contact).bday).toMatchObject({ year: "", month: "7", day: "14" });
     expect(birthday && formatBirthday(birthday, "fr")).toBe("14 juillet");
@@ -73,7 +73,7 @@ describe("reading", () => {
     "-//Example//iOS 26.6.1//EN",
     "-//Apple Inc.//iOSish 26.6.1//EN",
   ])("keeps a literal 1604 outside an iOS card (%s)", (prodid) => {
-    expect(birthdayOf(parse(card("BDAY;VALUE=date:1604-07-14", "3.0", prodid)))).toMatchObject({
+    expect(parse(card("BDAY;VALUE=date:1604-07-14", "3.0", prodid)).fields.bday).toMatchObject({
       year: 1604,
       month: 7,
       day: 14,
@@ -88,7 +88,7 @@ describe("reading", () => {
         "PRODID;VALUE=date:",
       );
       const contact = parse(text);
-      expect(birthdayOf(contact)).toMatchObject({ year: 1604, month: 7, day: 14 });
+      expect(contact.fields.bday).toMatchObject({ year: 1604, month: 7, day: 14 });
       expect(contact.raw.getFirstProperty("prodid")?.toJSON()).toEqual([
         "prodid",
         {},
@@ -107,7 +107,7 @@ describe("reading", () => {
   ])(
     "keeps the year outside the complete unmarked 3.0 placeholder (%s)",
     (line, version, year, month, day) => {
-      expect(birthdayOf(parse(card(line, version, IOS)))).toMatchObject({ year, month, day });
+      expect(parse(card(line, version, IOS)).fields.bday).toMatchObject({ year, month, day });
     },
   );
 });

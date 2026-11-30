@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Internal refactor: the contact pages read the organisation, groups, photo, dates and unshown properties from the contact model instead of the parsed card, with no change to Natel itself."
+}

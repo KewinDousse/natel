@@ -31,7 +31,6 @@ import {
 import { addressLinesOf } from "@/lib/format-address";
 import { formatBirthday } from "@/lib/format-birthday";
 import type { Contact, Photo } from "@/model/contact";
-import { photoOf } from "@/vcard";
 import { kindText } from "./contact-fields";
 import { buttonClass } from "./ui/button";
 import { Dialog, DialogTitle } from "./ui/dialog";
@@ -108,7 +107,7 @@ export function ConflictDialog({
             : valueLines(row.field, draft, conflict.base, i18n, !row.edited);
         const theirs =
           row.field === "photo"
-            ? photoLines(photoOf(conflict.fetched))
+            ? photoLines(conflict.fetched.photo)
             : valueLines(row.field, conflict.theirs, conflict.fetched, i18n, true);
         if (sameKey(mine) !== sameKey(theirs)) return [{ ...row, mine, theirs }];
         // A list, photo or website label that changed elsewhere but reads the same still gets replaced.
@@ -281,7 +280,7 @@ function minePhoto(draft: ContactDraft, base: Contact): Photo | null {
   if (draft.photo.kind === "replaced") {
     return { mediaType: draft.photo.mediaType, base64: draft.photo.base64 };
   }
-  return draft.photo.kind === "removed" ? null : photoOf(base);
+  return draft.photo.kind === "removed" ? null : base.photo;
 }
 
 function photoLines(photo: Photo | null): Line[] {

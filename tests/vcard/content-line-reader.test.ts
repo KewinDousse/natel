@@ -5,7 +5,8 @@
  */
 import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
-import { parse, serialise, typeValuesOf } from "@/vcard";
+import { typeValuesOf } from "@/model/contact";
+import { parse, serialise } from "@/vcard";
 
 const card = (lines: string[]) => parse(["BEGIN:VCARD", ...lines, "END:VCARD", ""].join("\r\n"));
 const unfolded = (text: string) => text.replace(/\r?\n[ \t]/g, "");

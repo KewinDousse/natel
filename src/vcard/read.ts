@@ -1,6 +1,7 @@
 /**
- * Read-only accessors for the views: type values, organisation, title,
- * address, birthday, note and groups.
+ * The readers `parse` uses to fill `Contact` (organisation, title, address,
+ * birthday, note, groups and dates), the group card accessors, and
+ * `groupsOf`, which reads the groups of a card changed since its parse.
  */
 
 import type {
@@ -14,29 +15,6 @@ import type {
 import { appleOmittedYear } from "./apple-birthday";
 import { addressCodesOf, appleLabelOf, groupOf, valueText } from "./fields";
 
-export type TypedProp = { params?: Record<string, string | string[]> };
-
-/**
- * TYPE parameter values of a TEL/EMAIL/ADR property, lowercased. Handles
- * both spellings ical.js emits (lowercase `type` on parsed cards) and the
- * uppercase `TYPE` constructed models use, plus string/array forms.
- */
-export function typeValuesOf(typed: TypedProp): string[] {
-  const raw = typed.params?.TYPE ?? typed.params?.type;
-  if (raw === undefined) return [];
-  const values = Array.isArray(raw) ? raw : [raw];
-  return values.map((value) => value.toLowerCase());
-}
-
-/**
- * ORG value for display, read from the parsed raw component.
- *
- * Multi-part values (org name + units) are joined with ", ".
- */
-export function orgOf(contact: Contact): string {
-  return readOrgDisplay(contact.raw);
-}
-
 /** @internal Read ORG first component from a raw component. */
 export function readOrg(raw: RawComponent): string {
   const value = raw.getFirstPropertyValue("org");
@@ -47,8 +25,11 @@ export function readOrg(raw: RawComponent): string {
   return typeof value === "string" ? value : "";
 }
 
-/** @internal Read ORG from raw and join all components for display. */
-function readOrgDisplay(raw: RawComponent): string {
+/**
+ * @internal Read ORG from raw for display: its parts (org name and units)
+ * joined with ", ".
+ */
+export function readOrgDisplay(raw: RawComponent): string {
   const value = raw.getFirstPropertyValue("org");
   if (Array.isArray(value)) {
     return value
@@ -58,23 +39,13 @@ function readOrgDisplay(raw: RawComponent): string {
   return typeof value === "string" ? value : "";
 }
 
-/** TITLE (job title) value for display, read from the parsed raw component. */
-export function jobTitleOf(contact: Contact): string {
-  return readTitle(contact.raw);
-}
-
-/** @internal Read TITLE from a raw component. */
+/** @internal Read TITLE (job title) from a raw component. */
 export function readTitle(raw: RawComponent): string {
   const value = raw.getFirstPropertyValue("title");
   return typeof value === "string" ? value : "";
 }
 
-/** Every ADR property of the card, in order. */
-export function addressesOf(contact: Contact): VCardAddress[] {
-  return readAddresses(contact.raw);
-}
-
-/** @internal Read every ADR from a raw component. */
+/** @internal Read every ADR from a raw component, in order. */
 export function readAddresses(raw: RawComponent): VCardAddress[] {
   return raw.getAllProperties("adr").map((prop) => readAddress(raw, prop));
 }
@@ -128,14 +99,9 @@ function readAddress(raw: RawComponent, prop: RawProperty): VCardAddress {
 }
 
 /**
- * BDAY for display, read from the parsed raw component. Partial dates are
- * kept as-is: a missing part is null, never a zero or invented value.
+ * @internal Read BDAY from a raw component. Partial dates are kept as-is: a
+ * missing part is null, never a zero or invented value.
  */
-export function birthdayOf(contact: Contact): Birthday | null {
-  return readBirthday(contact.raw);
-}
-
-/** @internal Read BDAY from a raw component. */
 export function readBirthday(raw: RawComponent): Birthday | null {
   const prop = raw.getFirstProperty("bday");
   if (!prop) return null;
@@ -162,15 +128,8 @@ export function readBirthday(raw: RawComponent): Birthday | null {
 }
 
 /**
- * NOTE text, read from the parsed raw component. Returns "" when absent;
- * whitespace (including line breaks) is preserved for pre-wrap display.
- */
-export function noteOf(contact: Contact): string {
-  return readNote(contact.raw);
-}
-
-/**
- * @internal Read NOTE from a raw component. ical.js reads a 3.0 NOTE as a
+ * @internal Read NOTE from a raw component, "" when absent. Whitespace,
+ * line breaks included, is kept for pre-wrap display. ical.js reads a 3.0 NOTE as a
  * list split at each unescaped comma, which a loose exporter leaves in: join
  * it back into the text as written.
  */
@@ -184,8 +143,13 @@ export function readNote(raw: RawComponent): string {
  * values is display-only; nothing here ever writes to `raw`.
  */
 export function groupsOf(contact: Contact): string[] {
+  return readGroups(contact.raw);
+}
+
+/** @internal Read every CATEGORIES value from a raw component. */
+export function readGroups(raw: RawComponent): string[] {
   const groups: string[] = [];
-  for (const prop of contact.raw.getAllProperties("categories")) {
+  for (const prop of raw.getAllProperties("categories")) {
     for (const value of prop.getValues()) {
       const name = typeof value === "string" ? value.trim() : "";
       if (name.length > 0) groups.push(name);
@@ -263,11 +227,11 @@ function cardDateOf(prop: RawProperty): CardDate | null {
 }
 
 /**
- * When the card was last changed: its `REV` (RFC 6350 §6.7.4), or null
- * without a readable one. Read-only.
+ * @internal When the card was last changed: its `REV` (RFC 6350 §6.7.4), or
+ * null without a readable one.
  */
-export function revisionOf(contact: Contact): CardDate | null {
-  const rev = contact.raw.getFirstProperty("rev");
+export function readRevision(raw: RawComponent): CardDate | null {
+  const rev = raw.getFirstProperty("rev");
   return rev ? cardDateOf(rev) : null;
 }
 
@@ -282,9 +246,4 @@ export function readCreated(raw: RawComponent): { prop: RawProperty; date: CardD
     if (date) return { prop, date };
   }
   return null;
-}
-
-/** When the card was created, from `CREATED` or `X-CREATED`, or null. Read-only. */
-export function createdOf(contact: Contact): CardDate | null {
-  return readCreated(contact.raw)?.date ?? null;
 }

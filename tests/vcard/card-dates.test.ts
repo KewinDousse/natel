@@ -4,21 +4,15 @@
  */
 
 import { describe, expect, it } from "vitest";
-import {
-  createdOf,
-  parse,
-  revisionOf,
-  serialise,
-  serialiseRaw,
-  unshownPropertiesOf,
-} from "@/vcard";
+import { unshownLinesOf } from "@/model/contact";
+import { parse, serialise, serialiseRaw } from "@/vcard";
 
 function card(version: string, ...lines: string[]): string {
   return ["BEGIN:VCARD", `VERSION:${version}`, "FN:Dates", ...lines, "END:VCARD", ""].join("\r\n");
 }
 
 // X-CREATED reaches the reader as written, which ical.js normalises for REV.
-const readValue = (text: string) => createdOf(parse(card("3.0", `X-CREATED:${text}`)));
+const readValue = (text: string) => parse(card("3.0", `X-CREATED:${text}`)).created;
 
 describe("reading a card date", () => {
   it.each([
@@ -70,22 +64,22 @@ describe("reading a card date", () => {
   });
 });
 
-describe("revisionOf", () => {
+describe("the revision date", () => {
   it.each(["3.0", "4.0"])("reads a %s REV in the basic form", (version) => {
-    expect(revisionOf(parse(card(version, "REV:20261112T143000Z")))).toEqual({
+    expect(parse(card(version, "REV:20261112T143000Z")).revision).toEqual({
       date: new Date("2026-11-12T14:30:00Z"),
       hasTime: true,
     });
   });
 
   it("reads a 3.0 REV in the extended form, with a fraction, and a date alone", () => {
-    expect(revisionOf(parse(card("3.0", "REV:2026-11-12T14:30:00Z")))?.date).toEqual(
+    expect(parse(card("3.0", "REV:2026-11-12T14:30:00Z")).revision?.date).toEqual(
       new Date("2026-11-12T14:30:00Z"),
     );
-    expect(revisionOf(parse(card("3.0", "REV:2026-11-12T14:30:00.250Z")))?.date).toEqual(
+    expect(parse(card("3.0", "REV:2026-11-12T14:30:00.250Z")).revision?.date).toEqual(
       new Date("2026-11-12T14:30:00.250Z"),
     );
-    expect(revisionOf(parse(card("3.0", "REV;VALUE=DATE:20261112")))).toEqual({
+    expect(parse(card("3.0", "REV;VALUE=DATE:20261112")).revision).toEqual({
       date: new Date(2026, 10, 12),
       hasTime: false,
     });
@@ -97,15 +91,15 @@ describe("revisionOf", () => {
     ["20261112T143000-05", "2026-11-12T19:30:00.000Z"],
     ["2026-11-12T14:30:00Z", "2026-11-12T14:30:00.000Z"],
   ])("reads a 4.0 REV:%s as the instant it names", (value, instant) => {
-    expect(revisionOf(parse(card("4.0", `REV:${value}`)))?.date.toISOString()).toBe(instant);
+    expect(parse(card("4.0", `REV:${value}`)).revision?.date.toISOString()).toBe(instant);
   });
 
   it("reads a 4.0 REV without a zone as local time, and a date alone as a day", () => {
-    expect(revisionOf(parse(card("4.0", "REV:20261112T143000")))?.date).toEqual(
+    expect(parse(card("4.0", "REV:20261112T143000")).revision?.date).toEqual(
       new Date(2026, 10, 12, 14, 30),
     );
     for (const value of ["20261112", "2026-11-12"]) {
-      expect(revisionOf(parse(card("4.0", `REV:${value}`)))).toEqual({
+      expect(parse(card("4.0", `REV:${value}`)).revision).toEqual({
         date: new Date(2026, 10, 12),
         hasTime: false,
       });
@@ -113,28 +107,28 @@ describe("revisionOf", () => {
   });
 
   it("reads nothing from a card without one, or from one that isn't a date", () => {
-    expect(revisionOf(parse(card("3.0")))).toBeNull();
-    expect(revisionOf(parse(card("4.0", "REV:garbage")))).toBeNull();
-    expect(revisionOf(parse(card("3.0", "REV:garbage")))).toBeNull();
-    expect(revisionOf(parse(card("4.0", "REV;VALUE=text:yesterday")))).toBeNull();
+    expect(parse(card("3.0")).revision).toBeNull();
+    expect(parse(card("4.0", "REV:garbage")).revision).toBeNull();
+    expect(parse(card("3.0", "REV:garbage")).revision).toBeNull();
+    expect(parse(card("4.0", "REV;VALUE=text:yesterday")).revision).toBeNull();
   });
 });
 
-describe("createdOf", () => {
+describe("the creation date", () => {
   it.each(["X-CREATED", "CREATED", "item1.X-CREATED"])("reads %s", (name) => {
-    expect(createdOf(parse(card("3.0", `${name}:20210418T093000Z`)))?.date).toEqual(
+    expect(parse(card("3.0", `${name}:20210418T093000Z`)).created?.date).toEqual(
       new Date("2021-04-18T09:30:00Z"),
     );
   });
 
   it("takes the first readable one", () => {
     const contact = parse(card("4.0", "CREATED:unknown", "X-CREATED:2021-04-18"));
-    expect(createdOf(contact)).toEqual({ date: new Date(2021, 3, 18), hasTime: false });
+    expect(contact.created).toEqual({ date: new Date(2021, 3, 18), hasTime: false });
   });
 
   it("reads nothing without a readable one", () => {
-    expect(createdOf(parse(card("3.0")))).toBeNull();
-    expect(createdOf(parse(card("3.0", "X-CREATED:soon")))).toBeNull();
+    expect(parse(card("3.0")).created).toBeNull();
+    expect(parse(card("3.0", "X-CREATED:soon")).created).toBeNull();
   });
 });
 
@@ -168,23 +162,15 @@ describe("card dates on save", () => {
     },
   );
 
-  it("reading them changes nothing", () => {
-    const contact = parse(card("3.0", ...LINES));
-    const before = serialiseRaw(contact);
-    revisionOf(contact);
-    createdOf(contact);
-    expect(serialiseRaw(contact)).toBe(before);
-  });
-
   it("stay in the details not shown while the page hides them", () => {
-    const lines = unshownPropertiesOf(parse(card("3.0", ...LINES)), { datesShown: false });
+    const lines = unshownLinesOf(parse(card("3.0", ...LINES)).unshown, { datesShown: false });
     expect(lines.some((line) => line.startsWith("CREATED;X-KEEP"))).toBe(true);
     expect(lines).toContain("X-CREATED:2021-04-18T09:30:00Z");
     expect(lines.some((line) => line.startsWith("REV"))).toBe(false);
   });
 
   it("leave out of the details not shown only the creation date the page shows", () => {
-    const lines = unshownPropertiesOf(parse(card("3.0", "CREATED:soon", ...LINES)), {
+    const lines = unshownLinesOf(parse(card("3.0", "CREATED:soon", ...LINES)).unshown, {
       datesShown: true,
     });
     expect(lines).toContain("CREATED:soon");

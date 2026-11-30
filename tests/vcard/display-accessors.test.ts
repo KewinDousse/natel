@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { addressesOf, birthdayOf, groupsOf, jobTitleOf, noteOf, parse, serialise } from "@/vcard";
+import { groupsOf, parse, serialise } from "@/vcard";
 
 const CARD_RICH = [
   "BEGIN:VCARD",
@@ -23,20 +23,20 @@ const CARD_RICH = [
   "END:VCARD",
 ].join("\r\n");
 
-describe("jobTitleOf", () => {
+describe("the job title", () => {
   it("returns the TITLE value", () => {
-    expect(jobTitleOf(parse(CARD_RICH))).toBe("Lame de Noxus");
+    expect(parse(CARD_RICH).fields.title).toBe("Lame de Noxus");
   });
 
   it("returns an empty string when TITLE is absent", () => {
     const card = CARD_RICH.replace("\r\nTITLE:Lame de Noxus", "");
-    expect(jobTitleOf(parse(card))).toBe("");
+    expect(parse(card).fields.title).toBe("");
   });
 });
 
-describe("addressesOf", () => {
+describe("the addresses", () => {
   it("exposes the structured parts of ADR as a plain object", () => {
-    const addresses = addressesOf(parse(CARD_RICH));
+    const addresses = parse(CARD_RICH).fields.adr;
     expect(addresses).toEqual([
       {
         source: {
@@ -61,7 +61,7 @@ describe("addressesOf", () => {
       "\r\nBDAY:",
       "\r\nADR;TYPE=HOME:;;Rue des Lames 7;Noxus;;0001;Runeterra\r\nBDAY:",
     );
-    expect(addressesOf(parse(card)).map(({ street }) => street)).toEqual([
+    expect(parse(card).fields.adr.map(({ street }) => street)).toEqual([
       "Place du Bastion 2",
       "Rue des Lames 7",
     ]);
@@ -72,18 +72,18 @@ describe("addressesOf", () => {
       "\r\nADR;TYPE=WORK:;;Place du Bastion 2;Noxus;NX;0000;Runeterra",
       "",
     );
-    expect(addressesOf(parse(card))).toEqual([]);
+    expect(parse(card).fields.adr).toEqual([]);
   });
 
   it("reads the TYPE parameter as an array", () => {
     const card = CARD_RICH.replace("ADR;TYPE=WORK:", "ADR;TYPE=HOME:");
-    expect(addressesOf(parse(card))[0]?.type).toEqual(["HOME"]);
+    expect(parse(card).fields.adr[0]?.type).toEqual(["HOME"]);
   });
 });
 
-describe("birthdayOf", () => {
+describe("the birthday", () => {
   it("reads a full date as plain parts plus the raw source", () => {
-    const birthday = birthdayOf(parse(CARD_RICH));
+    const birthday = parse(CARD_RICH).fields.bday;
     expect(birthday).toEqual({
       source: "1987-03-14",
       year: 1987,
@@ -95,7 +95,7 @@ describe("birthdayOf", () => {
 
   it("keeps a month-day (no year) with year null", () => {
     const card = CARD_RICH.replace("BDAY:1987-03-14", "BDAY:--03-14");
-    expect(birthdayOf(parse(card))).toEqual({
+    expect(parse(card).fields.bday).toEqual({
       source: "--03-14",
       year: null,
       month: 3,
@@ -106,7 +106,7 @@ describe("birthdayOf", () => {
 
   it("keeps a year-only date with month/day null", () => {
     const card = CARD_RICH.replace("BDAY:1987-03-14", "BDAY:1987");
-    expect(birthdayOf(parse(card))).toEqual({
+    expect(parse(card).fields.bday).toEqual({
       source: "1987",
       year: 1987,
       month: null,
@@ -117,13 +117,13 @@ describe("birthdayOf", () => {
 
   it("returns null when BDAY is absent", () => {
     const card = CARD_RICH.replace("\r\nBDAY:1987-03-14", "");
-    expect(birthdayOf(parse(card))).toBeNull();
+    expect(parse(card).fields.bday).toBeNull();
   });
 });
 
-describe("noteOf", () => {
+describe("the note", () => {
   it("returns the NOTE text with whitespace preserved", () => {
-    expect(noteOf(parse(CARD_RICH))).toBe(
+    expect(parse(CARD_RICH).fields.note).toBe(
       "Rencontrée à la Fosse de Noxus.\nPréfère les messages aux appels.",
     );
   });
@@ -133,7 +133,7 @@ describe("noteOf", () => {
       "\r\nNOTE:Rencontrée à la Fosse de Noxus.\\nPréfère les messages aux appels.",
       "",
     );
-    expect(noteOf(parse(card))).toBe("");
+    expect(parse(card).fields.note).toBe("");
   });
 });
 
@@ -158,10 +158,6 @@ describe("read-only guarantee", () => {
   it("none of the accessors modifies the raw component", () => {
     const contact = parse(CARD_RICH);
     const before = serialise(contact);
-    jobTitleOf(contact);
-    addressesOf(contact);
-    birthdayOf(contact);
-    noteOf(contact);
     groupsOf(contact);
     expect(serialise(contact)).toBe(before);
   });

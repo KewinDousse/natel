@@ -415,7 +415,7 @@ export function joinSplitNotes(raw: RawComponent): void {
 /**
  * ical.js's vCard 4.0 timestamp codec, used only by REV, drops a UTC offset
  * and garbles the extended and date-only forms clients write. Hold a 4.0
- * timestamp as written; `revisionOf` reads each of those forms. See
+ * timestamp as written; `readRevision` reads each of those forms. See
  * DECISIONS.md 057.
  */
 export function keepTimestampsAsWritten(): void {

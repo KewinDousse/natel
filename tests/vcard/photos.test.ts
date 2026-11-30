@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { canReplacePhoto, newContact, parse, photoOf, serialise, sniffImageType } from "@/vcard";
+import { newContact, parse, serialise, sniffImageType } from "@/vcard";
 import bytes from "./photo-bytes.json";
 
 const card = (lines: string[]) => parse(["BEGIN:VCARD", ...lines, "END:VCARD", ""].join("\r\n"));
@@ -18,64 +18,62 @@ const photoLines = (text: string) =>
     // ical.js writes group prefixes in upper case.
     .map((line) => line.replace(/^[\w-]+\./, (group) => group.toLowerCase()));
 
-describe("photoOf", () => {
+describe("the photo to show", () => {
   it("reads a 3.0 base64 photo typed by TYPE", () => {
-    expect(photoOf(card(["VERSION:3.0", `PHOTO;ENCODING=b;TYPE=JPEG:${bytes.jpeg}`]))).toEqual({
+    expect(card(["VERSION:3.0", `PHOTO;ENCODING=b;TYPE=JPEG:${bytes.jpeg}`]).photo).toEqual({
       mediaType: "image/jpeg",
       base64: bytes.jpeg,
     });
     expect(
-      photoOf(card(["VERSION:3.0", `PHOTO;ENCODING=BASE64;TYPE=image/webp:${bytes.webp}`])),
+      card(["VERSION:3.0", `PHOTO;ENCODING=BASE64;TYPE=image/webp:${bytes.webp}`]).photo,
     ).toEqual({ mediaType: "image/webp", base64: bytes.webp });
   });
 
   it("sniffs the type when TYPE names no image type", () => {
-    expect(photoOf(card(["VERSION:3.0", `PHOTO;ENCODING=b:${bytes.png}`]))?.mediaType).toBe(
+    expect(card(["VERSION:3.0", `PHOTO;ENCODING=b:${bytes.png}`]).photo?.mediaType).toBe(
       "image/png",
     );
     expect(
-      photoOf(card(["VERSION:3.0", `PHOTO;ENCODING=b;TYPE=X-FOO:${bytes.webp}`]))?.mediaType,
+      card(["VERSION:3.0", `PHOTO;ENCODING=b;TYPE=X-FOO:${bytes.webp}`]).photo?.mediaType,
     ).toBe("image/webp");
   });
 
   it("reads a data URI, in 4.0 and in a 3.0 card without VALUE", () => {
-    expect(photoOf(card(["VERSION:4.0", `PHOTO:data:image/png;base64,${bytes.png}`]))).toEqual({
+    expect(card(["VERSION:4.0", `PHOTO:data:image/png;base64,${bytes.png}`]).photo).toEqual({
       mediaType: "image/png",
       base64: bytes.png,
     });
-    expect(
-      photoOf(card(["VERSION:4.0", `PHOTO:data:image/png;base64\\,${bytes.png}`]))?.base64,
-    ).toBe(bytes.png);
+    expect(card(["VERSION:4.0", `PHOTO:data:image/png;base64\\,${bytes.png}`]).photo?.base64).toBe(
+      bytes.png,
+    );
     // As Radicale stores it.
     expect(
-      photoOf(card(["VERSION:4.0", `item1.PHOTO:data:image/png\\;base64\\,${bytes.png}`]))?.base64,
+      card(["VERSION:4.0", `item1.PHOTO:data:image/png\\;base64\\,${bytes.png}`]).photo?.base64,
     ).toBe(bytes.png);
-    expect(photoOf(card(["VERSION:3.0", `PHOTO:data:image/png;base64,${bytes.png}`]))?.base64).toBe(
+    expect(card(["VERSION:3.0", `PHOTO:data:image/png;base64,${bytes.png}`]).photo?.base64).toBe(
       bytes.png,
     );
   });
 
   it("skips what isn't base64 image data, and takes the next PHOTO", () => {
-    expect(photoOf(card(["VERSION:3.0", "PHOTO;VALUE=uri:https://example.com/a.jpg"]))).toBeNull();
-    expect(photoOf(card(["VERSION:4.0", "PHOTO:data:image/svg+xml,%3Csvg%3E"]))).toBeNull();
-    expect(photoOf(card(["VERSION:3.0", "PHOTO;ENCODING=b:aGVsbG8gd29ybGQ="]))).toBeNull();
+    expect(card(["VERSION:3.0", "PHOTO;VALUE=uri:https://example.com/a.jpg"]).photo).toBeNull();
+    expect(card(["VERSION:4.0", "PHOTO:data:image/svg+xml,%3Csvg%3E"]).photo).toBeNull();
+    expect(card(["VERSION:3.0", "PHOTO;ENCODING=b:aGVsbG8gd29ybGQ="]).photo).toBeNull();
     expect(
-      photoOf(
-        card([
-          "VERSION:3.0",
-          "PHOTO;VALUE=uri:https://example.com/a.jpg",
-          `PHOTO;ENCODING=b;TYPE=PNG:${bytes.png}`,
-        ]),
-      )?.mediaType,
+      card([
+        "VERSION:3.0",
+        "PHOTO;VALUE=uri:https://example.com/a.jpg",
+        `PHOTO;ENCODING=b;TYPE=PNG:${bytes.png}`,
+      ]).photo?.mediaType,
     ).toBe("image/png");
-    expect(photoOf(card(["VERSION:3.0", "FN:X"]))).toBeNull();
+    expect(card(["VERSION:3.0", "FN:X"]).photo).toBeNull();
   });
 
   it("reads the fixtures in the shapes real clients write", () => {
-    expect(photoOf(parse(fixture("photo-apple-v3.vcf")))?.mediaType).toBe("image/jpeg");
-    expect(photoOf(parse(fixture("photo-davx5-v4.vcf")))?.base64).toBe(bytes.jpeg);
-    expect(photoOf(parse(fixture("photo-exif-orientation-6.vcf")))?.mediaType).toBe("image/jpeg");
-    expect(photoOf(parse(fixture("photo-webp.vcf")))?.base64).toBe(bytes.webp);
+    expect(parse(fixture("photo-apple-v3.vcf")).photo?.mediaType).toBe("image/jpeg");
+    expect(parse(fixture("photo-davx5-v4.vcf")).photo?.base64).toBe(bytes.jpeg);
+    expect(parse(fixture("photo-exif-orientation-6.vcf")).photo?.mediaType).toBe("image/jpeg");
+    expect(parse(fixture("photo-webp.vcf")).photo?.base64).toBe(bytes.webp);
   });
 });
 
@@ -110,7 +108,7 @@ describe("writing photos", () => {
   it("keeps a 4.0 data URI's image through an edit", () => {
     const contact = parse(fixture("photo-davx5-v4.vcf"));
     contact.fields.note = "edited";
-    expect(photoOf(parse(serialise(contact)))?.base64).toBe(bytes.jpeg);
+    expect(parse(serialise(contact)).photo?.base64).toBe(bytes.jpeg);
   });
 
   it("keeps a 4.0 data URI's comma as read, escaped or not, when another field is edited", () => {
@@ -131,7 +129,7 @@ describe("writing photos", () => {
       expect(photoLines(text)).toEqual([`item1.PHOTO:${value}`]);
       expect(text).toContain(`\r\nLOGO:${value}\r\n`);
       expect(text).toContain(`\r\nKEY:data:application/pgp-keys;base64,QUJD\r\n`);
-      expect(photoOf(parse(text))?.base64).toBe(bytes.png);
+      expect(parse(text).photo?.base64).toBe(bytes.png);
     }
   });
 
@@ -143,7 +141,7 @@ describe("writing photos", () => {
     const text = serialise(contact);
     expect(photoLines(text)).toEqual([`item1.PHOTO:${value}`]);
     expect(unfold(text)).toContain(`\r\nLOGO:${value}\r\n`);
-    expect(photoOf(parse(text))?.base64).toBe(bytes.png);
+    expect(parse(text).photo?.base64).toBe(bytes.png);
   });
 
   it("repairs a 4.0 data URI whose escaped semicolon an earlier save made grow", () => {
@@ -182,7 +180,7 @@ describe("changing and removing photos", () => {
     contact.fields.photo = replaced;
     const text = serialise(contact);
     expect(photoLines(text)).toEqual([`PHOTO;ENCODING=b;TYPE=PNG:${bytes.png}`]);
-    expect(photoOf(parse(text))).toEqual({ mediaType: "image/png", base64: bytes.png });
+    expect(parse(text).photo).toEqual({ mediaType: "image/png", base64: bytes.png });
   });
 
   it("writes the TYPE of each format a new photo can have", () => {
@@ -226,12 +224,12 @@ describe("changing and removing photos", () => {
     );
     expect(photoLines(source)).toHaveLength(2);
     const v4 = parse(source);
-    expect(canReplacePhoto(v4)).toBe(true);
+    expect(v4.photoWritable).toBe(true);
     v4.fields.photo = replaced;
     const text = serialise(v4);
     expect(photoLines(text)).toEqual([`PHOTO:data:image/png;base64\\,${bytes.png}`]);
     expect(unfold(text)).toMatch(/^VERSION:4\.0$/m);
-    expect(photoOf(parse(text))).toEqual({ mediaType: "image/png", base64: bytes.png });
+    expect(parse(text).photo).toEqual({ mediaType: "image/png", base64: bytes.png });
   });
 
   it("writes the media type of each format a new photo can have on a 4.0 card", () => {
@@ -240,7 +238,7 @@ describe("changing and removing photos", () => {
       contact.fields.photo = { kind: "replaced", mediaType, base64: bytes.jpeg };
       const text = serialise(contact);
       expect(photoLines(text)).toEqual([`PHOTO:data:${mediaType};base64\\,${bytes.jpeg}`]);
-      expect(photoOf(parse(text))).toEqual({ mediaType, base64: bytes.jpeg });
+      expect(parse(text).photo).toEqual({ mediaType, base64: bytes.jpeg });
     }
   });
 
@@ -255,7 +253,7 @@ describe("changing and removing photos", () => {
 
   it("offers a new photo to no card but 3.0 and 4.0", () => {
     for (const other of [card(["VERSION:2.1", "FN:X"]), card(["FN:X"])]) {
-      expect(canReplacePhoto(other)).toBe(false);
+      expect(other.photoWritable).toBe(false);
       other.fields.photo = replaced;
       expect(() => serialise(other)).toThrow(/3\.0 or 4\.0/);
     }
@@ -273,10 +271,10 @@ describe("changing and removing photos", () => {
   });
 
   it("lets a 3.0 card and a new contact take a new photo", () => {
-    expect(canReplacePhoto(parse(fixture("photo-apple-v3.vcf")))).toBe(true);
+    expect(parse(fixture("photo-apple-v3.vcf")).photoWritable).toBe(true);
     const created = newContact();
-    expect(canReplacePhoto(created)).toBe(true);
+    expect(created.photoWritable).toBe(true);
     created.fields.photo = replaced;
-    expect(photoOf(parse(serialise(created)))?.base64).toBe(bytes.png);
+    expect(parse(serialise(created)).photo?.base64).toBe(bytes.png);
   });
 });

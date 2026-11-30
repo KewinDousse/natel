@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { orgOf, parse, serialise } from "../../src/vcard";
+import { parse } from "../../src/vcard";
 
 const CARD_SINGLE_ORG = [
   "BEGIN:VCARD",
@@ -26,24 +26,17 @@ const CARD_MULTI_ORG = [
   "END:VCARD",
 ].join("\r\n");
 
-describe("orgOf", () => {
+describe("the organisation", () => {
   it("returns the organisation name for a single-part ORG", () => {
-    expect(orgOf(parse(CARD_SINGLE_ORG))).toBe("Acme SA");
+    expect(parse(CARD_SINGLE_ORG).organization).toBe("Acme SA");
   });
 
   it("joins org units with ', ' for a multi-part ORG", () => {
-    expect(orgOf(parse(CARD_MULTI_ORG))).toBe("Haut Commandement de Noxus, Espaces verts");
+    expect(parse(CARD_MULTI_ORG).organization).toBe("Haut Commandement de Noxus, Espaces verts");
   });
 
   it("returns an empty string when ORG is absent", () => {
     const card = CARD_SINGLE_ORG.replace("\r\nORG:Acme SA", "");
-    expect(orgOf(parse(card))).toBe("");
-  });
-
-  it("never modifies the raw component (read-only)", () => {
-    const contact = parse(CARD_MULTI_ORG);
-    const before = serialise(contact);
-    orgOf(contact);
-    expect(serialise(contact)).toBe(before);
+    expect(parse(card).organization).toBe("");
   });
 });

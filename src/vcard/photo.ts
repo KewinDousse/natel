@@ -4,7 +4,7 @@
  */
 
 import ICAL from "ical.js";
-import type { Contact, Photo, PhotoEdit, RawComponent, RawProperty } from "../model/contact";
+import type { Photo, PhotoEdit, RawComponent, RawProperty } from "../model/contact";
 import { addPropertyWithValue, versionOf } from "./fields";
 
 /** `TYPE` values naming an image format, as 3.0 cards write them. */
@@ -64,13 +64,13 @@ function paramOf(prop: RawProperty, name: string): string {
  * (typed by `TYPE`, else by its bytes) or a base64 `data:image/` URI. A URL
  * is never fetched; null when no `PHOTO` qualifies.
  */
-export function photoOf(contact: Contact): Photo | null {
-  for (const prop of contact.raw.getAllProperties("photo")) {
-    const raw = prop.getFirstValue();
+export function readPhoto(raw: RawComponent): Photo | null {
+  for (const prop of raw.getAllProperties("photo")) {
+    const first = prop.getFirstValue();
     const text = String(
-      raw !== null && typeof raw === "object" && "value" in raw
-        ? (raw as { value: unknown }).value
-        : (raw ?? ""),
+      first !== null && typeof first === "object" && "value" in first
+        ? (first as { value: unknown }).value
+        : (first ?? ""),
     );
     // A photo can weigh several MB: copy it only when there is space to drop.
     const value = /\s/.test(text) ? text.replace(/\s+/g, "") : text;
@@ -102,8 +102,8 @@ export function photoOf(contact: Contact): Photo | null {
  * Whether a photo can be written to this card: a 3.0 or 4.0 one (ADR 023).
  * 2.1 encodes photos its own way, and a card without a version has none.
  */
-export function canReplacePhoto(contact: Contact): boolean {
-  return versionOf(contact.raw) !== null;
+export function readPhotoWritable(raw: RawComponent): boolean {
+  return versionOf(raw) !== null;
 }
 
 /** The 3.0 `TYPE` for each format a new photo can have. */

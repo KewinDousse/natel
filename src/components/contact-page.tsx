@@ -44,7 +44,7 @@ import {
 } from "@/lib/group-format";
 import { isDesktop } from "@/lib/shortcuts";
 import { bookName } from "@/lib/vcf-file";
-import type { Contact } from "@/model/contact";
+import { type Contact, unshownLinesOf } from "@/model/contact";
 import {
   type DavAddressBook,
   type DavAuth,
@@ -60,17 +60,7 @@ import {
 import { useBookFormat } from "@/store/group-formats";
 import { usePreferences } from "@/store/preferences";
 import { useAuth, useSelectedBook, useSessionStore } from "@/store/session";
-import {
-  addCategory,
-  canReplacePhoto,
-  ensureUid,
-  groupsOf,
-  newContact,
-  parse,
-  photoOf,
-  removeCategory,
-  unshownPropertiesOf,
-} from "@/vcard";
+import { addCategory, ensureUid, newContact, parse, removeCategory } from "@/vcard";
 import { ConflictDialog } from "./conflict-dialog";
 import { ConfirmDialog, UnshownPropertiesDialog } from "./contact-dialogs";
 import { ContactEditBar } from "./contact-edit-bar";
@@ -698,7 +688,7 @@ function ContactFiche({
     }
 
     await runSave(draft, async () => {
-      const categories = groupsOf(editBase);
+      const categories = editBase.groups;
       const cardChanges =
         isNew ||
         isDirty(dirty) ||
@@ -913,15 +903,15 @@ function ContactFiche({
     [setGroupFilter, router, book],
   );
 
-  const canChangePhoto = canReplacePhoto(editBase);
+  const canChangePhoto = editBase.photoWritable;
   const showsPhoto =
     draft.photo.kind === "replaced" ||
-    (draft.photo.kind === "unchanged" && photoOf(editBase) !== null);
+    (draft.photo.kind === "unchanged" && editBase.photo !== null);
 
   const showCardDates = usePreferences((state) => state.showCardDates);
   // What a save writes back unseen, from the version edited.
   const unshown = useMemo(
-    () => unshownPropertiesOf(editBase, { datesShown: showCardDates }),
+    () => unshownLinesOf(editBase.unshown, { datesShown: showCardDates }),
     [editBase, showCardDates],
   );
 

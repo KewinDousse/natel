@@ -2,7 +2,7 @@
  * Tests for a card that doesn't open with VERSION 3.0 or 4.0 (ADR 062).
  */
 import { describe, expect, it } from "vitest";
-import { addMember, birthdayOf, parse, readImportCard, serialise, stampRevision } from "@/vcard";
+import { addMember, parse, readImportCard, serialise, stampRevision } from "@/vcard";
 
 const text = (lines: string[]) => ["BEGIN:VCARD", ...lines, "END:VCARD", ""].join("\r\n");
 const unfold = (card: string) => card.replace(/\r\n[ \t]/g, "");
@@ -39,7 +39,7 @@ describe.each([
 
   it("shows a birthday written in words as text, not as the year of its digits", () => {
     const contact = parse(before + text([...version, "FN:A", "BDAY:12 avril 1987"]));
-    expect(birthdayOf(contact)).toMatchObject({ source: "12 avril 1987", year: null });
+    expect(contact.fields.bday).toMatchObject({ source: "12 avril 1987", year: null });
     contact.fields.org = "Acme";
     expect(unfold(serialise(contact))).toContain("\r\nBDAY;VALUE=TEXT:12 avril 1987\r\n");
   });

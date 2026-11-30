@@ -3,7 +3,8 @@
  */
 import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
-import { parse, serialise, unshownPropertiesOf } from "@/vcard";
+import { unshownLinesOf } from "@/model/contact";
+import { parse, serialise } from "@/vcard";
 
 const card = (lines: string[]) =>
   parse(["BEGIN:VCARD", "VERSION:3.0", "FN:X", ...lines, "END:VCARD", ""].join("\r\n"));
@@ -30,7 +31,7 @@ describe("3.0 TZ and GEO values", () => {
 
   it("lists them as written among the card's unshown properties", () => {
     const unshown = ["TZ:Europe/Zurich", "GEO:geo:46.5,6.6", "GEO:46.50;6.60"];
-    expect(unshownPropertiesOf(card(unshown), { datesShown: false })).toEqual(unshown);
+    expect(unshownLinesOf(card(unshown).unshown, { datesShown: false })).toEqual(unshown);
   });
 
   it("leaves the 4.0 and iCalendar utc-offset codecs as they are", () => {

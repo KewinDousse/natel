@@ -3,7 +3,7 @@
  * listing the member, or a CATEGORIES value on the member's own card.
  */
 import type { Contact } from "@/model/contact";
-import { groupCardOf, groupsOf } from "@/vcard";
+import { groupCardOf } from "@/vcard";
 
 export const GROUP_FORMATS = ["cards", "categories"] as const;
 export type GroupFormat = (typeof GROUP_FORMATS)[number];
@@ -29,7 +29,7 @@ export function bookGroupFormats(
     if (name.length > 0) cards.add(name);
   }
   const categories = new Set<string>();
-  for (const contact of contacts) for (const name of groupsOf(contact)) categories.add(name);
+  for (const contact of contacts) for (const name of contact.groups) categories.add(name);
   return { cards, categories, complete: skipped === 0 };
 }
 

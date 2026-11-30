@@ -14,6 +14,7 @@ import type { DavAddressBook, DavAuth } from "@/dav/types";
 import { I18nProvider } from "@/i18n/react";
 import { contactIdOf } from "@/lib/contact-list";
 import { createQueryClient } from "@/queries";
+import type { LoadFullBookResult } from "@/queries/useContacts";
 import { routeTree } from "@/routeTree.gen";
 import { useGroupFormats } from "@/store/group-formats";
 import { useSessionStore } from "@/store/session";
@@ -280,6 +281,17 @@ describe("a group stored only as CATEGORIES (ADR 052, rule 1)", () => {
     expect([href, etag]).toEqual([ADA, '"e"']);
     expect(text).toMatch(/CATEGORIES:Travail,Club\r\n/);
     expect(mocks.createCard).not.toHaveBeenCalled();
+  });
+
+  it("caches the saved contact with its new groups", async () => {
+    await renderEdit(ADA);
+    const user = await addGroup("Club");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await screen.findByText("Enregistré");
+    const cached = client.getQueryData<LoadFullBookResult>(["contacts", AUTH.username, BOOK.href]);
+    const ada = cached?.contacts.find((contact) => contact.href === ADA);
+    expect(ada?.groups).toEqual(["Travail", "Club"]);
   });
 
   it("gives no UID to a contact without one, and the page keeps its id", async () => {

@@ -8,7 +8,6 @@ import { type ReactNode, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Contact, PhotoEdit } from "@/model/contact";
 import { usePreferences } from "@/store/preferences";
-import { photoOf } from "@/vcard";
 import { BuildingIcon } from "./ui/icons";
 
 const UNCHANGED: PhotoEdit = { kind: "unchanged" };
@@ -31,7 +30,7 @@ export function PhotoAvatar({
   const avatarShape = usePreferences((state) => state.avatarShape);
   const src = useMemo(() => {
     if (edited.kind === "removed") return null;
-    const photo = edited.kind === "replaced" ? edited : photoOf(contact);
+    const photo = edited.kind === "replaced" ? edited : contact.photo;
     return photo ? `data:${photo.mediaType};base64,${photo.base64}` : null;
   }, [contact, edited]);
   const [failed, setFailed] = useState<string | null>(null);

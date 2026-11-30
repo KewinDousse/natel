@@ -7,8 +7,7 @@
 
 import { phoneDisplays } from "@/lib/format-phone";
 import { fnv1a } from "@/lib/hash";
-import type { Contact, ContactField } from "@/model/contact";
-import { orgOf, typeValuesOf } from "@/vcard";
+import { type Contact, type ContactField, typeValuesOf } from "@/model/contact";
 
 export type SortBy = "family" | "given";
 
@@ -70,7 +69,7 @@ export function namePartsOf(contact: Contact): NameParts {
 
 /** A contact's page name: its own (FN), else built from its parts, else its organisation; "" for none. */
 export function pageNameOf(contact: Contact): string {
-  return contact.fields.fn.trim() || namePartsOf(contact).display || orgOf(contact);
+  return contact.fields.fn.trim() || namePartsOf(contact).display || contact.organization;
 }
 
 /**
@@ -78,7 +77,7 @@ export function pageNameOf(contact: Contact): string {
  * contact page then show "Contact sans nom", muted and in italics.
  */
 export function isUnnamed(contact: Contact): boolean {
-  return namePartsOf(contact).display.length === 0 && orgOf(contact).length === 0;
+  return namePartsOf(contact).display.length === 0 && contact.organization.length === 0;
 }
 
 /**
@@ -195,7 +194,7 @@ export function trailingValueOf(contact: Contact): TrailingValue | null {
   if (firstTel) return { kind: "tel", value: firstTel.value };
   const firstEmail = contact.fields.email[0];
   if (firstEmail) return { kind: "email", value: firstEmail.value };
-  const org = orgOf(contact);
+  const org = contact.organization;
   if (org.length > 0) return { kind: "org", value: org };
   return null;
 }
@@ -238,7 +237,7 @@ export function searchTargetOf(contact: Contact): SearchTarget {
     parts.display,
     reversed,
     ...contact.fields.email.map((email) => email.value),
-    orgOf(contact),
+    contact.organization,
   ]
     .filter((part) => part.length > 0)
     .join(" ");
