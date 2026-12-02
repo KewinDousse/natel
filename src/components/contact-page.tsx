@@ -1,9 +1,10 @@
 /**
  * ContactPage — the contact page (DESIGN.md "Contact page"): the reading
- * view, or the edit form with its bottom bar and dialogs. `?edit` in the URL
- * reflects and drives the mode. NewContactPage is the form on a blank card.
- * The page owns the draft, the saves and their outcomes; ContactView and
- * ContactEditor only render.
+ * view with its Manage menu, or the edit form with its bottom bar, and their
+ * dialogs. `?edit` in the URL reflects and drives the mode. NewContactPage is
+ * the form on a blank card. The page owns the draft, the saves, the export,
+ * move and delete, and their outcomes; ContactView and ContactEditor only
+ * render.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import { useContactGroupEdits } from "@/hooks/use-contact-group-edits";
 import { useContactNavigation } from "@/hooks/use-contact-navigation";
 import { useEditShortcuts } from "@/hooks/use-edit-shortcuts";
 import { usePhotoChoice } from "@/hooks/use-photo-choice";
-import { useI18n } from "@/i18n/react";
+import { type I18nContextValue, useI18n } from "@/i18n/react";
 import { bookParam } from "@/lib/book-param";
 import {
   applyDraft,
@@ -43,12 +44,13 @@ import {
   membershipFormat,
 } from "@/lib/group-format";
 import { isDesktop } from "@/lib/shortcuts";
-import { bookName } from "@/lib/vcf-file";
+import { bookName, contactFileName, downloadText } from "@/lib/vcf-file";
 import { type Contact, unshownLinesOf } from "@/model/contact";
 import {
   type DavAddressBook,
   type DavAuth,
   DavError,
+  exportCardVcf,
   hasGroupChanges,
   useAddressBooks,
   useCreateContact,
@@ -65,6 +67,8 @@ import { ConflictDialog } from "./conflict-dialog";
 import { ConfirmDialog, UnshownPropertiesDialog } from "./contact-dialogs";
 import { ContactEditBar } from "./contact-edit-bar";
 import { ContactEditor } from "./contact-editor";
+import { ContactManageMenu } from "./contact-manage-menu";
+import { ContactManageNotice, type ManageFailure } from "./contact-manage-notice";
 import { ContactView } from "./contact-view";
 import { GroupFormatDialog } from "./group-format-dialog";
 import { MobileTopBar } from "./mobile-top-bar";
@@ -154,6 +158,11 @@ function NewContactFiche({ auth, bookHref }: { auth: DavAuth; bookHref: string }
   );
 }
 
+/** The name the page shows for `card`. */
+function nameOf(card: Contact, t: I18nContextValue["t"]): string {
+  return pageNameOf(card) || t("contact_unnamed");
+}
+
 // ---------------------------------------------------------------------------
 // Not-found state
 // ---------------------------------------------------------------------------
@@ -217,7 +226,7 @@ function ContactFiche({
   const refetchCard = useRefetchCard(auth);
   const queryClient = useQueryClient();
 
-  const pageName = isNew ? t("new_contact") : pageNameOf(contact) || t("contact_unnamed");
+  const pageName = isNew ? t("new_contact") : nameOf(contact, t);
   const groups = useMemo(() => contactGroupNames(contact, groupCards), [contact, groupCards]);
 
   useEffect(() => {
@@ -248,16 +257,20 @@ function ContactFiche({
   // A save's 412 (ADR 065): the card read again, and a key that opens a new
   // window for each one.
   const [conflict, setConflict] = useState<{ card: CardConflict; key: number } | null>(null);
-  // A 412 on delete or move: only reloading makes sense, there is no version
-  // to push. The value picks the hint.
-  const [deleteConflict, setDeleteConflict] = useState<"delete" | "move" | null>(null);
-  const [showDelete, setShowDelete] = useState(false);
-  const [showMove, setShowMove] = useState(false);
+  // The Manage command whose dialog is open, with the card as shown when it
+  // opened: a refetch behind the dialog must not change the version, and the
+  // ETag, the command goes against.
+  const [managing, setManaging] = useState<{ command: "delete" | "move"; card: Contact } | null>(
+    null,
+  );
+  // What stopped the last move or delete, for the reading view.
+  const [manageFailure, setManageFailure] = useState<ManageFailure | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "deleting" | "moving">("idle");
   const busy = saveStatus !== "idle";
-  // Leaving edit mode drops an in-flight save's result, which is harmless;
-  // a delete's or a move's result is not: the card would vanish with the
-  // page left on it.
+  // An in-flight save's result can be dropped, which is harmless; a delete's
+  // or a move's can't: the card would vanish with the page left on it.
   const deleting = saveStatus === "deleting" || saveStatus === "moving";
   const selectedBook = useSelectedBook();
   const setGroupFilter = useSessionStore((state) => state.setGroupFilter);
@@ -334,6 +347,7 @@ function ContactFiche({
   const prevEdit = useRef(edit);
   useEffect(() => {
     if (edit && !prevEdit.current) {
+      setManageFailure(null);
       setEditBase(contact);
       dispatch({ type: "REBUILD", draft: buildDraft(contact) });
       resetGroups(groups);
@@ -348,6 +362,16 @@ function ContactFiche({
     [],
   );
 
+  // What a move's or a delete's answer finds: the reading view, whose notice
+  // shows a failure, or the form or no page, where only the toast can.
+  const stage = useRef<"view" | "form" | "gone">(edit ? "form" : "view");
+  useEffect(() => {
+    stage.current = edit ? "form" : "view";
+    return () => {
+      stage.current = "gone";
+    };
+  }, [edit]);
+
   const [chosenPhoto, setChosenPhoto, handlePhotoFile] = usePhotoChoice(editSession);
 
   // `savedId` is the contact to land on after a save; without it, a new
@@ -361,9 +385,6 @@ function ContactFiche({
       setErrors({});
       setInvalidCount(0);
       setConflict(null);
-      setDeleteConflict(null);
-      setShowDelete(false);
-      setShowMove(false);
       setShowUnshown(false);
       setAsking(null);
       setHeldSave(null);
@@ -422,8 +443,6 @@ function ContactFiche({
   // for its format stays, and Save asks about it.
   useEffect(() => {
     if (blockerActive) {
-      setShowDelete(false);
-      setShowMove(false);
       setChosenPhoto(null);
       setAsking(null);
       setHeldSave(null);
@@ -431,10 +450,19 @@ function ContactFiche({
     }
   }, [blockerActive, setChosenPhoto, setShowDiscard]);
 
+  // The form never opens under a move or a delete in flight: its result
+  // would take the page away with what was typed.
+  const startEdit = useCallback(
+    (sectionId?: string) => {
+      if (!busy) enterEdit(sectionId);
+    },
+    [busy, enterEdit],
+  );
+
   const handleToggleEdit = useCallback(() => {
     if (edit) exitEdit();
-    else enterEdit();
-  }, [edit, exitEdit, enterEdit]);
+    else startEdit();
+  }, [edit, exitEdit, startEdit]);
 
   // The question's answers. Dismissing takes the group back out of the form;
   // either way the focus goes back to the group field. A save that goes on
@@ -461,8 +489,7 @@ function ContactFiche({
   );
 
   // A group added with Enter asks for its format at once (ADR 052, rule 4).
-  // During a save, delete or move, Save asks instead: an answer would set
-  // the book's format for a contact that may be leaving it.
+  // While a save, a move or a delete runs, Save asks instead.
   const changeGroups = useCallback(
     (names: string[]) => {
       const added = names.find((name) => !draftGroups.includes(name));
@@ -482,7 +509,8 @@ function ContactFiche({
   }, [conflictOpen]);
 
   // Esc closes the open dialog (edit conflict, photo, delete, move, discard or
-  // the group format question), otherwise it cancels editing.
+  // the group format question), otherwise it cancels editing; on the reading
+  // view, with no dialog, it does nothing.
   const handleEscape = useCallback(() => {
     if (conflict !== null) {
       if (!busy) setConflict(null);
@@ -492,13 +520,11 @@ function ContactFiche({
       setChosenPhoto(null);
     } else if (showUnshown) {
       setShowUnshown(false);
-    } else if (showDelete) {
-      setShowDelete(false);
-    } else if (showMove) {
-      setShowMove(false);
+    } else if (managing !== null) {
+      setManaging(null);
     } else if (showDiscard) {
       closeDiscard();
-    } else {
+    } else if (edit) {
       handleCancel();
     }
   }, [
@@ -509,10 +535,10 @@ function ContactFiche({
     chosenPhoto,
     setChosenPhoto,
     showUnshown,
-    showDelete,
-    showMove,
+    managing,
     showDiscard,
     closeDiscard,
+    edit,
     handleCancel,
   ]);
 
@@ -573,7 +599,6 @@ function ContactFiche({
       const inCategories = categoryAdded;
       setSaveStatus("saving");
       setSaveError(null);
-      setDeleteConflict(null);
       clearGroupFailures();
       let saved: Contact;
       try {
@@ -785,101 +810,143 @@ function ContactFiche({
     }
   }, [overwriteGroups, dirty, editBase, showToast, t, exitEdit, routeId]);
 
-  // Delete — a conditional DELETE with the ETag of the version being edited,
-  // so a card changed elsewhere since is never deleted unseen (412).
-  const handleDelete = useCallback(async () => {
-    const session = editSession.current;
-    setShowDelete(false);
-    setSaveStatus("deleting");
-    setSaveError(null);
-    setConflict(null);
-    setDeleteConflict(null);
-    try {
-      await deleteContact.mutateAsync(editBase);
-      if (session !== editSession.current) return;
-      editSession.current++;
+  // Delete — a conditional DELETE with the ETag of the version shown when the
+  // confirmation opened, so a card changed elsewhere since is never deleted
+  // unseen (412). The list stays free meanwhile: the answer may find another
+  // page, and then says in a toast which contact it is about.
+  const handleDelete = useCallback(
+    async (card: Contact) => {
+      setManaging(null);
+      setSaveStatus("deleting");
+      setManageFailure(null);
+      try {
+        await deleteContact.mutateAsync(card);
+      } catch (err) {
+        if (stage.current !== "gone") setSaveStatus("idle");
+        if (stage.current === "view") {
+          setManageFailure(
+            err instanceof DavError && err.code === "CONFLICT"
+              ? { kind: "conflict", command: "delete" }
+              : { kind: "error", text: writeErrorText(err, "delete", t, locale) },
+          );
+        } else {
+          const uncertain =
+            err instanceof DavError && (err.code === "NETWORK" || err.code === "TIMEOUT");
+          showToast(
+            t(uncertain ? "delete_uncertain" : "delete_not_done", { name: nameOf(card, t) }),
+          );
+        }
+        return;
+      }
       showToast(t("deleted"));
+      if (stage.current === "gone") return;
+      editSession.current++;
       router.navigate({
         to: "/contacts/$book",
         params: { book },
         replace: true,
         ignoreBlocker: true,
       });
-    } catch (err) {
-      if (session !== editSession.current) return;
-      setSaveStatus("idle");
-      if (err instanceof DavError && err.code === "CONFLICT") setDeleteConflict("delete");
-      else setSaveError(writeErrorText(err, "delete", t, locale));
-    }
-  }, [editBase, deleteContact, router, showToast, t, locale, book]);
+    },
+    [deleteContact, router, showToast, t, locale, book],
+  );
 
   // Move (ADR 021) — the card as the server has it goes to the other book,
-  // then leaves this one. After a failure the page stays in edit mode, with
-  // the message in the bottom bar.
+  // then leaves this one. After a failure the page stays on the reading view,
+  // with the message above the contact. The browser's history can leave the
+  // page meanwhile: the answer then goes to a toast, as a delete's does.
   const handleMove = useCallback(
-    async (target: DavAddressBook) => {
+    async (card: Contact, target: DavAddressBook) => {
       if (!selectedBook) return;
-      const session = editSession.current;
       setSaveStatus("moving");
-      setSaveError(null);
-      setConflict(null);
-      setDeleteConflict(null);
+      setManageFailure(null);
       const outcome = await moveContact.mutateAsync({
-        contact: editBase,
+        contact: card,
         sourceBook: selectedBook,
         targetBook: target,
       });
-      if (session !== editSession.current) return;
-      setShowMove(false);
-
-      if (outcome.kind === "moved") {
-        editSession.current++;
-        // The page may stay mounted on the moved card (same UID), so it has
-        // to leave this move's state behind.
+      const found = stage.current;
+      if (found !== "gone") {
+        setManaging(null);
+        // The page may stay mounted on the moved card (same UID), so it has to
+        // leave this move's state behind.
         setSaveStatus("idle");
-        setSaveError(null);
-        setConflict(null);
-        setDeleteConflict(null);
-        setShowDelete(false);
-        const moved = outcome.contact;
+      }
+      if (outcome.kind === "moved") {
         showToast(t("moved_to", { name: bookName(target) }));
+        if (found === "gone") return;
+        editSession.current++;
         router.navigate({
           to: "/contacts/$book/$id",
-          params: { book: bookParam(target), id: contactIdOf(moved) },
+          params: { book: bookParam(target), id: contactIdOf(outcome.contact) },
           replace: true,
           ignoreBlocker: true,
         });
         return;
       }
+      if (found !== "view") {
+        const uncertain =
+          outcome.kind === "create_uncertain" ||
+          outcome.kind === "in_both" ||
+          outcome.kind === "delete_uncertain";
+        showToast(t(uncertain ? "move_uncertain" : "move_not_done", { name: nameOf(card, t) }));
+        return;
+      }
 
-      setSaveStatus("idle");
+      const fail = (text: string) => setManageFailure({ kind: "error", text });
       switch (outcome.kind) {
         case "stale":
-          setDeleteConflict("move");
+          setManageFailure({ kind: "conflict", command: "move" });
           break;
         case "failed":
-          setSaveError(writeErrorText(outcome.error, "move", t, locale));
+          fail(writeErrorText(outcome.error, "move", t, locale));
           break;
         case "exists":
-          setSaveError(t("err_move_exists"));
+          fail(t("err_move_exists"));
           break;
         case "create_uncertain":
-          setSaveError(t("err_move_create_uncertain"));
+          fail(t("err_move_create_uncertain"));
           break;
         case "delete_refused":
-          if (outcome.error.code === "AUTH") setSaveError(t("err_save_auth"));
-          else setDeleteConflict("move");
+          if (outcome.error.code === "AUTH") fail(t("err_save_auth"));
+          else setManageFailure({ kind: "conflict", command: "move" });
           break;
         case "in_both":
-          setSaveError(t("err_move_in_both"));
+          fail(t("err_move_in_both"));
           break;
         case "delete_uncertain":
-          setSaveError(t("err_move_delete_uncertain"));
+          fail(t("err_move_delete_uncertain"));
           break;
       }
     },
-    [moveContact, editBase, selectedBook, router, showToast, t, locale],
+    [moveContact, selectedBook, router, showToast, t, locale],
   );
+
+  const closeManageFailure = useCallback(() => {
+    setManageFailure(null);
+    titleRef.current?.focus();
+  }, []);
+
+  // After a 412 on a move or a delete: the reading view shows the card as the
+  // server has it now, or that it is gone.
+  const handleManageReload = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["contacts"] });
+    closeManageFailure();
+  }, [queryClient, closeManageFailure]);
+
+  // Export — the card fetched again and saved as the server returned it
+  // (ADR 020), under the name the page shows. The menu starts no second one
+  // while `exporting`.
+  const handleExport = useCallback(async () => {
+    setExporting(true);
+    try {
+      downloadText(await exportCardVcf(auth, contact.href), contactFileName(pageName));
+    } catch {
+      showToast(t("export_failed"));
+    } finally {
+      setExporting(false);
+    }
+  }, [auth, contact.href, pageName, showToast, t]);
 
   // Copy handler
   const handleCopy = useCallback(
@@ -901,6 +968,19 @@ function ContactFiche({
       if (!isDesktop()) void router.navigate({ to: "/contacts/$book", params: { book } });
     },
     [setGroupFilter, router, book],
+  );
+
+  const manageMenu = (size: "sm" | "md") => (
+    <ContactManageMenu
+      size={size}
+      onExport={() => void handleExport()}
+      exporting={exporting}
+      onMove={
+        otherBooks.length > 0 ? () => setManaging({ command: "move", card: contact }) : undefined
+      }
+      onDelete={() => setManaging({ command: "delete", card: contact })}
+      running={busy}
+    />
   );
 
   const canChangePhoto = editBase.photoWritable;
@@ -930,9 +1010,10 @@ function ContactFiche({
       {edit ? (
         <MobileTopBar label={isNew ? t("new_contact") : t("edit_label")} />
       ) : (
-        <MobileTopBar onEdit={() => enterEdit()} />
+        <MobileTopBar onEdit={() => startEdit()} editDisabled={busy} manage={manageMenu("sm")} />
       )}
-      <h1 id="fiche-title" className="sr-only">
+      {/* Takes the focus of a notice that goes away. */}
+      <h1 ref={titleRef} id="fiche-title" tabIndex={-1} className="sr-only">
         {pageName}
       </h1>
       <div id="fiche-top" />
@@ -967,19 +1048,23 @@ function ContactFiche({
           }}
           unknownCount={unshown.length}
           onShowUnknown={() => setShowUnshown(true)}
-          move={
-            !isNew && otherBooks.length > 0
-              ? { disabled: busy || hasChanges, hint: hasChanges, onClick: () => setShowMove(true) }
-              : undefined
-          }
-          onDelete={isNew ? undefined : () => setShowDelete(true)}
-          busy={busy}
         />
       ) : (
         <ContactView
           contact={contact}
           groups={groups}
-          onEdit={enterEdit}
+          onEdit={startEdit}
+          editDisabled={busy}
+          manage={manageMenu("md")}
+          notice={
+            manageFailure && (
+              <ContactManageNotice
+                failure={manageFailure}
+                onReload={handleManageReload}
+                onClose={closeManageFailure}
+              />
+            )
+          }
           onCopy={handleCopy}
           onGroup={handleGroup}
           showDates={showCardDates}
@@ -988,12 +1073,12 @@ function ContactFiche({
 
       {edit && (
         <ContactEditBar
-          deleteConflict={deleteConflict}
           groupFailures={groupFailures}
           saveError={saveError}
           invalidCount={invalidCount}
           saving={saveStatus === "saving"}
           busy={busy}
+          // The browser's history can open the form under a delete or a move.
           deleting={deleting}
           onCancel={handleCancel}
           onSave={() => void handleSave()}
@@ -1031,25 +1116,25 @@ function ContactFiche({
         <UnshownPropertiesDialog lines={unshown} onClose={() => setShowUnshown(false)} />
       )}
 
-      {showDelete && (
+      {managing?.command === "delete" && (
         <ConfirmDialog
           title={t("delete_title", { name: pageName })}
           body={t("delete_body")}
           continueLabel={t("cancel")}
           confirmLabel={t("delete_confirm")}
           confirmIcon={<TrashIcon />}
-          onContinue={() => setShowDelete(false)}
-          onConfirm={handleDelete}
+          onContinue={() => setManaging(null)}
+          onConfirm={() => void handleDelete(managing.card)}
         />
       )}
 
-      {showMove && (
+      {managing?.command === "move" && (
         <MoveDialog
           books={otherBooks}
           running={saveStatus === "moving"}
           spinner={<SpinnerIcon />}
-          onCancel={() => setShowMove(false)}
-          onMove={handleMove}
+          onCancel={() => setManaging(null)}
+          onMove={(target) => void handleMove(managing.card, target)}
         />
       )}
 

@@ -188,7 +188,7 @@ byte-equal where the library allows it.
    refused under ADR 038), the user's version, or the other version, which
    writes nothing. Both writing outcomes go onto the card read again with
    `If-Match` on its ETag. Nothing is written before the user confirms.
-5. Delete: `DELETE` with `If-Match`. `412` → a conflict in the bottom bar,
+5. Delete: `DELETE` with `If-Match`. `412` → a conflict on the reading view,
    with reload only.
 
 ## Authentication

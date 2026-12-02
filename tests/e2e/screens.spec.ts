@@ -73,13 +73,14 @@ test("screens", async ({ page }) => {
   await page.getByRole("link", { name: /Ada Lovelace/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
   await shot(page, "05-contact");
-  await page.getByRole("button", { name: /^Edit/ }).filter({ visible: true }).first().click();
-  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
-  await shot(page, "06-contact-edit");
-  await page.getByRole("button", { name: "Delete contact" }).click();
+  await page.getByRole("button", { name: "Manage" }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Delete contact" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await shot(page, "07-delete-dialog");
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Edit/ }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  await shot(page, "06-contact-edit");
   await page.getByLabel("Last name", { exact: true }).fill("Lovelace-Byron");
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

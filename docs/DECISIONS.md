@@ -312,10 +312,11 @@ either step can fail or lose its answer.
 
 **Decision.**
 - The move fetches the card again and stops with the conflict box, writing
-  nothing, if its ETag changed since the edit started. The card's text goes
-  over unchanged, to `<uid>.vcf`; a card without a UID gets one from its
-  href, so a retried move targets the same card. Unsaved changes never
-  move: the action waits for a save or a cancel.
+  nothing, if its ETag is no longer the one of the version the user saw
+  when they asked for the move. The card's text goes over unchanged, to
+  `<uid>.vcf`; a card without a UID gets one from its href, so a retried
+  move targets the same card. Unsaved changes never move: Natel offers the
+  move only where the card has none.
 - A create refused outright changes nothing. A create that may have landed
   is not followed by the delete.
 - A delete refused outright undoes the copy and shows the delete's error. A
@@ -323,7 +324,7 @@ either step can fail or lose its answer.
   contact.
 - Whenever the contact may be in both books, the message says so and both
   books reload.
-- A button in edit mode opens a dialog listing the other books (DESIGN.md).
+- The user picks the target in a dialog listing the other books (DESIGN.md).
 
 **Consequences.** A move never writes over a change made elsewhere and never
 loses a contact; at worst it leaves it in both books, and says so. For a

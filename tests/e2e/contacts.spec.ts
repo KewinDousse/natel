@@ -62,6 +62,11 @@ async function startEditing(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
 }
 
+async function startDeleting(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Manage" }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Delete contact" }).click();
+}
+
 function primaryPhoneInput(page: Page) {
   return page.locator('input[type="tel"]').first();
 }
@@ -322,8 +327,7 @@ test("after a save, a change made since its PUT is a conflict, not overwritten",
 test("deletes a contact after confirmation", async ({ page }) => {
   await signIn(page);
   await openAda(page);
-  await startEditing(page);
-  await page.getByRole("button", { name: "Delete contact" }).click();
+  await startDeleting(page);
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
 
   await expect(page.getByText("This address book is empty")).toBeVisible();
@@ -333,17 +337,17 @@ test("deletes a contact after confirmation", async ({ page }) => {
 test("does not delete a contact changed on the server since it was opened", async ({ page }) => {
   await signIn(page);
   await openAda(page);
-  await startEditing(page);
 
   // Another client edits the card after this one loaded it.
   await putCard("ada", ADA.replace("+41 79 000 00 01", "+41 79 000 00 21"));
 
-  await page.getByRole("button", { name: "Delete contact" }).click();
+  await startDeleting(page);
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("This contact was modified elsewhere.")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveAttribute("data-mode", "view");
   expect(await getCard("ada")).toContain("+41 79 000 00 21");
 
-  await page.getByRole("button", { name: "Reload" }).click();
+  await page.getByRole("alert").getByRole("button", { name: "Reload" }).click();
   await expect(page.getByRole("link", { name: "079 000 00 21" }).first()).toBeVisible();
 });
 

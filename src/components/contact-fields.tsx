@@ -165,16 +165,25 @@ export function Section({
  * The reading view's pencil: on devices that hover it shows with the
  * section's hover or its own focus; on touch it is always there.
  */
-export function SectionEditButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function SectionEditButton({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
         buttonClass({ variant: "ghost", size: "icon-sm" }),
-        "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/section:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100",
+        "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/section:opacity-100 [@media(hover:hover)]:group-hover/section:disabled:opacity-50 [@media(hover:hover)]:focus-visible:opacity-100",
       )}
     >
       <PencilIcon />

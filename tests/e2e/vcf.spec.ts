@@ -36,6 +36,22 @@ test("exports the book as the server stores it", async ({ page }) => {
   expect(text).toContain("X-KEEP;X-P=1:yes");
 });
 
+test("exports one contact as the server stores it, under its name", async ({ page }) => {
+  const odd = vcard(["UID:odd", "FN:Odd One", "N:One;Odd;;;", "X-KEEP;X-P=1:as  written"]);
+  await putCard("odd", odd);
+  await signIn(page);
+  await page.getByRole("link", { name: /Odd One/ }).click();
+  await page.getByRole("button", { name: "Manage" }).filter({ visible: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Odd One.vcf");
+  const text = await readFile((await file.path()) ?? "", "utf8");
+  expect(text.trim()).toBe(((await getCard("odd")) ?? "").trim());
+  expect(text).toContain("X-KEEP;X-P=1:as  written");
+  expect(text.match(/BEGIN:VCARD/g)).toHaveLength(1);
+});
+
 test("imports new cards, skips known ones and reports failures", async ({ page }) => {
   await signIn(page);
   await openBookMenu(page);
@@ -236,8 +252,8 @@ test("imports a card again after it was deleted", async ({ page }) => {
   await signIn(page);
   await importGrace();
   await page.getByRole("link", { name: /Hopper/ }).click();
-  await page.getByRole("button", { name: /^Edit/ }).first().click();
-  await page.getByRole("button", { name: "Delete contact" }).click();
+  await page.getByRole("button", { name: "Manage" }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Delete contact" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("link", { name: /Hopper/ })).toBeHidden();
 

@@ -1,0 +1,4 @@
+{
+  "type": "Added",
+  "text": "A contact can be exported as a .vcf file from the new Manage menu on its page; Move to another address book and Delete contact are now in that menu instead of the edit form."
+}

@@ -6,16 +6,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DavError } from "@/dav/types";
 import {
   EmptyImportError,
+  exportCardVcf,
   exportVcf,
   IncompleteExportError,
   planImport,
   runImport,
 } from "@/queries";
 
-const { mockCreateCard, mockListContacts, mockFetchCards } = vi.hoisted(() => ({
+const { mockCreateCard, mockListContacts, mockFetchCards, mockFetchCard } = vi.hoisted(() => ({
   mockCreateCard: vi.fn(),
   mockListContacts: vi.fn(),
   mockFetchCards: vi.fn(),
+  mockFetchCard: vi.fn(),
 }));
 
 vi.mock("@/dav", () => ({
@@ -23,6 +25,7 @@ vi.mock("@/dav", () => ({
   createCard: mockCreateCard,
   listContacts: mockListContacts,
   fetchCards: mockFetchCards,
+  fetchCard: mockFetchCard,
 }));
 
 const AUTH = { username: "u" };
@@ -208,5 +211,29 @@ describe("exportVcf", () => {
     ]);
     mockFetchCards.mockResolvedValue([{ href: "/a.vcf", etag: "1", vcardText: "x" }]);
     await expect(exportVcf(AUTH, BOOK)).rejects.toEqual(new IncompleteExportError(1));
+  });
+});
+
+describe("exportCardVcf", () => {
+  it("fetches the card again and returns it as the server has it", async () => {
+    const text = "BEGIN:VCARD\r\nX-ODD\r\nfn:Ada \r\nEND:VCARD\r\n";
+    mockFetchCard.mockResolvedValue({ href: "/a.vcf", etag: "1", vcardText: text });
+    expect(await exportCardVcf(AUTH, "/a.vcf")).toBe(text);
+    expect(mockFetchCard).toHaveBeenCalledWith(AUTH, "/a.vcf");
+  });
+
+  it("ends the file with a line break when the server's text has none", async () => {
+    mockFetchCard.mockResolvedValue({
+      href: "/a.vcf",
+      etag: "1",
+      vcardText: "BEGIN:VCARD\nEND:VCARD",
+    });
+    expect(await exportCardVcf(AUTH, "/a.vcf")).toBe("BEGIN:VCARD\nEND:VCARD\r\n");
+  });
+
+  it("fails when the card can't be fetched", async () => {
+    const gone = new DavError("gone", "NOT_FOUND");
+    mockFetchCard.mockRejectedValue(gone);
+    await expect(exportCardVcf(AUTH, "/a.vcf")).rejects.toBe(gone);
   });
 });

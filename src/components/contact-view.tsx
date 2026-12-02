@@ -2,10 +2,10 @@
  * ContactView — the contact page in reading mode (DESIGN.md "Contact page").
  * Laid out for reading, separately from the edit form: only what the card
  * has, compact rows, each address as one block. "Modifier", `E` or a section's
- * pencil switch to the form.
+ * pencil switch to the form; "Gérer" holds what is done to the whole card.
  */
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useI18n } from "@/i18n/react";
 import { isWebUrl, valueHref } from "@/lib/contact-links";
 import {
@@ -33,6 +33,9 @@ export function ContactView({
   contact,
   groups,
   onEdit,
+  editDisabled,
+  manage,
+  notice,
   onCopy,
   onGroup,
   showDates,
@@ -42,6 +45,12 @@ export function ContactView({
   groups: string[];
   /** Opens the form, on a section when one is named. */
   onEdit: (section?: string) => void;
+  /** True while a move or a delete runs. */
+  editDisabled?: boolean;
+  /** The "Gérer" menu, beside "Modifier" on wide screens. */
+  manage?: ReactNode;
+  /** What stopped a move or a delete, above the contact. */
+  notice?: ReactNode;
   onCopy: (value: string) => void;
   /** Filters the list on a group. */
   onGroup: (name: string) => void;
@@ -70,6 +79,7 @@ export function ContactView({
 
   return (
     <div className="mx-auto w-full max-w-[44rem] px-5 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
+      {notice}
       <div className="flex items-start justify-between gap-4">
         <div data-contact-identity className="flex min-w-0 flex-1 items-center gap-4">
           <PhotoAvatar
@@ -100,14 +110,18 @@ export function ContactView({
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onEdit()}
-          aria-label={t("edit_kbd")}
-          className={buttonClass({ variant: "outline" }, "hidden lg:inline-flex")}
-        >
-          {t("edit")}
-        </button>
+        <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          <button
+            type="button"
+            onClick={() => onEdit()}
+            disabled={editDisabled}
+            aria-label={t("edit_kbd")}
+            className={buttonClass({ variant: "outline" })}
+          >
+            {t("edit")}
+          </button>
+          {manage}
+        </div>
       </div>
 
       {(primary || firstEmail) && (
@@ -148,6 +162,7 @@ export function ContactView({
               <SectionEditButton
                 label={t(contact.fields.tel.length > 1 ? "edit_phones" : "edit_phones_1")}
                 onClick={() => onEdit("sec-tel")}
+                disabled={editDisabled}
               />
             }
           >
@@ -179,6 +194,7 @@ export function ContactView({
               <SectionEditButton
                 label={t(contact.fields.email.length > 1 ? "edit_emails" : "edit_emails_1")}
                 onClick={() => onEdit("sec-email")}
+                disabled={editDisabled}
               />
             }
           >
@@ -207,6 +223,7 @@ export function ContactView({
               <SectionEditButton
                 label={t(addresses.length > 1 ? "edit_addresses" : "edit_address")}
                 onClick={() => onEdit("sec-adr")}
+                disabled={editDisabled}
               />
             }
           >
@@ -243,7 +260,13 @@ export function ContactView({
           <Section
             id="sec-url"
             title={t("s_url")}
-            action={<SectionEditButton label={t("edit_url")} onClick={() => onEdit("sec-url")} />}
+            action={
+              <SectionEditButton
+                label={t("edit_url")}
+                onClick={() => onEdit("sec-url")}
+                disabled={editDisabled}
+              />
+            }
           >
             <Row
               label={
@@ -282,7 +305,11 @@ export function ContactView({
               id="sec-bday"
               title={t("s_bday")}
               action={
-                <SectionEditButton label={t("edit_bday")} onClick={() => onEdit("sec-bday")} />
+                <SectionEditButton
+                  label={t("edit_bday")}
+                  onClick={() => onEdit("sec-bday")}
+                  disabled={editDisabled}
+                />
               }
             >
               <Row
@@ -336,7 +363,11 @@ export function ContactView({
               id="sec-note"
               title={t("s_note")}
               action={
-                <SectionEditButton label={t("edit_note")} onClick={() => onEdit("sec-note")} />
+                <SectionEditButton
+                  label={t("edit_note")}
+                  onClick={() => onEdit("sec-note")}
+                  disabled={editDisabled}
+                />
               }
             >
               <Row>

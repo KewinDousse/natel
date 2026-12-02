@@ -50,7 +50,6 @@ function Editor() {
         }}
         unknownCount={0}
         onShowUnknown={vi.fn()}
-        busy={false}
       />
       <output data-testid="dirty">{String(isDirty(dirtyDiff(contact, draft)))}</output>
     </>

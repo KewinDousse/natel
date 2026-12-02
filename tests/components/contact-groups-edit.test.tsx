@@ -746,44 +746,6 @@ describe("the group format question (ADR 052, rule 4)", () => {
     expect(groupInput()).toHaveProperty("value", "");
   });
 
-  it("doesn't ask when a press on Delete leaves the typed group", async () => {
-    await renderEdit(ADA);
-    const user = userEvent.setup();
-    await user.type(groupInput(), "Club");
-    await user.click(screen.getByRole("button", { name: "Supprimer le contact" }));
-
-    await screen.findByRole("dialog", { name: /Supprimer Ada Lovelace/ });
-    expect(question()).toBeNull();
-    await user.keyboard("{Escape}");
-    expect(question()).toBeNull();
-    expect(groupInput()).toHaveProperty("value", "Club");
-  });
-
-  it("doesn't ask during a delete, and Save asks once it failed", async () => {
-    let fail: (error: Error) => void = () => {};
-    mocks.deleteCard.mockReturnValueOnce(
-      new Promise((_, reject) => {
-        fail = reject;
-      }),
-    );
-    await renderEdit(ADA);
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Supprimer le contact" }));
-    const confirm = await screen.findByRole("dialog", { name: /Supprimer Ada Lovelace/ });
-    await user.click(within(confirm).getByRole("button", { name: "Supprimer" }));
-    await waitFor(() => expect(mocks.deleteCard).toHaveBeenCalled());
-    await addGroup("Club");
-
-    expect(question()).toBeNull();
-    act(() => fail(new DavError("offline", "NETWORK")));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Enregistrer" })).toHaveProperty("disabled", false),
-    );
-    expect(question()).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await findQuestion();
-  });
-
   it("closes the information menu when the question takes the focus", async () => {
     await renderEdit(ADA);
     const user = userEvent.setup();

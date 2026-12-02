@@ -14,7 +14,7 @@ import { readImportCard, withUid } from "@/vcard";
 export type MoveOutcome =
   /** Moved: the card now sits at `href` in the target book, as `text` with `etag`. */
   | { kind: "moved"; href: string; etag: string; text: string }
-  /** The card changed or went away since the edit began: nothing written. */
+  /** The card is no longer the version the move started from, or is gone: nothing written. */
   | { kind: "stale" }
   /** A request failed before anything was written. */
   | { kind: "failed"; error: unknown }

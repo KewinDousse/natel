@@ -137,7 +137,31 @@ for (const colorScheme of ["light", "dark"] as const) {
       }
     });
 
-    test("contact editing, validation and management dialogs", async ({ page }) => {
+    test("contact management menu, dialogs and conflict", async ({ page }) => {
+      await openAdaContact(page);
+      const manage = page.getByRole("button", { name: "Manage" }).filter({ visible: true });
+      await manage.click();
+      await expect(page.getByRole("menu", { name: "Manage" })).toBeVisible();
+      await expectNoViolations(page, "manage menu");
+
+      await page.getByRole("menuitem", { name: "Move to another address book" }).click();
+      await expect(page.getByRole("dialog", { name: "Move this contact?" })).toBeVisible();
+      await expectNoViolations(page, "move dialog");
+      await page.keyboard.press("Escape");
+
+      await manage.click();
+      await page.getByRole("menuitem", { name: "Delete contact" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectNoViolations(page, "delete dialog");
+
+      // Changed by another client: the delete stops on a conflict.
+      await putCard("ada", ADA.replace("First programmer.", "First programmer, and more."));
+      await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByRole("alert")).toContainText("This contact was modified elsewhere.");
+      await expectNoViolations(page, "manage conflict on the reading view");
+    });
+
+    test("contact editing, validation and group format question", async ({ page }) => {
       await openAdaContact(page);
       await page.getByRole("button", { name: /^Edit/ }).filter({ visible: true }).first().click();
       await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
@@ -150,11 +174,6 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "contact edit with an error");
       await email.fill("ada@example.org");
 
-      await page.getByRole("button", { name: "Delete contact" }).click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-      await expectNoViolations(page, "delete dialog");
-      await page.keyboard.press("Escape");
-
       // Ada's CATEGORIES may be tags: a new group asks how to store it.
       const group = page.getByRole("combobox", { name: "Add a group" });
       await group.fill("Club");
@@ -162,10 +181,6 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: /store its groups/ })).toBeVisible();
       await expectNoViolations(page, "group format question");
       await page.keyboard.press("Escape");
-
-      await page.getByRole("button", { name: "Move to another address book" }).click();
-      await expect(page.getByRole("dialog", { name: "Move this contact?" })).toBeVisible();
-      await expectNoViolations(page, "move dialog");
     });
 
     test("unsaved contact changes and conflict", async ({ page }) => {

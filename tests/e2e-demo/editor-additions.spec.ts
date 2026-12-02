@@ -10,7 +10,6 @@ test("adds optional information, validates it and preserves saved values when ca
   };
   await page.goto("./contacts/runeterra/new");
   await page.getByLabel("First name", { exact: true }).fill("Camille");
-  await expect(page.getByRole("region", { name: "Contact management" })).toHaveCount(0);
   const trigger = page.getByRole("button", { name: "Add information", exact: true });
   await trigger.focus();
   await page.keyboard.press("ArrowDown");
@@ -64,7 +63,6 @@ test("adds optional information, validates it and preserves saved values when ca
     .click();
   await expect(page.getByLabel("Note", { exact: true })).toHaveValue("Rappeler lundi");
   await expect(page.getByLabel("Street", { exact: true })).toHaveCount(2);
-  await expect(page.getByRole("region", { name: "Contact management" })).toBeVisible();
   await page.getByLabel("Note", { exact: true }).fill("À annuler");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();

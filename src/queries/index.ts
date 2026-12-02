@@ -26,7 +26,7 @@ export { useLogin } from "./useLogin";
 export { useMoveContact } from "./useMoveContact";
 export { useRefetchCard } from "./useRefetchCard";
 export { useUpdateContact } from "./useUpdateContact";
-export { exportVcf, IncompleteExportError } from "./vcfExport";
+export { exportCardVcf, exportVcf, IncompleteExportError } from "./vcfExport";
 export {
   EmptyImportError,
   type ImportFailure,

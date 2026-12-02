@@ -328,8 +328,8 @@ changes apply without a save button, except Address books, saved from the
 group format dialog.
 
 ### Reading view, top to bottom
-1. Mobile only: a top bar, back left, "Edit" right. The back link names the selected book, so the page says which book it belongs to; with no book, it reads "Contacts".
-2. Photo, initials, or the building icon. Desktop: the "Edit" pill top right.
+1. Mobile only: a top bar, back left, "Edit" and "Manage" right. The back link names the selected book, so the page says which book it belongs to; with no book, it reads "Contacts".
+2. Photo, initials, or the building icon. Desktop: the "Edit" and "Manage" pills top right.
 3. The name, in the text face and in ink, in the order the list sorts by. It is the page's identity: no part of it is muted.
 4. Under it, muted: job title · organisation (the organisation is left out on an organisation's own card), then the nickname.
 5. Call (primary), Text and Email (outline), for the first number and the first e-mail; absent when the card has neither.
@@ -346,10 +346,13 @@ group format dialog.
 
 Dotted leaders are used in the list only: they need right-aligned values.
 
-### Edit on the reading view
+### Edit and Manage on the reading view
 
-"Edit" is an outline pill, on desktop and in the phone's top bar, so Call
-stays the reading view's only ink pill.
+An existing contact's reading view has two commands, side by side: "Edit",
+then "Manage", which opens the menu of Contact management. Both are outline
+pills, on desktop and in the phone's top bar, so Call stays the reading
+view's only ink pill. "Manage" carries a chevron. A new contact has no
+"Manage".
 
 ### Form, top to bottom
 1. Mobile only: the top bar, back left.
@@ -362,7 +365,7 @@ stays the reading view's only ink pill.
    - Website: any URI. A host with a dot typed without a scheme is saved with `https://`. A website the edit leaves untouched never blocks the save.
    - Groups (ADR 022): chips with a ×, and a field suggesting the book's other groups (see Group format question). Group cards never show in the list.
 6. Below the sections: one "Add information" menu for absent optional sections. Choosing an entry opens the section and focuses its first field. The menu disappears when every section is open. The information-not-shown link follows (see States).
-7. A sticky bottom bar at the foot of the screen, even when the form is shorter: the error count after a failed save on the left, Cancel / Save on the right. Errors, and the conflicts of a move, a delete or a group, show **inside this bar**, so they never push the form. An edit conflict opens its own window (see ETag conflict (412)).
+7. A sticky bottom bar at the foot of the screen, even when the form is shorter: the error count after a failed save on the left, Cancel / Save on the right. Errors, and the conflicts of a group, show **inside this bar**, so they never push the form. An edit conflict opens its own window (see ETag conflict (412)).
 
 ### Contact command roles
 
@@ -370,14 +373,36 @@ On the contact page and its form, primary actions keep the ink pill. Field
 additions use a plus icon and text, without a border or fill, with a 44px target;
 "Add information" also has a chevron. Group chips are small rounded rectangles
 with medium-weight text, and the group-entry field uses the usual 44px field.
-In Contact management, Delete uses destructive text and a trash icon without
+In the Manage menu, Delete uses destructive text and a trash icon without
 a filled pill; its confirmation dialog keeps the destructive button.
 
 ### Contact management
 
-On existing contacts, move and delete sit in a separate "Contact management"
-section below the additions and the information-not-shown link, with a divider.
-Their availability and confirmation dialogs follow States below.
+What is done to a whole card sits in the reading view's "Manage" menu, built
+like the book menu, with 44px entries: "Export", "Move to another address
+book", a rule, then "Delete contact". The form offers none of them. The
+availability and confirmation dialogs of move and delete follow States below.
+
+"Export" saves the card as `<the page's name>.vcf`, with the characters file
+systems refuse replaced as in a book's export. The card is fetched again and
+written as the server returned it (ADR 020). While it is fetched, the entry
+is disabled, still focusable. When it can't be fetched, a toast says the
+export failed and nothing is saved.
+
+While a move or a delete runs, "Manage" is disabled, keeps the focus and
+shows a spinner, and the form doesn't open.
+
+What stops a move or a delete shows in an alert box at the top of the
+reading view, above the contact, scrolled into view and drawn like the
+boxes of the form's bottom bar. A conflict has "Reload" only, which reloads
+the book; an error has "Close". The box goes away when its button is pressed,
+when another move or delete starts and when the form opens. A pressed
+button's focus goes to the page's title.
+
+An answer that finds another page open, or the form, which the browser's
+history can still reach, goes to a toast instead. A success keeps its usual
+toast; a failure's names the contact and says it was not deleted or moved,
+may not have been deleted, or may now be in both address books.
 
 ### Grouped contact labels (`X-ABLABEL`)
 For a phone, e-mail, address and the first website, a non-empty
@@ -411,8 +436,8 @@ don't offer it.
 - **What changed elsewhere (412)**: under the outcomes, a table of the fields changed here or elsewhere, in the order the form shows them, the given and family names, and the website and its type, on rows of their own, the photo before the note: the field, "My version", "Other version" ("empty" when it has none). On phones the field sits above its two versions. A phone, e-mail or address reads with its type ("+41 79 000 00 01 (Mobile)"), so a change alone of a type the form offers shows. A birthday the form can't read as a date, such as a two-digit year, shows its parts as typed ("Day 14, Month 3, Year 19"); one held as text alone shows that text. A photo shows as a thumbnail. The value the checked outcome keeps is bold with a check; the other one is struck through and muted. A field whose two versions read the same has no row, unless an outcome replaces it: a list or photo whose parameters alone changed elsewhere, or a website label changed elsewhere that reads the same, keeps its row, with "Other details differ" under the other version.
 - **List changed on both sides (412, ADR 038)**: when a phone, e-mail or address list the user changed was changed elsewhere too, "Merge" is disabled and says which ("Unavailable: Phones changed here and elsewhere."). "Keep my version" is disabled when the other version has another vCard `VERSION`.
 - **Dialogs** (`src/components/ui/dialog.tsx`): a bottom sheet on phones, centred from `sm`. Focus stays inside; `Esc` or a click outside closes, except while something runs. The discard dialog offers to keep editing or to discard (destructive).
-- **Move** (ADR 021): above delete, absent on a new contact and with a single book, disabled while the draft has unsaved changes. Its dialog lists the other books as radio buttons; while the move runs, the focus goes to the dialog's panel. Success lands on the contact's page in the target book, now selected. A card changed or gone elsewhere shows the conflict with "Reload" only.
-- **Delete**: the form's last element, absent on a new contact. The dialog names the contact and says it goes from every synced device. A 412 offers "Reload" only: there is no version of the user's to push, and deleting a card changed elsewhere unseen is exactly what the ETag prevents.
+- **Move** (ADR 021): in the Manage menu, above delete, absent with a single book. It moves the version the reading view showed when its dialog opened. Its dialog lists the other books as radio buttons; while the move runs, the focus goes to the dialog's panel. Success lands on the contact's page in the target book, now selected. A card changed or gone elsewhere shows the conflict with "Reload" only.
+- **Delete**: the Manage menu's last entry. The dialog names the contact and says it goes from every synced device. It deletes the version the reading view showed when the dialog opened. A 412 offers "Reload" only: there is no version of the user's to push, and deleting a card changed elsewhere unseen is exactly what the ETag prevents.
 - **Photo** (ADR 023): the file picker, then a crop dialog with a square frame. The frame has the initial focus and takes drag, pinch, wheel, arrow keys and `+` / `-`; a zoom slider goes from 1× to 4×. The new photo shows in the form before it is saved. On a vCard 2.1 card, or one without a version, only removing the photo is offered.
 - **Information not shown**: what the card holds that Natel doesn't show (`X-` properties, `IMPP`, `RELATED`…) is never edited and survives every save (invariant 4). A link under the form, absent at 0, counts them and opens a dialog listing them as the card writes them, so someone who knows vCard can inspect them.
 - **Group write failed**: the bottom bar says the contact is saved but some groups were not, each with its reason, and offers reload or overwrite for one changed elsewhere.

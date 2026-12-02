@@ -4,7 +4,7 @@
  * optional sections open on demand. The page owns the draft, save and dialogs.
  */
 
-import { type ComponentProps, type Dispatch, useId, useRef, useState } from "react";
+import { type ComponentProps, type Dispatch, useRef, useState } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
@@ -19,8 +19,8 @@ import { EditRow, ErrorText, GroupsEditor } from "./contact-editor-parts";
 import { ContactEditorPhones } from "./contact-editor-phones";
 import { ContactEditorPhoto, type EditorPhoto } from "./contact-editor-photo";
 import { Section, TypeSelect } from "./contact-fields";
-import { buttonClass, fieldClass } from "./ui/button";
-import { ArrowRightIcon, GlobeIcon, NoteIcon, TagIcon, TrashIcon, UsersIcon } from "./ui/icons";
+import { fieldClass } from "./ui/button";
+import { GlobeIcon, NoteIcon, TagIcon, UsersIcon } from "./ui/icons";
 
 /** Optional sections the form shows only once they have something, or are asked for. */
 type Optional = "url" | "nickname" | "note";
@@ -42,9 +42,6 @@ export function ContactEditor({
   photo,
   unknownCount,
   onShowUnknown,
-  move,
-  onDelete,
-  busy,
 }: {
   contact: Contact;
   isNew: boolean;
@@ -58,14 +55,8 @@ export function ContactEditor({
   /** Properties of the card the page doesn't show, kept as they are. */
   unknownCount: number;
   onShowUnknown: () => void;
-  /** Absent on a new contact and when the account has a single book. */
-  move?: { disabled: boolean; hint: boolean; onClick: () => void };
-  /** Absent on a new contact. */
-  onDelete?: () => void;
-  busy: boolean;
 }) {
   const { t } = useI18n();
-  const moveHintId = useId();
   const [opened, setOpened] = useState<Set<Optional>>(() => new Set());
   // What the card has shows at once; an empty section, once asked for.
   const shown = (section: Optional) =>
@@ -238,46 +229,6 @@ export function ContactEditor({
           </p>
         )}
       </div>
-      {(move || onDelete) && (
-        <section className="mt-10 space-y-4 border-t pt-6" aria-labelledby="contact-management">
-          <h2 id="contact-management" className="text-sm font-bold text-muted-foreground">
-            {t("contact_management")}
-          </h2>
-          {move && (
-            <div>
-              <button
-                type="button"
-                onClick={move.onClick}
-                disabled={move.disabled}
-                aria-describedby={move.hint ? moveHintId : undefined}
-                className={buttonClass({ variant: "outline" }, "pl-3.5")}
-              >
-                <ArrowRightIcon />
-                {t("move_contact")}
-              </button>
-              {move.hint && (
-                <p id={moveHintId} className="mt-1.5 text-caption text-muted-foreground">
-                  {t("move_disabled_hint")}
-                </p>
-              )}
-            </div>
-          )}
-          {onDelete && (
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={busy}
-              className={buttonClass(
-                { variant: "ghost" },
-                "-ml-3.5 justify-start rounded-md pl-3.5 text-destructive hover:text-destructive",
-              )}
-            >
-              <TrashIcon />
-              {t("delete_contact")}
-            </button>
-          )}
-        </section>
-      )}
     </div>
   );
 }

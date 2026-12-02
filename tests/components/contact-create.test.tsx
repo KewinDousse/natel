@@ -93,7 +93,8 @@ describe("new contact", () => {
     expect(family.value).toBe("");
     expect(given.value).toBe("");
     expect(screen.getByRole("heading", { level: 1, name: "Nouveau contact" })).toBeTruthy();
-    // Nothing exists on the server yet, so there is nothing to delete.
+    // Nothing exists on the server yet, so there is nothing to manage.
+    expect(screen.queryByRole("button", { name: "Gérer" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Supprimer le contact" })).toBeNull();
   });
 

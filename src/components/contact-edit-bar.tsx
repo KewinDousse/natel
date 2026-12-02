@@ -4,10 +4,11 @@
  * moves.
  */
 
-import type { ReactNode, Ref } from "react";
+import type { Ref } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import { DavError, type GroupFailure } from "@/queries";
+import { Notice } from "./contact-notice";
 import { buttonClass } from "./ui/button";
 import { SpinnerIcon } from "./ui/icons";
 
@@ -15,7 +16,6 @@ import { SpinnerIcon } from "./ui/icons";
 const COLUMN = "mx-auto w-full max-w-[44rem] px-5 sm:px-8 lg:px-10 xl:px-14";
 
 export function ContactEditBar({
-  deleteConflict,
   groupFailures,
   saveError,
   invalidCount,
@@ -28,8 +28,6 @@ export function ContactEditBar({
   onReload,
   onGroupOverwrite,
 }: {
-  /** A 412 on delete or move: only reloading makes sense. */
-  deleteConflict: "delete" | "move" | null;
   groupFailures: GroupFailure[];
   saveError: string | null;
   /** Fields a save attempt found to correct, 0 when none. */
@@ -54,21 +52,8 @@ export function ContactEditBar({
       className="sticky bottom-0 z-30 mt-auto border-t bg-background py-3 shadow-float"
     >
       <div className={COLUMN}>
-        {deleteConflict && (
-          <Notice title={t("conflict_title")} alert>
-            <p className="mt-1 text-sm text-destructive">
-              {t(deleteConflict === "move" ? "conflict_move_hint" : "conflict_delete_hint")}
-            </p>
-            <div className="mt-2 flex gap-2">
-              <button type="button" onClick={onReload} className={buttonClass({ size: "sm" })}>
-                {t("conflict_reload")}
-              </button>
-            </div>
-          </Notice>
-        )}
-
         {groupFailures.length > 0 && (
-          <Notice title={t("groups_not_saved")} alert>
+          <Notice title={t("groups_not_saved")} className="mb-3">
             <ul className="mt-1 text-sm text-destructive">
               {groupFailures
                 .filter(
@@ -146,26 +131,6 @@ export function ContactEditBar({
           </button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Notice({
-  title,
-  alert = false,
-  children,
-}: {
-  title: string;
-  alert?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      role={alert ? "alert" : undefined}
-      className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3"
-    >
-      <p className="text-sm font-bold text-destructive">{title}</p>
-      {children}
     </div>
   );
 }

@@ -21,10 +21,18 @@ async function signIn(page: Page): Promise<void> {
   await expect(page.getByRole("link", { name: /Lovelace/ })).toBeVisible();
 }
 
-async function editAda(page: Page): Promise<void> {
+async function openAda(page: Page): Promise<void> {
   await page.getByRole("link", { name: /Lovelace/ }).click();
-  await page.getByRole("button", { name: /^Edit/ }).filter({ visible: true }).first().click();
-  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Lovelace/ })).toBeAttached();
+}
+
+async function openManage(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Manage" }).filter({ visible: true }).click();
+}
+
+async function startMove(page: Page): Promise<void> {
+  await openManage(page);
+  await page.getByRole("menuitem", { name: "Move to another address book" }).click();
 }
 
 test.beforeEach(async () => {
@@ -35,8 +43,8 @@ test.beforeEach(async () => {
 
 test("moves a contact to another book, card unchanged", async ({ page }) => {
   await signIn(page);
-  await editAda(page);
-  await page.getByRole("button", { name: "Move to another address book" }).click();
+  await openAda(page);
+  await startMove(page);
   const dialog = page.getByRole("dialog", { name: "Move this contact?" });
   // The only other book is chosen already.
   await expect(dialog.getByRole("radio", { name: "Work" })).toBeChecked();
@@ -51,8 +59,8 @@ test("moves a contact to another book, card unchanged", async ({ page }) => {
 
 test("stays on the moved contact's book after a reload", async ({ page }) => {
   await signIn(page);
-  await editAda(page);
-  await page.getByRole("button", { name: "Move to another address book" }).click();
+  await openAda(page);
+  await startMove(page);
   await page.getByRole("dialog").getByRole("button", { name: "Move" }).click();
   await expect(page.getByText("Moved to “Work”")).toBeVisible();
   await expect(page).toHaveURL(/\/contacts\/extra\/ada$/);
@@ -62,44 +70,54 @@ test("stays on the moved contact's book after a reload", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: /Lovelace/ })).toBeAttached();
 });
 
-test("asks to save or cancel before moving unsaved changes", async ({ page }) => {
+test("offers no move from the form, where changes may be unsaved", async ({ page }) => {
   await signIn(page);
-  await editAda(page);
+  await openAda(page);
+  await page.getByRole("button", { name: /^Edit/ }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
   await page.getByLabel("Last name", { exact: true }).fill("Byron");
-  const move = page.getByRole("button", { name: "Move to another address book" });
-  await expect(move).toBeDisabled();
-  await expect(page.getByText("Save or cancel your changes first.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manage" }).filter({ visible: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText("Move to another address book")).toHaveCount(0);
+  await expect(page.getByText("Delete contact")).toHaveCount(0);
 });
 
 test("stops without writing when the card changed elsewhere", async ({ page }) => {
   await signIn(page);
-  await editAda(page);
+  await openAda(page);
   const changed = ADA.replace("FN:Ada Lovelace", "FN:Ada King");
   await putCard("ada", changed);
-  await page.getByRole("button", { name: "Move to another address book" }).click();
+  await startMove(page);
   const dialog = page.getByRole("dialog", { name: "Move this contact?" });
   await dialog.getByRole("radio", { name: "Work" }).check();
   await dialog.getByRole("button", { name: "Move" }).click();
 
   await expect(page.getByText("Reload it to see the changes before moving it.")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveAttribute("data-mode", "view");
   expect(await getCard("ada")).toBe(changed);
   expect(await getCard("ada", EXTRA_BOOK_PATH)).toBeNull();
+
+  await page.getByRole("alert").getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ada King" })).toBeAttached();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("offers no move with a single book", async ({ page }) => {
   await resetBook();
   await putCard("ada", ADA);
   await signIn(page);
-  await editAda(page);
-  await expect(page.getByRole("button", { name: "Delete contact" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Move to another address book" })).toHaveCount(0);
+  await openAda(page);
+  await openManage(page);
+  await expect(page.getByRole("menuitem", { name: "Delete contact" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Move to another address book" })).toHaveCount(0);
 });
 
 test("stops without writing when the card was deleted elsewhere", async ({ page }) => {
   await signIn(page);
-  await editAda(page);
+  await openAda(page);
   await deleteCard("ada");
-  await page.getByRole("button", { name: "Move to another address book" }).click();
+  await startMove(page);
   const dialog = page.getByRole("dialog", { name: "Move this contact?" });
   await dialog.getByRole("radio", { name: "Work" }).check();
   await dialog.getByRole("button", { name: "Move" }).click();
@@ -116,8 +134,8 @@ test("edits and saves a contact moved into a book already opened", async ({ page
   await expect(page.getByText("This address book is empty")).toBeVisible();
   await page.getByRole("button", { name: /Address book/ }).click();
   await page.getByRole("menuitemradio", { name: "Contacts" }).click();
-  await editAda(page);
-  await page.getByRole("button", { name: "Move to another address book" }).click();
+  await openAda(page);
+  await startMove(page);
   const dialog = page.getByRole("dialog", { name: "Move this contact?" });
   await dialog.getByRole("radio", { name: "Work" }).check();
   await dialog.getByRole("button", { name: "Move" }).click();

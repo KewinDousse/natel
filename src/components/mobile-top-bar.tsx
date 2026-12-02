@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/react";
 import { bookName } from "@/lib/vcf-file";
 import { useBookParam, useSelectedBook } from "@/store/session";
@@ -9,9 +10,20 @@ import { ArrowLeftIcon } from "./ui/icons";
 /**
  * Mobile-only top bar: back to the list on the left, named after the selected
  * book so the user knows which book the page belongs to; on the right, the
- * "Modifier" pill with `onEdit`, else `label` ("Modification", "Paramètres").
+ * "Modifier" pill with `onEdit`, followed by the contact's `manage` menu, else
+ * `label` ("Modification", "Paramètres").
  */
-export function MobileTopBar({ onEdit, label }: { onEdit?: () => void; label?: string }) {
+export function MobileTopBar({
+  onEdit,
+  editDisabled = false,
+  manage,
+  label,
+}: {
+  onEdit?: () => void;
+  editDisabled?: boolean;
+  manage?: ReactNode;
+  label?: string;
+}) {
   const { t } = useI18n();
   const book = useBookParam();
   const selected = useSelectedBook();
@@ -32,16 +44,20 @@ export function MobileTopBar({ onEdit, label }: { onEdit?: () => void; label?: s
       </Link>
       <DemoMark className="ml-1" />
       {onEdit !== undefined ? (
-        <button
-          type="button"
-          onClick={onEdit}
-          className={buttonClass(
-            { variant: "outline", size: "sm" },
-            "ml-auto mr-1 px-4 focus-visible:ring-offset-muted",
-          )}
-        >
-          {t("edit")}
-        </button>
+        <div className="ml-auto mr-1 flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onEdit}
+            disabled={editDisabled}
+            className={buttonClass(
+              { variant: "outline", size: "sm" },
+              "px-4 focus-visible:ring-offset-muted",
+            )}
+          >
+            {t("edit")}
+          </button>
+          {manage}
+        </div>
       ) : (
         label !== undefined && (
           <span className="ml-auto mr-3 shrink-0 text-sm font-bold text-muted-foreground">

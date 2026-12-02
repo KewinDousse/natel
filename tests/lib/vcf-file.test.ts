@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportFileName } from "@/lib/vcf-file";
+import { contactFileName, exportFileName } from "@/lib/vcf-file";
 
 describe("exportFileName", () => {
   it("names the file after the book", () => {
@@ -21,5 +21,16 @@ describe("exportFileName", () => {
     expect(exportFileName({ displayName: 'Travail: "A/B"?', href: "/x/" })).toBe(
       "Travail_ _A_B__.vcf",
     );
+  });
+});
+
+describe("contactFileName", () => {
+  it("names the file after the contact", () => {
+    expect(contactFileName("Ada Lovelace")).toBe("Ada Lovelace.vcf");
+  });
+
+  it("cleans the name as a book's, with a name of its own when nothing is left", () => {
+    expect(contactFileName('A/B: "C" Sàrl.')).toBe("A_B_ _C_ Sàrl.vcf");
+    expect(contactFileName(" .. ")).toBe("contact.vcf");
   });
 });

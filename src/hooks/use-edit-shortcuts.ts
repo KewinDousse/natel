@@ -3,8 +3,9 @@ import { isDialogOpen, isInMenu, isPlainKey, isTyping } from "@/lib/shortcuts";
 
 /**
  * The contact page's keys (DESIGN.md "Keyboard shortcuts"): E enters edit
- * mode; in edit mode, Esc and ⌘/Ctrl + Enter. Esc does nothing while a
- * delete or a move is in flight.
+ * mode; Esc closes the page's dialog or cancels the edit; in edit mode,
+ * ⌘/Ctrl + Enter saves. Esc does nothing while a delete or a move is in
+ * flight.
  */
 export function useEditShortcuts({
   edit,
@@ -33,14 +34,13 @@ export function useEditShortcuts({
   }, [edit, onToggleEdit]);
 
   useEffect(() => {
-    if (!edit) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || deleting) return;
       onEscape();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [edit, deleting, onEscape]);
+  }, [deleting, onEscape]);
 
   // ⌘/Ctrl + Enter saves, from a field too (⌘S belongs to the browser).
   useEffect(() => {

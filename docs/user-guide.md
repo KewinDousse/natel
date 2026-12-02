@@ -50,10 +50,11 @@ A contact can have several addresses. Each one can take an extended line
 (c/o, building) and, from its type menu, a label of your own, such as
 "Chalet", saved the way Apple Contacts and DAVx⁵ save theirs.
 
-Use **New contact** to create a card in the selected book. In edit mode,
-**Move to another address book** moves the card between existing books.
-**Delete contact** removes it from the server and therefore from your other
-synced devices. Export a backup before a large reorganisation.
+Use **New contact** to create a card in the selected book. On a contact,
+**Manage** opens a menu. **Move to another address book** moves the card
+between existing books. **Delete contact** removes it from the server and
+therefore from your other synced devices. Export a backup before a large
+reorganisation.
 
 ## Photos
 
@@ -87,8 +88,9 @@ edit on the phone.
 ## Import and export
 
 Open the address-book menu and choose **Export** to download the whole
-selected book as a `.vcf` file. Exports can contain personal data; store them
-somewhere private. Natel reports an incomplete fetch rather than producing
+selected book as a `.vcf` file. To download a single contact, open it and
+choose **Manage**, then **Export**. Exports can contain personal data; store
+them somewhere private. Natel reports an incomplete fetch rather than producing
 an incomplete export.
 
 **Import a .vcf file…**, or a `.vcf` file dropped anywhere on the window,
