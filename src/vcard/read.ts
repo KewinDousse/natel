@@ -4,13 +4,14 @@
  * `groupsOf`, which reads the groups of a card changed since its parse.
  */
 
-import type {
-  Birthday,
-  CardDate,
-  Contact,
-  RawComponent,
-  RawProperty,
-  VCardAddress,
+import {
+  type Birthday,
+  type CardDate,
+  type Contact,
+  type RawComponent,
+  type RawProperty,
+  typesIn,
+  type VCardAddress,
 } from "../model/contact";
 import { appleOmittedYear } from "./apple-birthday";
 import { addressCodesOf, appleLabelOf, groupOf, valueText } from "./fields";
@@ -68,12 +69,7 @@ export function structuredValue(value: unknown): unknown[] {
 
 /** TYPE values among an ADR's parameters, as written. */
 export function addressTypesOf(params: Record<string, string | string[]>): string[] {
-  const rawType = params.TYPE ?? params.type;
-  return Array.isArray(rawType)
-    ? rawType.map((v) => String(v))
-    : typeof rawType === "string"
-      ? [rawType]
-      : [];
+  return typesIn(params);
 }
 
 function readAddress(raw: RawComponent, prop: RawProperty): VCardAddress {

@@ -206,10 +206,22 @@ type TypedProp = { params?: Record<string, string | string[]> };
  * uppercase `TYPE` constructed models use, plus string/array forms.
  */
 export function typeValuesOf(typed: TypedProp): string[] {
-  const raw = typed.params?.TYPE ?? typed.params?.type;
-  if (raw === undefined) return [];
-  const values = Array.isArray(raw) ? raw : [raw];
-  return values.map((value) => value.toLowerCase());
+  return typesIn(typed.params ?? {}).map((value) => value.toLowerCase());
+}
+
+/**
+ * The key that holds a property's TYPE values: `type`, `TYPE`, or the key
+ * that joins a 3.0 or 4.0 line's bare parameters to it, such as `home;type`
+ * (DECISIONS.md 068).
+ */
+export const isTypeKey = (key: string) => /(^|;)type$/i.test(key);
+
+/** The TYPE values among a property's parameters, as written. */
+export function typesIn(params: Record<string, string | string[]>): string[] {
+  return Object.entries(params)
+    .filter(([key]) => isTypeKey(key))
+    .flatMap(([, held]) => [held].flat())
+    .filter((value) => value !== "");
 }
 
 /**

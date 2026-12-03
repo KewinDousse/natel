@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "A phone, email or address of a vCard 3.0 or 4.0 contact that gives `TYPE=` both before and after a type written without `TYPE=`, as in `TEL;TYPE=a;HOME;TYPE=b`, now shows and edits all of its types."
+}

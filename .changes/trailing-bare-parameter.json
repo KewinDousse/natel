@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "Saving a contact no longer drops a parameter written without a value at the end of a line, and a contact with such a line, as in `TEL;CELL`, now opens."
+}

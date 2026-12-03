@@ -6,12 +6,13 @@
  * All functions are pure and fully unit-testable. No React, no I/O.
  */
 
-import type {
-  Contact,
-  ContactField,
-  PhotoEdit,
-  VCardAddressField,
-  VCardBirthdayField,
+import {
+  type Contact,
+  type ContactField,
+  type PhotoEdit,
+  typesIn,
+  type VCardAddressField,
+  type VCardBirthdayField,
 } from "@/model/contact";
 import {
   type ContactList,
@@ -20,6 +21,7 @@ import {
   sameVersion,
   savedLabelOf,
   takeProperties,
+  withTypes,
   writesAddress,
 } from "@/vcard";
 import { isUri, websiteUri } from "./contact-links";
@@ -244,8 +246,7 @@ export function fromDraftBirthday(bday: DraftBirthday): VCardBirthdayField {
 }
 
 function typesOf(field: ContactField): string[] {
-  const types = field.params?.TYPE ?? field.params?.type;
-  return Array.isArray(types) ? types : typeof types === "string" ? [types] : [];
+  return typesIn(field.params ?? {});
 }
 
 function toDraftField(field: ContactField): DraftField {
@@ -857,27 +858,12 @@ function composesN(fn: string, n: { family: string; given: string }): boolean {
 function fromDraftField(field: DraftField): ContactField {
   // Clone the original contact field and update value/type in place,
   // preserving all unknown params, groups, and the value type.
-  const params: Record<string, string | string[]> = { ...(field._orig.params ?? {}) };
-
-  const origTypeValues = typesOf(field._orig);
-
+  const original = field._orig.params ?? {};
   // Only update TYPE if the user explicitly changed it
-  if (field.type !== "label" && field.type !== fieldKind(field._orig)) {
-    const types = withKind(origTypeValues, field.type);
-
-    // Remove BOTH casings of the type param before writing the new one
-    delete params.TYPE;
-    delete params.type;
-
-    // Use lowercase 'type' for ical.js compatibility — uppercase 'TYPE'
-    // causes stringification crashes when a lowercase 'type' param coexists.
-    const [only] = types;
-    if (types.length > 1) {
-      params.type = types;
-    } else if (only !== undefined) {
-      params.type = only;
-    }
-  }
+  const params =
+    field.type !== "label" && field.type !== fieldKind(field._orig)
+      ? withTypes(original, withKind(typesOf(field._orig), field.type))
+      : { ...original };
 
   return {
     value: field.value,

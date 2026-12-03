@@ -9,6 +9,7 @@ import {
   applyDraft,
   buildDraft,
   dirtyDiff,
+  type FieldKind,
   isDirty,
   isValid,
   kindOf,
@@ -17,7 +18,7 @@ import {
   validateDraft,
   withKind,
 } from "../../src/lib/contact-edit";
-import type { Contact } from "../../src/model/contact";
+import { type Contact, typesIn } from "../../src/model/contact";
 import { parse, serialise } from "../../src/vcard";
 
 // ---------------------------------------------------------------------------
@@ -92,6 +93,56 @@ END:VCARD`;
 });
 
 describe("applyDraft", () => {
+  // DECISIONS.md 068: a 3.0 or 4.0 line's bare parameter is held joined to TYPE.
+  it("shows and edits the types of a 3.0 line that ends with a bare parameter, keeping it", () => {
+    const saved = (kind: FieldKind) => {
+      const contact = parse(
+        ["BEGIN:VCARD", "VERSION:3.0", "FN:X", "TEL;TYPE=CELL;HOME:1", "END:VCARD", ""].join(
+          "\r\n",
+        ),
+      );
+      const draft = buildDraft(contact);
+      expect(draft.tel[0]?.type).toBe("cell");
+      if (draft.tel[0]) draft.tel[0].type = kind;
+      applyDraft(contact, draft);
+      return serialise(contact);
+    };
+    expect(saved("work")).toContain("TEL;HOME;TYPE=WORK:1");
+    expect(saved("")).toContain("TEL;HOME;TYPE=:1");
+  });
+
+  it("shows and edits every type of a 3.0 line that gives TYPE twice around a bare parameter", () => {
+    const contact = parse(
+      ["BEGIN:VCARD", "VERSION:3.0", "FN:X", "TEL;TYPE=a;HOME;TYPE=b:1", "END:VCARD", ""].join(
+        "\r\n",
+      ),
+    );
+    expect(typesIn(contact.fields.tel[0]?.params ?? {})).toEqual(["a", "b"]);
+    const draft = buildDraft(contact);
+    if (draft.tel[0]) draft.tel[0].type = "work";
+    applyDraft(contact, draft);
+    expect(serialise(contact)).toContain("TEL;HOME;TYPE=work,a,b:1");
+  });
+
+  it("saves a URL type edited on a 3.0 line that ends with a bare parameter", () => {
+    const contact = parse(
+      [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "FN:A",
+        "N:;A;;;",
+        "URL;TYPE=work;HOME:http://x",
+        "END:VCARD",
+        "",
+      ].join("\r\n"),
+    );
+    const draft = buildDraft(contact);
+    expect(draft.urlType).toBe("work");
+    draft.urlType = "home";
+    applyDraft(contact, draft);
+    expect(serialise(contact)).toContain("URL;HOME;TYPE=home:http://x");
+  });
+
   it("does not overwrite FN (item 2)", () => {
     const vcard = `BEGIN:VCARD
 VERSION:3.0

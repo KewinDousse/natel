@@ -1441,7 +1441,7 @@ note optional.
 
 ## 068 — Natel reads a content line's values and parameters as RFC 6350 writes them
 
-**Context.** ical.js reads three parts of a content line otherwise than
+**Context.** ical.js reads four parts of a content line otherwise than
 RFC 6350, and Natel's save of any other field rewrote the untouched property,
 against ADR 005:
 
@@ -1457,6 +1457,12 @@ against ADR 005:
 - §5 lets each value of a parameter list be quoted on its own, as in
   `TYPE="home",work`. ical.js reads a quoted value up to its closing quote
   and drops what follows up to the next `;`, so Natel's save lost `work`.
+- It reads a parameter without a value, such as `HOME`, only before a named
+  one, joined to its name, and drops it at the end of the list: Natel's save
+  wrote `TEL;TYPE=a;HOME:1` as `TEL;TYPE=a:1`. vCard 2.1 makes such a
+  parameter a type, in any place of the list, and its exports use it, as in
+  `TEL;CELL:1`, on which ical.js fails the whole card. 3.0 and 4.0 require a
+  name and a value, yet some 3.0 writers emit it too.
 
 **Decision.** `readContentLinesAsRfc6350` in `src/vcard/`, one named
 workaround, replaces the three ical.js readers at once, so the order in
@@ -1469,12 +1475,22 @@ which Natel installs its workarounds does not matter. Natel:
   a multi-valued parameter such as `TYPE` at every comma, a backslash before
   it included;
 - reads a parameter list that holds a quoted value among several one value
-  at a time, without its quotes. A vCard 2.1 bare parameter before it joins
-  the next name, as ical.js reads `TEL;HOME;TYPE=a` with a `home;type`
-  parameter.
+  at a time, without its quotes. In a 3.0 or 4.0 card, a bare parameter
+  before it joins the next name, as ical.js reads `TEL;HOME;TYPE=a` with a
+  `home;type` parameter;
+- reads a bare parameter by the card's version. With `VERSION:2.1` or none,
+  by 2.1's grammar: as a type, so `TEL;TYPE=a;HOME` has the types `a` and
+  `home`, or as an `ENCODING` or a `VALUE` when it is one of their 2.1
+  values, so `NOTE;QUOTED-PRINTABLE` keeps its encoding. With any other
+  `VERSION`, such as 3.0 or 4.0, grouped or not, as malformed data to keep:
+  a trailing bare parameter is read before the last parameter that is not
+  `ENCODING` or `VALUE`, so `TEL;TYPE=a;HOME` is read as `TEL;HOME;TYPE=a`.
+  On a line with no such parameter, it is read before an empty `TYPE`, so
+  `TEL;CELL` is read as `TEL;CELL;TYPE=`. It never joins `ENCODING` or
+  `VALUE`, whose value ical.js would then read as a list.
 
-ical.js reads every other line as before, so a card without these forms is
-written back byte for byte as before.
+ical.js reads every other line as before, so a 3.0 or 4.0 card without these
+forms is written back byte for byte as before.
 
 **Consequences.** Natel shows and saves each part and each parameter value
 as the card holds it. It reads `TYPE=h\,cell` as the two types `h\` and
@@ -1482,12 +1498,23 @@ as the card holds it. It reads `TYPE=h\,cell` as the two types `h\` and
 and adds or drops quotes as a value's characters require, which changes
 bytes but not values.
 
-Two gaps remain. ical.js holds every parameter but `TYPE` as one value, so
+ical.js holds a property's parameters one per name and writes each as
+`name=value`, so a save cannot write a bare parameter after a named one. In
+a 2.1 card or one without `VERSION`, Natel shows a bare type and the photo of
+`PHOTO;ENCODING=BASE64;JPEG`, and opens a card such as one with `TEL;CELL:1`.
+Its save writes the types as one comma list, as ical.js writes them:
+`TEL;HOME;TYPE=WORK` becomes `TEL;TYPE=HOME,WORK`, which 2.1 readers may
+not all read. A bare encoding or value kind is written with its name,
+`NOTE;ENCODING=QUOTED-PRINTABLE`. In a 3.0 or 4.0 card, Natel's save keeps
+every bare parameter, moved before the parameter it is read with, and Natel
+shows and edits every type of the line, but not a bare type of its own. A
+card nested in a 2.1 card, such as a 3.0 `AGENT`, follows the outer card's
+version.
+
+One gap remains. ical.js holds every parameter but `TYPE` as one value, so
 Natel joins such a parameter's quoted list with commas: `X-P="q",r` or
 `PID="1.1",2.1`, two values under §5, is written `X-P="q,r"` or
-`PID="1.1,2.1"`, one value. A list followed by a trailing 2.1 bare parameter,
-as in `TEL;TYPE="a",b;HOME:1`, stays with ical.js, which writes
-`TEL;TYPE=a:1`.
+`PID="1.1,2.1"`, one value.
 
 ## 069 — The contact domain is plain data in `src/model/`
 

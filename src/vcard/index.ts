@@ -10,12 +10,14 @@
  */
 
 import ICAL from "ical.js";
-import type {
-  Contact,
-  EditableFields,
-  RawComponent,
-  RawProperty,
-  UnshownProperty,
+import {
+  type Contact,
+  type EditableFields,
+  isTypeKey,
+  type RawComponent,
+  type RawProperty,
+  typesIn,
+  type UnshownProperty,
 } from "../model/contact";
 import {
   addPropertyWithValue,
@@ -72,7 +74,7 @@ import {
 
 export { sniffImageType } from "./photo";
 export { addressTypesOf, groupCardOf, groupsOf, isGroupCard } from "./read";
-export { savedLabelOf, writesAddress } from "./write";
+export { savedLabelOf, withTypes, writesAddress } from "./write";
 
 // Reserve one octet for the continuation space (RFC 6350 §3.2).
 ICAL.foldLength = 74;
@@ -673,11 +675,12 @@ export function serialise(contact: Contact): string {
     : raw.getFirstProperty("url");
   if (editedUrl && fields.urlField) {
     const params = fields.urlField.params ?? {};
-    const type = params.type ?? params.TYPE;
     const current = propertyToField(editedUrl).params ?? {};
-    if (JSON.stringify(type) !== JSON.stringify(current.type ?? current.TYPE)) {
-      for (const key of ["type", "TYPE"]) editedUrl.removeParameter(key);
-      if (type !== undefined) editedUrl.setParameter("type", type);
+    if (JSON.stringify(typesIn(params)) !== JSON.stringify(typesIn(current))) {
+      for (const key of Object.keys(current).filter(isTypeKey)) editedUrl.removeParameter(key);
+      for (const [key, value] of Object.entries(params)) {
+        if (isTypeKey(key)) editedUrl.setParameter(key, value);
+      }
     }
   }
 

@@ -77,15 +77,91 @@ type ParseParameters = ((
 ) => [params: Record<string, unknown>, value: unknown, valuePos: number]) & {
   [READS_CONTENT_LINES]?: true;
 };
+/** Whether a parse reads bare parameters as types, and whether it met one. */
+type BareParameters = { asTypes: boolean; met: boolean };
 type ContentLineParser = {
   _parseValue: ParseValue;
   _parseMultiValue: ParseMultiValue;
   _parseParameters: ParseParameters;
   _rfc6868Escape: (value: string) => string;
+  [BARE_PARAMETERS]?: BareParameters;
 };
-type ScannedParameter = { name: string; values: string[]; quoted: boolean };
+type ScannedParameter = { name: string; values: string[]; quoted: boolean; start: number };
+/** The bare names that end a parameter list, from the `;` before them. */
+type TrailingBare = { names: string; start: number };
 
 const READS_CONTENT_LINES = Symbol.for("natel.vcard.readsContentLines");
+// On the parser rather than in this module, so a reader patched by an earlier
+// evaluation of index.ts (hot reload, tests) sees what parseWithWrittenTypes sets.
+const BARE_PARAMETERS = Symbol.for("natel.vcard.bareParameters");
+// vCard 2.1's bare values of ENCODING and VALUE: read as a type, a 2.1 reader
+// would no longer decode the saved value.
+const BARE_ENCODINGS = new Set(["7BIT", "8BIT", "QUOTED-PRINTABLE", "BASE64"]);
+const BARE_VALUE_KINDS = new Set(["INLINE", "URL", "CONTENT-ID", "CID"]);
+
+const bareParameterName = (value: string): string => {
+  const upper = value.toUpperCase();
+  if (BARE_ENCODINGS.has(upper)) return "ENCODING";
+  return BARE_VALUE_KINDS.has(upper) ? "VALUE" : "TYPE";
+};
+
+/**
+ * The line with each bare parameter from `start` on written with its vCard
+ * 2.1 name, `TEL;CELL;X-A=1;HOME:` as `TEL;TYPE=CELL;X-A=1;TYPE=HOME:` and
+ * `NOTE;QUOTED-PRINTABLE:` as `NOTE;ENCODING=QUOTED-PRINTABLE:`, and the
+ * position of the `:` that ends the parameters. Undefined when the list has
+ * no bare parameter or is malformed.
+ */
+const bareParametersAsTypes = (
+  line: string,
+  start: number,
+): { line: string; end: number } | undefined => {
+  let rewritten = line.slice(0, start);
+  let met = false;
+  let pos = start;
+  while (line[pos] === ";") {
+    let end = pos + 1;
+    let quoted = false;
+    while (end < line.length && (quoted || (line[end] !== ";" && line[end] !== ":"))) {
+      if (line[end] === '"') quoted = !quoted;
+      end++;
+    }
+    if (end === line.length) return undefined;
+    const parameter = line.slice(pos + 1, end);
+    // 2.1 allows white space around the `;`.
+    const value = parameter.trim();
+    const bare = /^[^=";]+$/.test(value);
+    met ||= bare;
+    rewritten += bare ? `;${bareParameterName(value)}=${value}` : `;${parameter}`;
+    pos = end;
+  }
+  return met && line[pos] === ":" ? { line: rewritten + line.slice(pos), end: pos } : undefined;
+};
+
+/**
+ * Gives a joined name such as `home;type` the design of its last name, so
+ * ical.js reads and writes `TEL;HOME;TYPE=a,b` with the two types `a` and
+ * `b` rather than one value `a,b`. ical.js looks a design up by the name it
+ * holds, on reading and on writing, so it goes in the design set itself.
+ */
+const joinedDesign = (designSet: ParameterDesignSet, name: string): void => {
+  const key = name.toLowerCase();
+  const own = designSet.param[key.slice(key.lastIndexOf(";") + 1)];
+  // Only a list needs it: the shared set grows with the joined names of lists
+  // read or written, not with every name.
+  if (key.includes(";") && own?.multiValue && !(key in designSet.param)) designSet.param[key] = own;
+};
+
+/** Lets ical.js write a list of types under a joined name such as `home;type`. */
+export function writesJoinedTypes(key: string): void {
+  for (const design of [ICAL.design.vcard, ICAL.design.vcard3]) {
+    joinedDesign(design as unknown as ParameterDesignSet, key);
+  }
+}
+
+/** Whether a card with this VERSION value is read as vCard 2.1. */
+const isVcard21 = (version: unknown): boolean =>
+  version === undefined || version === null || version === "2.1";
 
 /** The first `delim` from `from` on that an even run of backslashes precedes. */
 function unescapedIndexOf(buffer: string, delim: string, from: number): number {
@@ -99,24 +175,31 @@ function unescapedIndexOf(buffer: string, delim: string, from: number): number {
 
 /**
  * The parameters from `start` to the `:` that ends them, each value of a
- * list as written between its commas, quoted or not. A vCard 2.1 bare
+ * list as written between its commas, quoted or not. A bare
  * parameter joins the next name, as ical.js reads `TEL;HOME;TYPE=a` as
- * `home;type`. Undefined for a line ical.js reads on its own, such as one
- * that ends in a bare `;HOME:`.
+ * `home;type`; bare names that end the list, as in `TEL;TYPE=a;HOME:`, come
+ * back on their own. Undefined for a malformed list.
  */
 const scanParameters = (
   line: string,
   start: number,
-): { parameters: ScannedParameter[]; end: number } | undefined => {
+): { parameters: ScannedParameter[]; trailing?: TrailingBare; end: number } | undefined => {
   const name = /;([^=:"]+)=/y;
+  const bare = /;([^=:";]+(?:;[^=:";]+)*)(?=:)/y;
   const value = /"([^"]*)"|[^,;:"]*/y;
   const parameters: ScannedParameter[] = [];
   let pos = start;
   while (line[pos] === ";") {
     name.lastIndex = pos;
     const named = name.exec(line);
-    if (!named?.[1]) return undefined;
-    const parameter: ScannedParameter = { name: named[1], values: [], quoted: false };
+    if (!named?.[1]) {
+      bare.lastIndex = pos;
+      const names = bare.exec(line)?.[1];
+      return names
+        ? { parameters, trailing: { names, start: pos }, end: bare.lastIndex }
+        : undefined;
+    }
+    const parameter: ScannedParameter = { name: named[1], values: [], quoted: false, start: pos };
     pos = name.lastIndex;
     for (;;) {
       value.lastIndex = pos;
@@ -134,7 +217,50 @@ const scanParameters = (
 };
 
 /**
- * ical.js reads three parts of a content line otherwise than RFC 6350, so
+ * The line with its trailing bare names moved before the last parameter, not
+ * ENCODING or VALUE, whose joined name would hide them: ical.js joins them to
+ * that name, as it reads a bare parameter written earlier. With no such
+ * parameter, they go first, joined to an empty TYPE. Undefined when no bare
+ * name ends the list.
+ */
+const trailingMovedFirst = (
+  line: string,
+  scanned: { parameters: ScannedParameter[]; trailing?: TrailingBare; end: number },
+): string | undefined => {
+  const { parameters, trailing, end } = scanned;
+  if (!trailing) return undefined;
+  const target = [...parameters].reverse().find(({ name }) => !/^(encoding|value)$/i.test(name));
+  const at = target?.start ?? parameters[0]?.start ?? trailing.start;
+  return [
+    line.slice(0, at),
+    target ? `;${trailing.names}` : `;${trailing.names};TYPE=`,
+    line.slice(at, trailing.start),
+    line.slice(end),
+  ].join("");
+};
+
+/**
+ * Whether a parameter list without quotes holds a parameter without a value,
+ * so the lines ical.js reads alone skip the scan.
+ */
+const holdsBare = (line: string, start: number): boolean => {
+  const end = line.indexOf(":", start);
+  return (
+    end !== -1 &&
+    line
+      .slice(start, end)
+      .split(";")
+      .slice(1)
+      .some((parameter) => !parameter.includes("="))
+  );
+};
+
+/** Whether a parameter list needs Natel's own scan. */
+const needsScan = (line: string, start: number): boolean =>
+  line.includes('"', start) || holdsBare(line, start);
+
+/**
+ * ical.js reads four parts of a content line otherwise than RFC 6350, so
  * Natel's save of another field would rewrite an untouched property:
  *
  * - it splits a structured or multi-valued value such as `ADR` at each `;`
@@ -147,6 +273,10 @@ const scanParameters = (
  * - it drops what follows a quoted value up to the next `;`, so
  *   `TYPE="home",work` loses `work`. §5 lets each value of a list be quoted
  *   on its own: read such a list one value at a time.
+ * - it drops a bare parameter that ends the list, so `TEL;TYPE=a;HOME` loses
+ *   `HOME`. With VERSION 2.1 or none, read a bare parameter by its 2.1 name,
+ *   `TEL;TYPE=a;TYPE=HOME`; with 3.0 or 4.0, where it is malformed, as the
+ *   same parameter written first, `TEL;HOME;TYPE=a`.
  *
  * One function replaces the three readers, so none wraps another. Every
  * other line reads as before. See DECISIONS.md 068.
@@ -200,8 +330,32 @@ export function readContentLinesAsRfc6350(): void {
     return listOrOne(result);
   };
 
+  // vCard 2.1: each bare parameter read by its 2.1 name.
+  const readAs21 = (
+    line: string,
+    start: number,
+    designSet: ParameterDesignSet,
+    bare: BareParameters,
+  ): ReturnType<ParseParameters> => {
+    const typed = needsScan(line, start) ? bareParametersAsTypes(line, start) : undefined;
+    bare.met ||= typed !== undefined;
+    return typed
+      ? [readWritten(typed.line, start, designSet)[0], "", typed.end]
+      : readWritten(line, start, designSet);
+  };
+
   const readParameters: ParseParameters = (line, start, designSet) => {
-    const scanned = line.includes('"', start) ? scanParameters(line, start) : undefined;
+    const bare = parser[BARE_PARAMETERS];
+    return bare?.asTypes
+      ? readAs21(line, start, designSet, bare)
+      : readWritten(line, start, designSet);
+  };
+
+  const readWritten: ParseParameters = (line, start, designSet) => {
+    const scanned = needsScan(line, start) ? scanParameters(line, start) : undefined;
+    for (const { name } of scanned?.parameters ?? []) joinedDesign(designSet, name);
+    const moved = scanned && trailingMovedFirst(line, scanned);
+    if (scanned && moved) return [readWritten(moved, start, designSet)[0], "", scanned.end];
     const designs =
       scanned?.parameters.map(({ name }) => designSet.param[name.toLowerCase()]) ?? [];
     if (
@@ -548,6 +702,24 @@ function versionFirst(text: string): string {
 }
 
 /**
+ * vCard 2.1 lets a type be written without `TYPE=`, as in `TEL;CELL;HOME:`,
+ * and in any place of the list. 3.0 and 4.0 require a name and a value, so a
+ * bare parameter there is malformed and read as ical.js and
+ * readContentLinesAsRfc6350 read it, to keep it on a save. `asTypes` reads it
+ * as a type, for a card with VERSION 2.1 or none. See DECISIONS.md 068.
+ */
+function parseReadingBareAs(text: string, asTypes: boolean): { jCal: unknown; metBare: boolean } {
+  const parser = ICAL.parse as unknown as ContentLineParser;
+  const bare: BareParameters = { asTypes, met: false };
+  parser[BARE_PARAMETERS] = bare;
+  try {
+    return { jCal: ICAL.parse(text), metBare: bare.met };
+  } finally {
+    delete parser[BARE_PARAMETERS];
+  }
+}
+
+/**
  * ical.js reads a card with the 3.0 types unless its first property is an
  * ungrouped `VERSION:4.0`, but edits and writes it with the 4.0 types unless
  * that property is `VERSION:3.0`. After `versionFirst`, read a card whose
@@ -560,19 +732,25 @@ function versionFirst(text: string): string {
 export function parseWithWrittenTypes(text: string): CardJCal {
   const card = versionFirst(text);
   // Parsed as it is first: the usual card opens with VERSION 3.0 or 4.0, and
-  // only ical.js knows which line it takes as the first property.
-  const jCal: unknown = ICAL.parse(card);
+  // only ical.js knows which line it takes as the first property. Bare
+  // parameters read as types, as in vCard 2.1, since a bare-only list such as
+  // `TEL;CELL:` would otherwise fail the whole card before its version is known.
+  const { jCal, metBare } = parseReadingBareAs(card, true);
   if (!isCard(jCal)) throw new Error("not a vCard");
   const first: readonly unknown[] = Array.isArray(jCal[1][0]) ? jCal[1][0] : [];
   const [name, params, , value] = first;
   const grouped = typeof params === "object" && params !== null && "group" in params;
-  if (name === "version" && (value === "3.0" || (value === "4.0" && !grouped))) {
-    return flattenRepeatedParameters(jCal);
+  const strict = name === "version" && (value === "3.0" || value === "4.0");
+  const as21 = isVcard21(name === "version" ? value : undefined);
+  if (strict && (value === "3.0" || !grouped)) {
+    const kept = metBare ? parseReadingBareAs(card, false).jCal : jCal;
+    if (!isCard(kept)) throw new Error("not a vCard");
+    return flattenRepeatedParameters(kept);
   }
   const { lines, begin } = splitAtBegin(card);
   if (begin === -1) throw new Error("not a vCard");
   lines.splice(begin + 1, 0, "VERSION:4.0\r\n");
-  const read: unknown = ICAL.parse(lines.join(""));
+  const read = parseReadingBareAs(lines.join(""), as21).jCal;
   if (!isCard(read)) throw new Error("not a vCard");
   read[1].shift();
   return flattenRepeatedParameters(read);

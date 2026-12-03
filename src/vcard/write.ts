@@ -4,11 +4,12 @@
  */
 
 import ICAL from "ical.js";
-import type {
-  EditableFields,
-  RawComponent,
-  RawProperty,
-  VCardAddressField,
+import {
+  type EditableFields,
+  isTypeKey,
+  type RawComponent,
+  type RawProperty,
+  type VCardAddressField,
 } from "../model/contact";
 import {
   APPLE_NO_YEAR,
@@ -29,7 +30,33 @@ import {
   sharesLabel,
   writtenValue,
 } from "./fields";
+import { writesJoinedTypes } from "./ical-workarounds";
 import { addressPartsOf, addressTypesOf, readBirthday, readNote, structuredValue } from "./read";
+
+/**
+ * The parameters with these TYPE values. The bare parameters of joined keys
+ * stay, joined to one key, with an empty value once no type is left, since
+ * ical.js writes no parameter without a value.
+ */
+export function withTypes(
+  params: Record<string, string | string[]>,
+  types: string[],
+): Record<string, string | string[]> {
+  const next = { ...params };
+  const bare: string[] = [];
+  for (const key of Object.keys(next).filter(isTypeKey)) {
+    bare.push(...key.split(";").slice(0, -1));
+    delete next[key];
+  }
+  const [only] = types;
+  const value = types.length > 1 ? types : only;
+  if (bare.length > 0) {
+    const key = [...bare, "type"].join(";");
+    if (Array.isArray(value)) writesJoinedTypes(key);
+    next[key] = value ?? "";
+  } else if (value !== undefined) next.type = value;
+  return next;
+}
 
 /**
  * Update or remove a single-string property (NICKNAME, TITLE).
@@ -236,14 +263,8 @@ export function writesAddress(adr: VCardAddressField): boolean {
 function writeAddress(prop: RawProperty, adr: VCardAddressField): void {
   const read = adr.source === undefined ? [] : addressPartsOf(adr.source.value);
   const edited = editedParts(adr);
-  const params = withoutGroup(adr.source?.params ?? {});
-  if (!sameParts(addressTypesOf(params), adr.type)) {
-    delete params.type;
-    delete params.TYPE;
-    const [only] = adr.type;
-    if (adr.type.length > 1) params.type = adr.type;
-    else if (only !== undefined) params.type = only;
-  }
+  const held = withoutGroup(adr.source?.params ?? {});
+  const params = sameParts(addressTypesOf(held), adr.type) ? held : withTypes(held, adr.type);
   const value =
     adr.source !== undefined && sameParts(read, edited)
       ? adr.source.value

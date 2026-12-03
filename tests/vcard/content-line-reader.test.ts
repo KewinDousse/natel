@@ -141,6 +141,15 @@ describe("a backslash in a parameter value", () => {
 });
 
 describe("a parameter list with quoted values", () => {
+  const written = [
+    "TEL;TYPE=home,cell:+41 79 000 00 01",
+    "TEL;TYPE=work,voice:+41 79 000 00 02",
+    "TEL;TYPE=work,fax;X-A=1:+41 79 000 00 03",
+    'X-A;TYPE=work,"a;b";X-B=1:v',
+    'X-B;TYPE=work,"a:b":v',
+    'X-C;X-P="q,r":v',
+    "X-D;TYPE=home,wo^'rk:v",
+  ];
   for (const version of ["2.1", "3.0", "4.0"]) {
     it(`keeps every value of an untouched ${version} property`, () => {
       const contact = card([
@@ -157,13 +166,7 @@ describe("a parameter list with quoted values", () => {
       contact.fields.note = "edited";
       const once = serialise(contact);
       const text = unfolded(serialise(parse(once)));
-      expect(text).toContain("TEL;TYPE=home,cell:+41 79 000 00 01");
-      expect(text).toContain("TEL;TYPE=work,voice:+41 79 000 00 02");
-      expect(text).toContain("TEL;TYPE=work,fax;X-A=1:+41 79 000 00 03");
-      expect(text).toContain('X-A;TYPE=work,"a;b";X-B=1:v');
-      expect(text).toContain('X-B;TYPE=work,"a:b":v');
-      expect(text).toContain('X-C;X-P="q,r":v');
-      expect(text).toContain("X-D;TYPE=home,wo^'rk:v");
+      for (const line of written) expect(text).toContain(line);
       expect(unfolded(once)).toBe(text);
     });
   }
@@ -199,24 +202,32 @@ describe("a parameter list with quoted values", () => {
     expect(telParams("4.0", 'TEL;TYPE="home",cell;X-A=1;TYPE=pref:1')).toEqual(unquoted);
   });
 
-  it("reads a list after a vCard 2.1 bare parameter as ical.js reads it without quotes", () => {
-    const unquoted = telParams("2.1", "TEL;HOME;TYPE=a,b:1");
-    expect(unquoted).toEqual({ "home;type": "a,b" });
-    expect(telParams("2.1", 'TEL;HOME;TYPE="a",b:1')).toEqual(unquoted);
-    expect(savedAfterEdit(card(["VERSION:2.1", "FN:X", 'TEL;HOME;TYPE="a",b:1']))).toContain(
-      'TEL;HOME;TYPE="a,b":1',
+  it("reads a list after a bare parameter in 3.0 as ical.js reads it without quotes", () => {
+    const unquoted = telParams("3.0", "TEL;HOME;TYPE=a,b:1");
+    expect(unquoted).toEqual({ "home;type": ["a", "b"] });
+    expect(telParams("3.0", 'TEL;HOME;TYPE="a",b:1')).toEqual(unquoted);
+    expect(savedAfterEdit(card(["VERSION:3.0", "FN:X", 'TEL;HOME;TYPE="a",b:1']))).toContain(
+      "TEL;HOME;TYPE=a,b:1",
     );
   });
 
-  // Known gaps, recorded in ADR 068.
+  // A known gap, recorded in ADR 068.
   it("writes a single-valued parameter's list as one value", () => {
     const saved = savedAfterEdit(card(["VERSION:4.0", "FN:X", 'X-C;X-P="q",r:v']));
     expect(saved).toContain('X-C;X-P="q,r":v');
   });
 
-  it("leaves a list before a trailing bare parameter to ical.js, which drops both", () => {
-    const saved = savedAfterEdit(card(["VERSION:2.1", "FN:X", 'TEL;TYPE="a",b;HOME:1']));
-    expect(saved).toContain("TEL;TYPE=a:1");
+  it("reads a list before a trailing bare parameter as with the bare parameter first", () => {
+    expect(telParams("3.0", 'TEL;TYPE="a",b;HOME:1')).toEqual(
+      telParams("3.0", 'TEL;HOME;TYPE="a",b:1'),
+    );
+    const lines = ['TEL;TYPE="a",b;HOME:1', "TEL;TYPE=a,b;HOME:2", "TEL;HOME;TYPE=a,b:3"];
+    const saved = savedAfterEdit(card(["VERSION:3.0", "FN:X", ...lines]));
+    const resaved = savedAfterEdit(parse(saved));
+    for (const value of ["1", "2", "3"]) {
+      expect(saved).toContain(`TEL;HOME;TYPE=a,b:${value}`);
+      expect(resaved).toContain(`TEL;HOME;TYPE=a,b:${value}`);
+    }
   });
 
   // ical.js reads these lines on its own.
@@ -235,5 +246,141 @@ describe("a parameter list with quoted values", () => {
     expect(text).toContain("TEL;TYPE=a,b:1");
     expect(text).toContain("TEL;TYPE=a:2");
     expect(text).toContain("TEL;TYPE= ^'home^',work:3");
+  });
+});
+
+describe("a bare parameter that ends the list", () => {
+  for (const version of ["3.0", "4.0"]) {
+    it(`is read and kept in an untouched ${version} property`, () => {
+      expect(telParams(version, "TEL;TYPE=a;HOME:1")).toEqual(
+        telParams(version, "TEL;HOME;TYPE=a:1"),
+      );
+      const contact = card([
+        `VERSION:${version}`,
+        "FN:X",
+        "TEL;TYPE=a;HOME:1",
+        "TEL;X-A=1;TYPE=b;HOME;VOICE:2",
+        'X-A;X-P="c:d";WORK:v',
+      ]);
+      const saved = savedAfterEdit(contact);
+      const resaved = savedAfterEdit(parse(saved));
+      for (const line of [
+        "TEL;HOME;TYPE=a:1",
+        "TEL;X-A=1;HOME;VOICE;TYPE=b:2",
+        'X-A;WORK;X-P="c:d":v',
+      ]) {
+        expect(saved).toContain(line);
+        expect(resaved).toContain(line);
+      }
+      expect(resaved).toBe(saved);
+    });
+  }
+
+  it("reads a line whose value holds a `=`", () => {
+    const saved = savedAfterEdit(
+      card(["VERSION:3.0", "FN:X", "PHOTO;ENCODING=b;PNG:iVBORw0KGgo="]),
+    );
+    expect(saved).toContain("PHOTO;PNG;TYPE=;ENCODING=b:iVBORw0KGgo=");
+  });
+
+  it("is never joined to VALUE, so a value with a comma is kept", () => {
+    const tel = card(["VERSION:3.0", "FN:X", "TEL;VALUE=uri;HOME:tel:+1,2"]);
+    expect(savedAfterEdit(tel)).toContain("TEL;HOME;TYPE=;VALUE=URI:tel:+1,2");
+    const bday = savedAfterEdit(card(["VERSION:4.0", "FN:X", "BDAY;VALUE=text;X:circa 1800"]));
+    expect(bday).toContain("BDAY;X;TYPE=;VALUE=TEXT:circa 1800");
+    expect(bday.match(/VALUE=/g)).toHaveLength(1);
+  });
+
+  it("is not moved before ENCODING or VALUE, so a photo still shows", () => {
+    const contact = card(["VERSION:3.0", "FN:X", "PHOTO;TYPE=JPEG;ENCODING=b;X:/9j/4A=="]);
+    expect(contact.photo).not.toBeNull();
+    expect(savedAfterEdit(contact)).toContain("PHOTO;X;TYPE=JPEG;ENCODING=b:/9j/4A==");
+  });
+
+  it("leaves a list without one to ical.js", () => {
+    const lines = ["TEL;HOME;TYPE=a:1", "TEL;TYPE=a,b:2", "X-A;X-P=a;X-Q=b:v"];
+    const saved = savedAfterEdit(card(["VERSION:3.0", "FN:X", ...lines]));
+    for (const line of lines) expect(saved).toContain(line);
+  });
+});
+
+describe("a bare parameter in a card with VERSION 2.1 or none", () => {
+  const versions = [["VERSION:2.1"], []];
+  const typesOf = (header: string[], line: string) => {
+    const tel = card([...header, "FN:X", line]).fields.tel[0];
+    return tel ? typeValuesOf(tel) : undefined;
+  };
+
+  for (const header of versions) {
+    const name = header[0] ?? "no VERSION";
+    it(`is read as a type wherever it stands, with ${name}`, () => {
+      expect(typesOf(header, "TEL;CELL:1")).toEqual(["cell"]);
+      expect(typesOf(header, "TEL;HOME;WORK:1")).toEqual(["home", "work"]);
+      expect(typesOf(header, "TEL;TYPE=CELL;HOME:1")).toEqual(["cell", "home"]);
+      expect(typesOf(header, "TEL;HOME;TYPE=CELL:1")).toEqual(["home", "cell"]);
+      expect(typesOf(header, "TEL;X-A=1;HOME:1")).toEqual(["home"]);
+    });
+
+    it(`shows a photo whose image type is bare, with ${name}`, () => {
+      for (const line of [
+        "PHOTO;ENCODING=BASE64;JPEG:/9j/4A==",
+        "PHOTO;JPEG;ENCODING=BASE64:/9j/4A==",
+      ]) {
+        expect(card([...header, "FN:X", line]).photo).not.toBeNull();
+      }
+    });
+  }
+
+  it("is saved as a comma list, the same on each save", () => {
+    const lines = [
+      "TEL;CELL:1",
+      "TEL;TYPE=CELL;HOME:2",
+      "TEL;X-A=1;HOME:3",
+      'X-A;X-P="c;d";WORK:v',
+      "TEL;HOME;TYPE=WORK:4",
+    ];
+    const saved = savedAfterEdit(card(["VERSION:2.1", "FN:X", ...lines]));
+    for (const line of [
+      "TEL;TYPE=CELL:1",
+      "TEL;TYPE=CELL,HOME:2",
+      "TEL;TYPE=HOME,WORK:4",
+      "TEL;X-A=1;TYPE=HOME:3",
+      'X-A;X-P="c;d";TYPE=WORK:v',
+    ]) {
+      expect(saved).toContain(line);
+    }
+    expect(savedAfterEdit(parse(saved))).toBe(saved);
+  });
+
+  it("follows 3.0 and 4.0's rules in a card with another version", () => {
+    const contact = card(["VERSION:4.1", "FN:X", "TEL;TYPE=a;HOME:1", "TEL;TYPE=b,c:2"]);
+    const saved = savedAfterEdit(contact);
+    expect(saved).toContain("TEL;HOME;TYPE=a:1");
+    expect(saved).toContain("TEL;TYPE=b,c:2");
+  });
+
+  it("is saved as an encoding or a value kind when it is one", () => {
+    const lines = ["X-N;QUOTED-PRINTABLE;CHARSET=UTF-8:=C3=A9", "X-U;url:http://a", "TEL; CELL :1"];
+    const saved = savedAfterEdit(card(["VERSION:2.1", "FN:X", ...lines]));
+    for (const line of [
+      "X-N;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:=C3=A9",
+      "X-U;VALUE=URL:http://a",
+      "TEL;TYPE=CELL:1",
+    ]) {
+      expect(saved).toContain(line);
+    }
+    expect(card(["VERSION:2.1", "FN:X", "PHOTO;BASE64;JPEG:/9j/4A=="]).photo).not.toBeNull();
+  });
+});
+
+describe("a bare parameter in a card with VERSION 3.0 or 4.0", () => {
+  it("is read as malformed in a card with a grouped VERSION:4.0", () => {
+    const saved = savedAfterEdit(card(["A.VERSION:4.0", "FN:X", "TEL;TYPE=a;HOME:1"]));
+    expect(saved).toContain("TEL;HOME;TYPE=a:1");
+  });
+
+  it("opens a card whose list holds bare parameters only, and keeps them", () => {
+    const contact = card(["VERSION:3.0", "FN:X", "TEL;CELL:1"]);
+    expect(savedAfterEdit(contact)).toContain("TEL;CELL;TYPE=:1");
   });
 });

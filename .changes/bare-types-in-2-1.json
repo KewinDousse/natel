@@ -1,0 +1,4 @@
+{
+  "type": "Changed",
+  "text": "In a vCard 2.1 contact, Natel shows the types written without `TYPE=` and saves them as one list, as in `TEL;TYPE=HOME,WORK`, with an encoding or value kind written with its name."
+}
