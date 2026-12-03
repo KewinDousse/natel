@@ -38,6 +38,17 @@ async function listen(server: Server): Promise<number> {
   return address.port;
 }
 
+/** Promise.all once every upload has ended, so a failure names each upload that outlived its budget. */
+async function allEnded<T extends readonly Promise<unknown>[] | []>(uploads: T) {
+  const failures = (await Promise.allSettled(uploads)).flatMap((result) =>
+    result.status === "rejected"
+      ? [result.reason instanceof Error ? result.reason.message : String(result.reason)]
+      : [],
+  );
+  if (failures.length > 0) throw new Error(failures.join("\n"));
+  return Promise.all(uploads);
+}
+
 function interruptedUpload(
   origin: string,
   path: string,
@@ -55,7 +66,11 @@ function interruptedUpload(
       if (trickle) progress = setInterval(() => socket.write("x"), 200);
     });
     const deadline = setTimeout(() => {
-      reject(new Error("The incomplete upload survived its read budget"));
+      reject(
+        new Error(
+          `The incomplete upload of ${path} survived its read budget, after the reply ${JSON.stringify(reply)}`,
+        ),
+      );
       socket.destroy();
     }, 6_000);
     socket.on("data", (chunk: Buffer) => {
@@ -87,8 +102,12 @@ function completeUpload(origin: string, agent: Agent): Promise<Socket | undefine
       },
       (response) => {
         response.resume();
-        response.on("error", reject);
+        response.on("error", (error) => {
+          clearTimeout(deadline);
+          reject(error);
+        });
         response.on("end", () => {
+          clearTimeout(deadline);
           if (response.statusCode !== 200) reject(new Error("The complete upload failed"));
           else resolve(socket);
         });
@@ -97,7 +116,14 @@ function completeUpload(origin: string, agent: Agent): Promise<Socket | undefine
     request.on("socket", (connection) => {
       socket = connection;
     });
-    request.on("error", reject);
+    const deadline = setTimeout(() => {
+      reject(new Error("The complete upload got no answer"));
+      request.destroy();
+    }, 6_000);
+    request.on("error", (error) => {
+      clearTimeout(deadline);
+      reject(error);
+    });
     request.end("BEGIN:VCARD\r\nEND:VCARD\r\n");
   });
 }
@@ -124,7 +150,11 @@ function http2Upload(
       if (trickle === undefined || error.code !== "ERR_HTTP2_STREAM_ERROR") reject(error);
     });
     const deadline = setTimeout(() => {
-      reject(new Error("The HTTP/2 upload survived its read budget"));
+      reject(
+        new Error(
+          `The HTTP/2 upload of ${path} survived its read budget, after the status ${status ?? "none"}`,
+        ),
+      );
       stream.close();
     }, 6_000);
     stream.on("close", () => {
@@ -144,7 +174,7 @@ function http2Upload(
 
 test("bounds stalled and trickling uploads and releases their upstream requests", async ({
   isMobile,
-}) => {
+}, testInfo) => {
   test.skip(isMobile, "HTTP read budgets don't depend on the viewport");
   test.skip(process.env.E2E_EXTERNAL_APP !== "1", "Caddy enforces the HTTP read budgets");
   const aborted: string[] = [];
@@ -176,7 +206,7 @@ test("bounds stalled and trickling uploads and releases their upstream requests"
   const agent = new Agent({ keepAlive: true, maxSockets: 1 });
   const containerName = `natel-upload-budget-${process.pid}`;
   let directory: string | undefined;
-  let containerStarted = false;
+  let containerMayExist = false;
   let http2: ClientHttp2Session | undefined;
   try {
     const upstreamPort = await listen(backend);
@@ -231,10 +261,11 @@ test("bounds stalled and trickling uploads and releases their upstream requests"
     const configPath = join(directory, "caddy.json");
     await writeFile(configPath, JSON.stringify(configuration));
     await chmod(configPath, 0o644);
+    // Set before the run: one that fails at start can still leave a container.
+    containerMayExist = true;
     await run("docker", [
       "run",
       "-d",
-      "--rm",
       "--name",
       containerName,
       "--network",
@@ -261,7 +292,6 @@ test("bounds stalled and trickling uploads and releases their upstream requests"
       "--config",
       "/etc/caddy/caddy.json",
     ]);
-    containerStarted = true;
     await expect
       .poll(async () => {
         try {
@@ -272,7 +302,7 @@ test("bounds stalled and trickling uploads and releases their upstream requests"
       })
       .toBe(200);
     cookie = await openSession(origin, "synthetic", "password");
-    const [rejected, keptAlive, stalled, trickling, abandoned] = await Promise.all([
+    const [rejected, keptAlive, stalled, trickling, abandoned] = await allEnded([
       interruptedUpload(origin, "rejected.vcf", { close: true }),
       interruptedUpload(origin, "rejected-kept-alive.vcf"),
       interruptedUpload(origin, "stalled.vcf"),
@@ -306,17 +336,19 @@ test("bounds stalled and trickling uploads and releases their upstream requests"
     expect(first).toBeDefined();
     expect(second).toBe(first);
     http2 = http2Connect(tlsOrigin, { rejectUnauthorized: false });
+    let opening: NodeJS.Timeout | undefined;
     await new Promise<void>((resolve, reject) => {
+      opening = setTimeout(() => reject(new Error("The HTTP/2 connection did not open")), 6_000);
       http2?.once("error", reject);
       http2?.once("connect", resolve);
-    });
+    }).finally(() => clearTimeout(opening));
     expect(http2.alpnProtocol).toBe("h2");
     // A 408 already arrives at once on HTTP/2, and the uploads below check
     // that it leaves the shared connection open.
     const rejectedHttp2 = await http2Upload(http2, "rejected.vcf", false);
     expect(rejectedHttp2.status).toBe(408);
     expect(rejectedHttp2.elapsed).toBeLessThan(1_500);
-    const http2Elapsed = await Promise.all([
+    const http2Elapsed = await allEnded([
       http2Upload(http2, "http2-stalled.vcf", false),
       http2Upload(http2, "http2-trickling.vcf", true),
     ]);
@@ -333,7 +365,21 @@ test("bounds stalled and trickling uploads and releases their upstream requests"
     http2?.destroy();
     agent.destroy();
     try {
-      if (containerStarted) await run("docker", ["rm", "-f", containerName]);
+      if (containerMayExist) {
+        // Each request's status and duration as Caddy logged them, for a run
+        // that fails on a timing. Losing the log must not hide that failure.
+        const output = (args: string[]) =>
+          run("docker", args, { timeout: 10_000, maxBuffer: 16 * 1024 * 1024 }).then(
+            ({ stdout, stderr }) => `${stdout}\n--- stderr ---\n${stderr}`,
+            (error: unknown) => `Unavailable: ${String(error)}`,
+          );
+        const state = await output(["inspect", "--format", "{{json .State}}", containerName]);
+        const log = `${state}\n--- log ---\n${await output(["logs", containerName])}`;
+        await testInfo
+          .attach("caddy-container", { body: log, contentType: "text/plain" })
+          .catch(() => {});
+        await run("docker", ["rm", "-f", containerName]);
+      }
     } finally {
       backend.closeAllConnections();
       await new Promise<void>((resolve) => backend.close(() => resolve()));

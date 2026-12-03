@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Only the image's upload budget test changes: a failure names each upload that outlived its budget and carries the state and log of the test's Caddy container."
+}
