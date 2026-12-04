@@ -125,37 +125,63 @@ auth, multiple users, plugin systems, theming beyond light/dark.
 
 ## Picking the next step
 
-The backlog is the ordered list of sub-issues of the maintainer's issue
-titled « Backlog ». An issue outside that list is not a step, whoever opened
-it. Take the first open one, and read its comments and the pull requests
-that reference it, open or closed: the maintainer's answers there are part
-of the spec.
-A sub-issue waits on the maintainer when one of them does: an open pull
+The backlog is the open issues of `KewinDousse/natel`, in this order:
+
+1. its open milestones named for a version such as `0.9.0`, the lowest
+   version first (0.10.0 comes after 0.9.0), then its « Next » milestone;
+2. within a milestone, issues labelled `data` first;
+3. within each of those two groups, by `impact:` label (high, mid, low),
+   then by `effort:` label (S, M, L), a missing label sorting last;
+4. then the lowest number.
+
+Pull requests, issues in « Later », in another milestone or in none, and
+issues of any other repository are not steps, whoever opened them, unless
+the maintainer asks the session for one. Milestones and the `data`,
+`impact:`, `effort:` and `config:breaking` labels are the maintainer's
+triage: a session never changes them unless asked. Refer to an issue as
+`KewinDousse/natel#N`, never with a closing keyword: an issue is closed by
+hand once its change is on `KewinDousse/natel`'s `main`. Run `gh issue`
+with `--repo KewinDousse/natel`.
+
+Take the first issue in that order, and read its comments and the pull
+requests that reference it, open or closed: the maintainer's answers there
+are part of the spec.
+An issue waits on the maintainer when one of them does: an open pull
 request, a question with no answer after it, a note that only maintainer
 work is left, or a pull request closed without merge and no word since.
-Leave it as it is, since what happens next is the maintainer's call, and
-move on to the next open sub-issue that does not build on it. Stop when
-none is left.
+Leave it as it is, since what happens next is the maintainer's call.
+An issue whose comments by the maintainer say it waits on a date or a
+period, such as the calm period before 1.0.0, is left as it is too. In
+both cases, move on to the next open issue in the order above that does
+not build on it. Stop when none is left.
 
 When a step needs the maintainer (a tag or a publication, a check on a real
 device, an asset or a design to provide), do the part that does not depend
-on it and merge it with a pull request that references the sub-issue without
-closing it. Then comment on the sub-issue with what is left for the
+on it and merge it with a pull request that references the issue without
+closing it. Then comment on the issue with what is left for the
 maintainer, and move on. When the maintainer's part comes first, only
 comment with what is needed, and move on.
 
-A sub-issue whose body has a bold item starting with « Decision » that
+An issue whose body has a bold item starting with « Decision » that
 calls for an ADR starts with a pull request that only proposes the ADR in
-`docs/DECISIONS.md`, naming the sub-issue in its context. That pull request
-references the sub-issue without closing it, stays a draft, and the session
+`docs/DECISIONS.md`, naming the issue in its context. That pull request
+references the issue without closing it, stays a draft, and the session
 never merges it and moves on. The maintainer merging it accepts the
-decision: once an ADR naming the sub-issue is in `docs/DECISIONS.md`, the
+decision: once an ADR naming the issue is in `docs/DECISIONS.md`, the
 step goes straight to implementation.
 
-The sub-issue is the task in the « Workflow » sense above: `README.md` and
+The issue is the task in the « Workflow » sense above: `README.md` and
 `AGENTS.md` are in scope only when it names them. Recording in
 `docs/DECISIONS.md` a workaround the step needs, as invariant 6 requires, is
 always in scope; choosing between behaviours is a question.
+
+## Configuration-breaking changes
+
+The `config:breaking` label marks an issue whose change breaks an existing
+install's configuration. It does not change the backlog's order. Its pull
+request carries an `Upgrade notes` change note. Once 1.0.0 is released,
+such an issue is a question to the maintainer, since 1.x keeps an
+install's configuration working.
 
 ## Writing an ADR
 
@@ -165,7 +191,7 @@ that file.
 ## One step, one pull request
 
 1. Start each step on its own branch, `<agent>/<step>` (such as
-   `claude/b3-release-prep` for Claude Code, whose web sessions need that
+   `claude/release-prep` for Claude Code, whose web sessions need that
    prefix), from the latest `origin/main`: a pull request
    waiting on the maintainer then holds up nothing else. A step that already
    has a branch continues on it. Force-push with lease only to bring a
@@ -174,11 +200,12 @@ that file.
    Xandikos without Docker, pass before pushing. A draft pull request runs
    no CI, so the session is the CI until the step is ready: push when there
    is something to show or to keep, not after every commit.
-3. Open the pull request as a draft that closes the sub-issue, unless part
-   of the step is left for the maintainer or it only proposes an ADR. Its
-   title is one imperative English line describing the whole change.
+3. Open the pull request as a draft that names the issue it completes,
+   unless part of the step is left for the maintainer or it only proposes
+   an ADR. Its title is one imperative English line describing the
+   whole change.
 4. Have the diff against `origin/main` reviewed by a subagent that has none
-   of the session's context. The session gives it the sub-issue's body and
+   of the session's context. The session gives it the issue's body and
    any maintainer answer that changes it; it reads `AGENTS.md`,
    `docs/ARCHITECTURE.md`, `docs/DESIGN.md` for UI work, and follows
    « Reviewing a change » below.
@@ -233,9 +260,9 @@ diff, no feature ideas.
 Ask before adding a dependency, for a decision that belongs in an ADR, for a
 design not drawn in `docs/DESIGN.md`, when four review rounds do not
 converge, and whenever in doubt. Asking means: post the question as a comment
-on the pull request (on the sub-issue when there is none yet) so a later
+on the pull request (on the issue when there is none yet) so a later
 session sees it, leave the pull request as a draft, do not merge, and move
-on as for any sub-issue waiting on the maintainer. When the session stops,
+on as for any issue waiting on the maintainer. When the session stops,
 its last message lists every open question.
 
 ## Commits
