@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Only the image's upload budget test changes: its kept-alive client closes its side on an answer carrying Connection: close, as a browser does."
+}
