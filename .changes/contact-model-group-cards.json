@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Internal refactor: the group list, the group filter and the import read group cards from the contact model, and Biome refuses an import of the CardDAV or vCard modules outside the queries, with no change to Natel itself."
+}

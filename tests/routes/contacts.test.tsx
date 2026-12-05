@@ -129,6 +129,8 @@ function makeContact(uid: string, overrides: Partial<Contact> = {}): Contact {
     created: null,
     revision: null,
     unshown: [],
+    isGroup: false,
+    members: [],
     raw: rawStub(),
   };
   return {

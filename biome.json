@@ -95,6 +95,72 @@
       }
     },
     {
+      "includes": [
+        "src/**",
+        "!src/dav/**",
+        "!src/vcard/**",
+        "!src/model/**",
+        "!src/queries/**",
+        "!src/store/session.ts",
+        "!src/lib/contact-edit.ts",
+        "!src/components/contact-page.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["tsdav", "tsdav/**", "ical.js", "ical.js/**"],
+                    "message": "CardDAV goes through src/dav/ and vCard parsing through src/vcard/ (AGENTS.md)."
+                  },
+                  {
+                    "group": [
+                      "@/dav",
+                      "@/dav/**",
+                      "@/vcard",
+                      "@/vcard/**",
+                      "**/dav",
+                      "**/dav/**",
+                      "**/vcard",
+                      "**/vcard/**"
+                    ],
+                    "message": "Only src/queries/ reaches src/vcard/ and src/dav/; the rest reads Contact from src/model/ (ADR 069)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/store/session.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["tsdav", "tsdav/**", "ical.js", "ical.js/**"],
+                    "message": "CardDAV goes through src/dav/ and vCard parsing through src/vcard/ (AGENTS.md)."
+                  },
+                  {
+                    "group": ["@/vcard", "@/vcard/**", "**/vcard", "**/vcard/**"],
+                    "message": "The session reaches src/dav/ only; src/vcard/ stays behind src/queries/ (ADR 069)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["tests/**"],
       "linter": {
         "rules": {

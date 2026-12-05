@@ -2,8 +2,7 @@
  * The format a new group membership is written in (ADR 052): a group card
  * listing the member, or a CATEGORIES value on the member's own card.
  */
-import type { Contact } from "@/model/contact";
-import { groupCardOf } from "@/vcard";
+import { type Contact, groupNameOf } from "@/model/contact";
 
 export const GROUP_FORMATS = ["cards", "categories"] as const;
 export type GroupFormat = (typeof GROUP_FORMATS)[number];
@@ -25,7 +24,7 @@ export function bookGroupFormats(
 ): BookGroupFormats {
   const cards = new Set<string>();
   for (const card of groupCards) {
-    const { name } = groupCardOf(card);
+    const name = groupNameOf(card);
     if (name.length > 0) cards.add(name);
   }
   const categories = new Set<string>();

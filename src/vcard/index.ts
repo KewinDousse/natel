@@ -56,6 +56,8 @@ import {
   readBirthday,
   readCreated,
   readGroups,
+  readIsGroup,
+  readMembers,
   readNote,
   readOrg,
   readOrgDisplay,
@@ -73,7 +75,7 @@ import {
 } from "./write";
 
 export { sniffImageType } from "./photo";
-export { addressTypesOf, groupCardOf, groupsOf, isGroupCard } from "./read";
+export { groupCardOf, groupsOf, isGroupCard } from "./read";
 export { savedLabelOf, withTypes, writesAddress } from "./write";
 
 // Reserve one octet for the continuation space (RFC 6350 §3.2).
@@ -156,6 +158,8 @@ export function parse(text: string, href = "", etag = ""): Contact {
     created: created?.date ?? null,
     revision: readRevision(raw),
     unshown: readUnshown(raw, created?.prop),
+    isGroup: readIsGroup(raw),
+    members: readMembers(raw),
     raw,
   };
 }

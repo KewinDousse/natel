@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchCards, listContacts } from "@/dav";
 import type { DavAddressBook, DavAuth } from "@/dav/types";
 import type { Contact } from "@/model/contact";
-import { isGroupCard, parse } from "@/vcard";
+import { parse } from "@/vcard";
 import { contactsKey } from "./keys";
 
 /**
@@ -50,7 +50,7 @@ export async function loadFullBook(auth: DavAuth, bookHref: string): Promise<Loa
   for (const detail of details) {
     try {
       const contact = parse(detail.vcardText, detail.href, detail.etag);
-      (isGroupCard(contact) ? groups : contacts).push(contact);
+      (contact.isGroup ? groups : contacts).push(contact);
     } catch (err) {
       console.warn(
         `[queries] Skipping unparseable card ${detail.href}: ${err instanceof Error ? err.message : String(err)}`,

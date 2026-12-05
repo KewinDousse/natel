@@ -60,6 +60,23 @@ describe("parse copies the views' values", () => {
       created: null,
       revision: null,
       unshown: [],
+      isGroup: false,
+      members: [],
     });
+  });
+
+  it("reads a group card and its members, in both forms", () => {
+    const card = (lines: string[]) => parse(["BEGIN:VCARD", ...lines, "END:VCARD"].join("\r\n"));
+    expect(
+      card([
+        "VERSION:3.0",
+        "FN:Famille",
+        "X-ADDRESSBOOKSERVER-KIND:Group",
+        "X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:ada",
+      ]),
+    ).toMatchObject({ isGroup: true, members: ["ada"] });
+    expect(
+      card(["VERSION:4.0", "FN:Amis", "KIND:group", "MEMBER:urn:uuid:bob", "MEMBER:carl"]),
+    ).toMatchObject({ isGroup: true, members: ["bob", "carl"] });
   });
 });

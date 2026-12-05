@@ -74,6 +74,8 @@ function makeContact(overrides: ContactOverrides = {}): Contact {
     created: null,
     revision: null,
     unshown: [],
+    isGroup: false,
+    members: [],
     raw: {
       getFirstPropertyValue: (name: string) => (name === "org" ? (org ?? "") : ""),
     } as unknown as RawComponent,

@@ -9,6 +9,7 @@ import {
   isTypeKey,
   type RawComponent,
   type RawProperty,
+  typesIn,
   type VCardAddressField,
 } from "../model/contact";
 import {
@@ -31,7 +32,7 @@ import {
   writtenValue,
 } from "./fields";
 import { writesJoinedTypes } from "./ical-workarounds";
-import { addressPartsOf, addressTypesOf, readBirthday, readNote, structuredValue } from "./read";
+import { addressPartsOf, readBirthday, readNote, structuredValue } from "./read";
 
 /**
  * The parameters with these TYPE values. The bare parameters of joined keys
@@ -264,7 +265,7 @@ function writeAddress(prop: RawProperty, adr: VCardAddressField): void {
   const read = adr.source === undefined ? [] : addressPartsOf(adr.source.value);
   const edited = editedParts(adr);
   const held = withoutGroup(adr.source?.params ?? {});
-  const params = sameParts(addressTypesOf(held), adr.type) ? held : withTypes(held, adr.type);
+  const params = sameParts(typesIn(held), adr.type) ? held : withTypes(held, adr.type);
   const value =
     adr.source !== undefined && sameParts(read, edited)
       ? adr.source.value

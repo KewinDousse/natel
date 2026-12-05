@@ -1,6 +1,6 @@
 /**
  * The readers `parse` uses to fill `Contact` (organisation, title, address,
- * birthday, note, groups and dates), the group card accessors, and
+ * birthday, note, groups, group card and dates), the group card accessors, and
  * `groupsOf`, which reads the groups of a card changed since its parse.
  */
 
@@ -8,6 +8,7 @@ import {
   type Birthday,
   type CardDate,
   type Contact,
+  groupNameOf,
   type RawComponent,
   type RawProperty,
   typesIn,
@@ -67,11 +68,6 @@ export function structuredValue(value: unknown): unknown[] {
   return value === undefined || value === null ? [] : [value];
 }
 
-/** TYPE values among an ADR's parameters, as written. */
-export function addressTypesOf(params: Record<string, string | string[]>): string[] {
-  return typesIn(params);
-}
-
 function readAddress(raw: RawComponent, prop: RawProperty): VCardAddress {
   const jcal = prop.toJSON() as [string, Record<string, string | string[]>, string, unknown];
   const value = prop.getFirstValue();
@@ -89,7 +85,7 @@ function readAddress(raw: RawComponent, prop: RawProperty): VCardAddress {
     postalCode: rawParts[5] ?? "",
     country: rawParts[6] ?? "",
     extraParts: rawParts.slice(7),
-    type: addressTypesOf(params),
+    type: typesIn(params),
     ...(label === undefined ? {} : { label }),
   };
 }
@@ -155,12 +151,12 @@ export function readGroups(raw: RawComponent): string[] {
 }
 
 /**
- * True for a group card (ADR 022): `KIND:group` (vCard 4.0) or
+ * @internal True for a group card (ADR 022): `KIND:group` (vCard 4.0) or
  * `X-ADDRESSBOOKSERVER-KIND:group` (Apple's 3.0 form), in any case.
  */
-export function isGroupCard(contact: Contact): boolean {
+export function readIsGroup(raw: RawComponent): boolean {
   return ["kind", "x-addressbookserver-kind"].some((name) =>
-    contact.raw.getAllProperties(name).some(
+    raw.getAllProperties(name).some(
       (prop) =>
         String(prop.getFirstValue() ?? "")
           .trim()
@@ -169,28 +165,30 @@ export function isGroupCard(contact: Contact): boolean {
   );
 }
 
+/** True for a group card (ADR 022), as `raw` holds it now. */
+export function isGroupCard(contact: Contact): boolean {
+  return readIsGroup(contact.raw);
+}
+
 /**
- * A group card's name (its FN, else its N, else its UID, trimmed) and the
- * UIDs of its members, from `MEMBER` and `X-ADDRESSBOOKSERVER-MEMBER`, with
- * or without `urn:uuid:`.
+ * @internal The UIDs of `MEMBER` and `X-ADDRESSBOOKSERVER-MEMBER`, with or
+ * without `urn:uuid:`.
  */
-export function groupCardOf(contact: Contact): { name: string; members: string[] } {
-  const fn = contact.fields.fn.trim();
-  const { n: parts } = contact.fields;
-  const n = [parts.prefix, parts.given, parts.additional, parts.family, parts.suffix]
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .join(" ");
-  const name = fn || n || contact.uid.trim();
+export function readMembers(raw: RawComponent): string[] {
   const members: string[] = [];
   for (const prop of [
-    ...contact.raw.getAllProperties("member"),
-    ...contact.raw.getAllProperties("x-addressbookserver-member"),
+    ...raw.getAllProperties("member"),
+    ...raw.getAllProperties("x-addressbookserver-member"),
   ]) {
-    const value = valueText(contact.raw, prop).trim();
+    const value = valueText(raw, prop).trim();
     if (value.length > 0) members.push(value.replace(/^urn:uuid:/i, ""));
   }
-  return { name, members };
+  return members;
+}
+
+/** A group card's name and the UIDs of its members (ADR 022), as `raw` holds them now. */
+export function groupCardOf(contact: Contact): { name: string; members: string[] } {
+  return { name: groupNameOf(contact), members: readMembers(contact.raw) };
 }
 
 // A date, basic or extended, then an optional time down to the hour, fraction and zone.

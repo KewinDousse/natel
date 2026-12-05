@@ -194,6 +194,10 @@ export type Contact = {
   revision: CardDate | null;
   /** In the card's order. */
   unshown: UnshownProperty[];
+  /** A group card (ADR 022): `KIND:group` or `X-ADDRESSBOOKSERVER-KIND:group`, in any case. */
+  isGroup: boolean;
+  /** The UIDs `MEMBER` and `X-ADDRESSBOOKSERVER-MEMBER` name, without `urn:uuid:`. */
+  members: string[];
   /** The full parsed component, kept as-is for properties the UI never touches. */
   raw: RawComponent;
 };
@@ -233,4 +237,15 @@ export function unshownLinesOf(
   { datesShown }: { datesShown: boolean },
 ): string[] {
   return unshown.filter((prop) => !(datesShown && prop.created)).map((prop) => prop.line);
+}
+
+/** A group card's name (ADR 022): its FN, else its N, else its UID, trimmed. */
+export function groupNameOf(contact: Contact): string {
+  const fn = contact.fields.fn.trim();
+  const { n: parts } = contact.fields;
+  const n = [parts.prefix, parts.given, parts.additional, parts.family, parts.suffix]
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .join(" ");
+  return fn || n || contact.uid.trim();
 }

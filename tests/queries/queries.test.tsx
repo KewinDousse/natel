@@ -82,7 +82,6 @@ vi.mock("@/dav", async () => ({
 
 vi.mock("@/vcard", () => ({
   parse: mockParse,
-  isGroupCard: () => false,
   serialise: mockSerialise,
   stampRevision: mockStampRevision,
 }));
@@ -163,6 +162,8 @@ function makeContact(overrides: Partial<Contact> = {}): Contact {
     created: null,
     revision: null,
     unshown: [],
+    isGroup: false,
+    members: [],
     raw: { toString: () => "vcard" } as unknown as Contact["raw"],
   };
   return {

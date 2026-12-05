@@ -19,7 +19,6 @@ import {
 } from "@/queries";
 import { contactsKey } from "@/queries/keys";
 import { useAuth, useSelectedBook } from "@/store/session";
-import { isGroupCard } from "@/vcard";
 
 /** A card to create that looks like `match`, a contact the book has. */
 export type SimilarCard = { card: PlannedCard; match: string };
@@ -123,7 +122,7 @@ export function useBookTransfer() {
               key,
               (old) =>
                 old &&
-                (isGroupCard(contact)
+                (contact.isGroup
                   ? { ...old, groups: [...old.groups, contact] }
                   : { ...old, contacts: [...old.contacts, contact] }),
             );

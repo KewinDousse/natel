@@ -4,14 +4,18 @@
  * compared trimmed and case-sensitive.
  */
 import { bookGroupFormats, groupNames } from "@/lib/group-format";
-import type { Contact } from "@/model/contact";
-import { groupCardOf } from "@/vcard";
+import { type Contact, groupNameOf } from "@/model/contact";
 
 type GroupCard = { name: string; members: string[] };
 
+const groupOf = (card: Contact): GroupCard => ({
+  name: groupNameOf(card),
+  members: card.members,
+});
+
 /** A contact's groups, each name once, group cards first. */
 export function contactGroupNames(contact: Contact, groupCards: Contact[]): string[] {
-  return namesOf(contact, groupCards.map(groupCardOf));
+  return namesOf(contact, groupCards.map(groupOf));
 }
 
 function namesOf(contact: Contact, groupCards: GroupCard[]): string[] {
@@ -52,7 +56,7 @@ export function bookGroups(
 ): { groups: BookGroup[]; noGroupCount: number } {
   const counts = new Map<string, number>();
   for (const name of bookGroupNames(contacts, groupCards)) counts.set(name, 0);
-  const cards = groupCards.map(groupCardOf);
+  const cards = groupCards.map(groupOf);
   let noGroupCount = 0;
   for (const contact of contacts) {
     const names = namesOf(contact, cards);
@@ -74,7 +78,7 @@ export function contactsInGroup(
   groupCards: Contact[],
   choice: GroupChoice,
 ): Contact[] {
-  const cards = groupCards.map(groupCardOf);
+  const cards = groupCards.map(groupOf);
   return contacts.filter((contact) => {
     const names = namesOf(contact, cards);
     return choice === NO_GROUP ? names.length === 0 : names.includes(choice);

@@ -3,8 +3,7 @@
  * dispatch. Pure, so the page and its tests share it.
  */
 
-import type { PhotoEdit } from "@/model/contact";
-import { addressTypesOf } from "@/vcard";
+import { type PhotoEdit, typesIn } from "@/model/contact";
 import {
   type AddressKind,
   appleBuiltInOf,
@@ -107,7 +106,7 @@ export function draftReducer(state: ContactDraft, action: DraftAction): ContactD
           return {
             ...adr,
             // The label goes with the TYPE it was read with.
-            type: adr.source === undefined ? adr.type : addressTypesOf(adr.source.params),
+            type: adr.source === undefined ? adr.type : typesIn(adr.source.params),
             customLabel: undefined,
             dropLabel: undefined,
           };

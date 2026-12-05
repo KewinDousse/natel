@@ -6,7 +6,6 @@
 
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import type { Contact } from "@/model/contact";
-import { isGroupCard } from "@/vcard";
 import { fold } from "./contact-list";
 
 function nameKey(contact: Contact): string | null {
@@ -45,11 +44,11 @@ function keysOf(contact: Contact): string[] {
 export function similarContactFinder(book: readonly Contact[]): (card: Contact) => Contact | null {
   const index = new Map<string, Contact>();
   for (const contact of book) {
-    if (isGroupCard(contact)) continue;
+    if (contact.isGroup) continue;
     for (const key of keysOf(contact)) if (!index.has(key)) index.set(key, contact);
   }
   return (card) => {
-    if (isGroupCard(card)) return null;
+    if (card.isGroup) return null;
     for (const key of keysOf(card)) {
       const match = index.get(key);
       if (match) return match;
