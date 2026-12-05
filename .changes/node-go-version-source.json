@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Reads the Node version from one file in CI and points the docs at it and at `session/go.mod`; the app does not change."
+}

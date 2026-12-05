@@ -43,8 +43,8 @@ Then, depending on the change:
 
 ## Setup
 
-Use Node 24 and the pnpm version pinned in `package.json` (`corepack enable`).
-From your clone:
+Use the Node major in `.node-version` and the pnpm version pinned in
+`package.json` (`corepack enable`). From your clone:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -77,7 +77,8 @@ unchanged but for a sentence naming a later entry.
 `natel-session`, the image's entrypoint and session process, is Go with no
 dependency. Changes under `session/` need its checks: `gofmt`, `go vet`,
 `staticcheck`, `govulncheck` and the tests. The script fetches both analysers
-at pinned versions. With Go 1.27, from `session/`:
+at pinned versions. With at least the Go of `session/go.mod`'s `go` line, from
+`session/`:
 
 ```sh
 sh ../scripts/session-check.sh
@@ -88,8 +89,10 @@ checks the standard library of the Go that runs it, and CI uses the
 Dockerfile's Go image:
 
 ```sh
-docker run --rm -v "$PWD":/src -w /src/session golang:1.27-alpine \
-  sh ../scripts/session-check.sh
+image=$(sed -n 's/^FROM --platform=$BUILDPLATFORM \(golang:[^ ]*\) AS session$/\1/p' Dockerfile)
+test -n "$image" || echo "No Go image found in the Dockerfile" >&2
+test -n "$image" &&
+  docker run --rm -v "$PWD":/src -w /src/session "$image" sh ../scripts/session-check.sh
 ```
 
 `pnpm dev` and the end-to-end suite don't need Go: Vite mirrors the session

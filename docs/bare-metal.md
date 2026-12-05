@@ -8,8 +8,8 @@ the places where a default would leave a hole.
 
 ## Build
 
-You need Node 24 with pnpm (`corepack enable`) and Go 1.27. Build from a
-release tag:
+You need the Node major in `.node-version` with pnpm (`corepack enable`), and
+at least the Go of `session/go.mod`'s `go` line. Build from a release tag:
 
 ```sh
 git clone https://github.com/KewinDousse/natel.git
