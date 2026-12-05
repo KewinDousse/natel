@@ -68,6 +68,12 @@ The regular build requires a server; `pnpm dev` is for development only.
 pnpm check       # typecheck, Biome lint/format, unit tests
 ```
 
+A change to `docs/DECISIONS.md` also needs `pnpm decisions:check`, which CI
+runs on every pull request marked ready. Against `origin/main`, it checks the
+numbering, parts and length of new entries, flags names that look like files
+or functions and some phrasings of the discussion, and keeps merged entries
+unchanged but for a sentence naming a later entry.
+
 `natel-session`, the image's entrypoint and session process, is Go with no
 dependency. Changes under `session/` need its checks: `gofmt`, `go vet`,
 `staticcheck`, `govulncheck` and the tests. The script fetches both analysers

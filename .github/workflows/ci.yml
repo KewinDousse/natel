@@ -105,6 +105,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      # No TESTS guard: an ADR change is documentation only. HEAD^1 is the
+      # merge commit's base.
+      - if: github.event_name == 'pull_request'
+        run: pnpm decisions:check HEAD^1
       - if: env.TESTS == 'true'
         run: pnpm typecheck && pnpm test
       # natel-session (ADR 032), with the Go image the Dockerfile builds it in.

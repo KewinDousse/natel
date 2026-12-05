@@ -17,6 +17,7 @@
     "perf:books": "playwright test --config playwright.performance.config.ts",
     "e2e:demo": "playwright test --config playwright.demo.config.ts",
     "brand:images": "tsx scripts/brand-images.ts",
+    "decisions:check": "node scripts/decisions.mjs check",
     "changes:check": "node scripts/changes.mjs check",
     "changes:validate": "node scripts/changes.mjs validate",
     "release:verify": "node scripts/changes.mjs verify"

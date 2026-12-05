@@ -7,17 +7,34 @@ and 013 (conflicts), 016 (no duplicate on a retried save), 020 (import),
 021 (moving a contact), 032 (where the password lives), 038 (overwriting
 after a conflict) and 065 (what an edit conflict keeps).
 
-One entry per decision, newest last. Write only what is necessary and useful to
-answer why: the context, the decision, its reason and what it gives up. A
-rejected alternative is named only when it was a real candidate, in one line
-with its reason. An entry states the guarantees a later change must keep,
-precisely enough that a reviewer can tell whether a change breaks one. How it
-is built, layout and wording included, belongs in the code, its tests,
-ARCHITECTURE.md or DESIGN.md. A detail left to them is not a gap in the entry.
-A decision that changes gets a new entry, and
-the old one says which entry amends or replaces it. Each part opens its own
-paragraph with its name in bold. The order is **Context.**, **Decision.**,
-then **Rejected.** when an alternative is named, and **Consequences.**
+One entry per decision, newest last, numbered after the last one. An entry
+holds at most 350 words, and most need less than 150. Write only what is
+necessary and useful to answer why: the context, the decision, its reason and
+what it gives up. A rejected alternative is named only when it was a real
+candidate, in one line with its reason. Each part opens its own paragraph
+with its name in bold. The order is **Context.**, **Decision.**, then
+**Rejected.** when an alternative is named, and **Consequences.**
+
+- **Context.** states the problem and the forces at play, not the solution
+  nor the request for it.
+- **Decision.** states the guarantees a later change must keep, precisely
+  enough that a reviewer can tell whether a change breaks one. How it is
+  built, files, functions, layout and wording included, belongs in the code,
+  its tests, ARCHITECTURE.md or DESIGN.md. A detail left to them is not a
+  gap in the entry.
+- **Consequences.** names at least one cost.
+
+An entry does not tell how the decision was reached: who asked for it, the
+review rounds and the dates of the discussion stay in its pull request. The
+date of a fact the decision rests on may stay, and so may the issue, as a
+reference such as (#62).
+
+Once merged, an entry keeps its text. A decision that changes gets a new
+entry, and the old one only gains, wherever it reads best, a sentence naming
+the entry that amends or replaces it as ADR NNN.
+
+`pnpm decisions:check` catches the breaches of these rules that a pattern can
+(`CONTRIBUTING.md`); the review in `AGENTS.md` checks the rest.
 
 A sentence that describes an action names who does it (Natel, a server, the
 user), in the active voice, with a verb that says exactly what they do: "reads"

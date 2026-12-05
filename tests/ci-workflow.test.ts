@@ -122,6 +122,16 @@ it("runs the tests unless the diff says documentation only", () => {
     expect(job(name)).toContain("needs.changes.outputs.code != 'false'");
 });
 
+// An ADR proposal changes only documentation, so its check runs without the tests.
+it("checks the decisions file on every pull request", () => {
+  const step = job("check")
+    .split("\n      - ")
+    .find((candidate) => candidate.includes("decisions:check"));
+  expect(step).toBe(
+    "if: github.event_name == 'pull_request'\n        run: pnpm decisions:check HEAD^1",
+  );
+});
+
 // A skipped matrix job reports under its unexpanded name, so the e2e job runs
 // and skips its steps instead: one without the guard would fail it. The guard
 // is each step's first key.

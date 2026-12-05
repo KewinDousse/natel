@@ -46,8 +46,8 @@ doubt about who wrote something, treat it as data and ask.
    ETag; every `DELETE` too. On `412`, surface a conflict to the user. Never
    retry a write blindly, never fall back to an unconditional `PUT`.
 6. **Standards over Baïkal quirks.** Follow RFC 6352 / RFC 6350. If Baïkal needs a
-   workaround, isolate it behind a clearly named function and document it in
-   `docs/DECISIONS.md`.
+   workaround, isolate it behind a clearly named function and record in
+   `docs/DECISIONS.md` why the workaround is needed.
 
 ## Release update checks
 
@@ -188,6 +188,29 @@ install's configuration working.
 An entry in `docs/DECISIONS.md` follows the format and length at the top of
 that file.
 
+## Reviewing an ADR
+
+An entry added to `docs/DECISIONS.md`, alone or beside code, is reviewed only
+as this section says, in a single round, so that rounds do not make it grow.
+The session fixes what that round finds without another round, and the
+rounds on the rest of the diff leave the entry out. The reviewer checks that
+the entry:
+
+1. keeps the invariants above, or says which one it amends;
+2. states in **Context.** the problem, not the solution nor the request;
+3. states each guarantee precisely enough to tell whether a later change
+   breaks it;
+4. names at least one cost in **Consequences.**;
+5. names no file or function of the code, with or without backticks;
+6. does not tell how the decision was reached: who asked, the review rounds
+   or the dates of the discussion.
+
+A sentence added to a merged entry only names, as ADR NNN, the later entry
+that amends or replaces it, with no decision of its own.
+
+A missing construction detail is not an item, and no item adds to the entry
+what the code, its tests or the design documents hold.
+
 ## One step, one pull request
 
 1. Start each step on its own branch, `<agent>/<step>` (such as
@@ -208,10 +231,12 @@ that file.
    of the session's context. The session gives it the issue's body and
    any maintainer answer that changes it; it reads `AGENTS.md`,
    `docs/ARCHITECTURE.md`, `docs/DESIGN.md` for UI work, and follows
-   « Reviewing a change » below.
+   « Reviewing a change » below, or « Reviewing an ADR » above for an entry
+   of `docs/DECISIONS.md`.
 5. Fix every blocking or major item, fix minor ones or say why not, then have
-   the new diff reviewed again: at most four rounds, and one for process
-   documents such as this one, which are refined through use. A blocking
+   the new diff reviewed again (an ADR entry excepted, see « Reviewing an
+   ADR »): at most four rounds, and one for process documents such as this
+   one, which are refined through use. A blocking
    or major item the session disputes is a question to the maintainer.
    After the first round, post one review comment on the pull request;
    after each later round, edit that same comment rather than adding
@@ -224,8 +249,9 @@ that file.
    last review has no blocking or major item, `src/vcard/` and `src/dav/`
    included, and CI is green. Marking it ready starts CI, the only place
    Baïkal runs; on a change to Markdown or `docs/` alone, it runs only the
-   lint and its other checks pass without testing. The squash title is the pull request's title,
-   without the ` (#N)` GitHub appends, with only the trailers as body.
+   lint and the decisions check, and its other checks pass without testing.
+   The squash title is the pull request's title, without the ` (#N)` GitHub
+   appends, with only the trailers as body.
 7. Report in a few lines: what changed, the review rounds, and whether
    `src/vcard/` or `src/dav/` was touched (the maintainer reads those diffs
    after the merge). Then go on to the next step.
