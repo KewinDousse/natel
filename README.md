@@ -75,8 +75,7 @@ shortcuts · installable as an app.
 - [User guide](docs/user-guide.md) · [Compatibility](docs/compatibility.md) ·
   [Deployment and updates](docs/deployment.md) ·
   [Troubleshooting](docs/troubleshooting.md)
-- **What's next:** [1.0.0](https://github.com/KewinDousse/natel/milestone/2)
-  leaves beta, then [1.1.0](https://github.com/KewinDousse/natel/milestone/4).
+- **What's next:** [milestones](https://github.com/KewinDousse/natel/milestones).
 - **Update checks:** Natel looks for new releases from your server, sending
   no contacts or credentials. [Turn them off](docs/deployment.md#update-checks).
 - **Help:** [open an issue](https://github.com/KewinDousse/natel/issues/new/choose);
