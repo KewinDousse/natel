@@ -11,7 +11,7 @@
  * the server.
  */
 import { create } from "zustand";
-import { clearCachedDavSessions, closeSession, currentSession } from "@/dav";
+import { clearCachedDavSessions, closeSession, currentSession, onUserChange } from "@/dav";
 import type { DavAddressBook, DavAuth } from "@/dav/types";
 import { bookParam } from "@/lib/book-param";
 import type { GroupChoice } from "@/lib/contact-groups";
@@ -29,6 +29,8 @@ export interface SessionState {
   signOutFailed: boolean;
   /** The group the list is filtered on, NO_GROUP for contacts in none, or null for every contact. */
   groupFilter: GroupChoice | null;
+  /** The browser's session became another user's: the page reloads without asking (ADR 072). */
+  userChanged: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -63,6 +65,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   selectedBook: null,
   signOutFailed: false,
   groupFilter: null,
+  userChanged: false,
 
   login: (auth: DavAuth) => {
     set({ auth, selectedBook: null, groupFilter: null });
@@ -75,7 +78,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   logout: async () => {
     if (!(await closeSession())) {
-      set({ signOutFailed: true });
+      // A change of user ends this tab's session already: the reload is on its way.
+      set({ signOutFailed: !get().userChanged });
       return false;
     }
     clearCachedDavSessions();
@@ -95,6 +99,13 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     set({ groupFilter: choice });
   },
 }));
+
+// Reloading drops this tab's contacts and unsaved edits, then opens the new
+// user's.
+onUserChange(() => {
+  useSessionStore.setState({ userChanged: true });
+  globalThis.location.replace("/");
+});
 
 // ---------------------------------------------------------------------------
 // Selectors

@@ -40,10 +40,10 @@ test("sends the security and cache headers", async ({ request }) => {
   // An answer from the server carries these, and only these: Radicale sends
   // its own (tests/e2e/radicale.sh), which would add to them. Asked of the
   // user's home, since a server's root need not be DAV: Baïkal's is a page.
-  await signIn(request);
+  const session = await signIn(request);
   const answer = await request.fetch(`/dav${SERVER.home}`, {
     method: "PROPFIND",
-    headers: { Depth: "0" },
+    headers: { Depth: "0", ...session },
   });
   expect(answer.status()).toBe(207);
   const values = (name: string) =>

@@ -1,5 +1,6 @@
 import { useBlocker, useRouter } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
+import { useSessionStore } from "@/store/session";
 
 /** The element that scrolls `element`: the detail pane from lg, the page below. */
 function scrollParentOf(element: HTMLElement): HTMLElement | Window {
@@ -65,7 +66,8 @@ export function useContactNavigation({
   // History blocker — intercept back/forward when dirty using TanStack Router's blocker API
   const blocker = useBlocker({
     shouldBlockFn: () => hasChanges,
-    enableBeforeUnload: () => hasChanges,
+    // A change of user drops the edit on purpose, with no prompt (ADR 072).
+    enableBeforeUnload: () => hasChanges && !useSessionStore.getState().userChanged,
     disabled: !edit,
     withResolver: true,
   });

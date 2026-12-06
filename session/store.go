@@ -21,6 +21,9 @@ const (
 var errFull = errors.New("too many sessions")
 
 type session struct {
+	// id names the session to the app, which sends it with each /dav request
+	// and sign-out (ADR 072). Unlike the token, it opens nothing.
+	id         string
 	username   string
 	credential credential
 	// cookie is the name the token was issued under: a token read under the
@@ -56,11 +59,14 @@ func randomToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// open creates a session and returns its token.
-func (st *store) open(username string, cred credential, cookie string) (string, error) {
-	token, err := randomToken()
-	if err != nil {
-		return "", err
+// open creates a session and returns its token and id. Both are 256
+// random bits, so no two sessions share either, across restarts too.
+func (st *store) open(username string, cred credential, cookie string) (token, id string, err error) {
+	if token, err = randomToken(); err != nil {
+		return "", "", err
+	}
+	if id, err = randomToken(); err != nil {
+		return "", "", err
 	}
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -69,26 +75,37 @@ func (st *store) open(username string, cred credential, cookie string) (string, 
 	if len(st.sessions) >= maxSessions {
 		st.sweepLocked(now)
 		if len(st.sessions) >= maxSessions {
-			return "", errFull
+			return "", "", errFull
 		}
 	}
 	st.sessions[sha256.Sum256([]byte(token))] = &session{
+		id:         id,
 		username:   username,
 		credential: cred,
 		cookie:     cookie,
 		created:    now,
 		lastSeen:   now,
 	}
-	return token, nil
+	return token, id, nil
 }
 
 // get returns a live session and counts the call as activity.
 func (st *store) get(token, cookie string) (session, bool) {
+	return st.getWithID(token, cookie, nil)
+}
+
+// getAs is get for a request that names its session's id: another id gets
+// nothing, and the session isn't counted as used.
+func (st *store) getAs(token, cookie, id string) (session, bool) {
+	return st.getWithID(token, cookie, &id)
+}
+
+func (st *store) getWithID(token, cookie string, id *string) (session, bool) {
 	key := sha256.Sum256([]byte(token))
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	s, ok := st.sessions[key]
-	if !ok || s.cookie != cookie {
+	if !ok || s.cookie != cookie || (id != nil && *id != s.id) {
 		return session{}, false
 	}
 	now := st.now()
@@ -100,10 +117,17 @@ func (st *store) get(token, cookie string) (session, bool) {
 	return *s, true
 }
 
-func (st *store) close(token string) {
+// closeAs ends the token's session, unless it is live under another id:
+// a tab can't end the session another tab opened since (ADR 072).
+func (st *store) closeAs(token, id string) bool {
+	key := sha256.Sum256([]byte(token))
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	delete(st.sessions, sha256.Sum256([]byte(token)))
+	if s, ok := st.sessions[key]; ok && s.id != id && !s.expired(st.now()) {
+		return false
+	}
+	delete(st.sessions, key)
+	return true
 }
 
 func (st *store) sweep() {

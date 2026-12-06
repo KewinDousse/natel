@@ -2,7 +2,7 @@ import { createConnection } from "node:net";
 import { expect, test } from "@playwright/test";
 import { BOOK_PATH, resetBook } from "./dav";
 import { APP_URL, PASSWORD, SERVER_NAME, USER } from "./env";
-import { openSession } from "./session";
+import { openSession, SESSION_ID } from "./session";
 
 function stalledRequest(request: string): Promise<{ elapsed: number; statusLine: string }> {
   const app = new URL(APP_URL);
@@ -31,9 +31,9 @@ function stalledRequest(request: string): Promise<{ elapsed: number; statusLine:
 
 async function stalledUpload(host: string): Promise<{ elapsed: number; statusLine: string }> {
   await resetBook();
-  const cookie = await openSession(APP_URL, USER, PASSWORD);
+  const { cookie, id } = await openSession(APP_URL, USER, PASSWORD);
   return stalledRequest(
-    `PUT /dav${BOOK_PATH}stalled-upload.vcf HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\nIf-None-Match: *\r\nContent-Length: 1000\r\n\r\nBEGIN:VCARD`,
+    `PUT /dav${BOOK_PATH}stalled-upload.vcf HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\n${SESSION_ID}: ${id}\r\nIf-None-Match: *\r\nContent-Length: 1000\r\n\r\nBEGIN:VCARD`,
   );
 }
 

@@ -96,7 +96,7 @@ func TestSignInAnswersADigestServer(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("sign-in: %d", w.Code)
 	}
-	r := withCookie(authRequest(), sessionCookie(t, w))
+	r := as(authRequest(), sessionCookie(t, w), sessionIDOf(t, w))
 	r.Header.Set("X-Forwarded-Method", "PUT")
 	r.Header.Set("X-Forwarded-Uri", "/dav.php/addressbooks/alice/contacts/a.vcf")
 	auth := serve(h, r)

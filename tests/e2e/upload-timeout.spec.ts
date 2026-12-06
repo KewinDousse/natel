@@ -9,12 +9,13 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { freePort } from "./ports";
-import { openSession } from "./session";
+import { openSession, SESSION_ID } from "./session";
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "../..");
-// The session cookie that gets each /dav request through (ADR 032), set once signed in.
+// The session cookie and id that get each /dav request through (ADR 032, ADR 072), set once signed in.
 let cookie = "";
+let sessionId = "";
 
 type CaddyServer = {
   protocols?: string[];
@@ -61,7 +62,7 @@ function interruptedUpload(
     let reply = "";
     const socket = createConnection({ host: url.hostname, port: Number(url.port) }, () => {
       socket.write(
-        `PUT /dav/${path} HTTP/1.1\r\nHost: ${url.host}\r\nCookie: ${cookie}\r\n${close ? "Connection: close\r\n" : ""}If-None-Match: *\r\nContent-Length: 1000\r\n\r\nBEGIN:VCARD`,
+        `PUT /dav/${path} HTTP/1.1\r\nHost: ${url.host}\r\nCookie: ${cookie}\r\n${SESSION_ID}: ${sessionId}\r\n${close ? "Connection: close\r\n" : ""}If-None-Match: *\r\nContent-Length: 1000\r\n\r\nBEGIN:VCARD`,
       );
       if (trickle) progress = setInterval(() => socket.write("x"), 200);
     });
@@ -100,7 +101,7 @@ function completeUpload(origin: string, agent: Agent): Promise<Socket | undefine
       {
         method: "PUT",
         agent,
-        headers: { Cookie: cookie, "If-None-Match": "*" },
+        headers: { Cookie: cookie, [SESSION_ID]: sessionId, "If-None-Match": "*" },
       },
       (response) => {
         response.resume();
@@ -141,6 +142,7 @@ function http2Upload(
       ":method": "PUT",
       ":path": `/dav/${path}`,
       cookie,
+      [SESSION_ID.toLowerCase()]: sessionId,
       "if-none-match": "*",
     });
     let status: number | undefined;
@@ -303,7 +305,7 @@ test("bounds stalled and trickling uploads and releases their upstream requests"
         }
       })
       .toBe(200);
-    cookie = await openSession(origin, "synthetic", "password");
+    ({ cookie, id: sessionId } = await openSession(origin, "synthetic", "password"));
     const [rejected, keptAlive, stalled, trickling, abandoned] = await allEnded([
       interruptedUpload(origin, "rejected.vcf", { close: true }),
       // A browser closes its side once an answer tells it to. A client that

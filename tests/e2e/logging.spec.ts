@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { freePort } from "./ports";
-import { openSession } from "./session";
+import { openSession, SESSION_ID } from "./session";
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "../..");
@@ -47,8 +47,13 @@ test("logs DAV status and timing without private request or response data", asyn
   const body = `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${secrets.contact}\r\nEND:VCARD\r\n`;
   let status = 207;
   let rawResponse: string | undefined;
+  // What reached the server of Natel's own headers: none should.
+  const leaked = new Set<string>();
   const backend = createServer((request, response) => {
     request.resume();
+    for (const name of ["natel-session-id", "cookie"]) {
+      if (name in request.headers) leaked.add(name);
+    }
     if (rawResponse) {
       request.socket.end(rawResponse);
       return;
@@ -120,12 +125,17 @@ test("logs DAV status and timing without private request or response data", asyn
     // Static successes and failures must not create access records.
     await fetch(`${origin}/assets/${secrets.contact}.js`);
     // The backend's 207 to natel-session's check accepts the sign-in.
-    const sessionCookie = await openSession(origin, secrets.username, secrets.password);
+    const { cookie: sessionCookie, id: sessionId } = await openSession(
+      origin,
+      secrets.username,
+      secrets.password,
+    );
     const sessionToken = sessionCookie.slice(sessionCookie.indexOf("=") + 1);
     const url = `${origin}/dav/${secrets.username}/${secrets.contact}.vcf?token=${secrets.query}`;
     const headers = {
       Authorization: authorization,
       Cookie: `${sessionCookie}; session=${secrets.cookie}`,
+      [SESSION_ID]: sessionId,
       "X-Private": secrets.header,
       Referer: `${origin}/${secrets.contact}`,
       "If-Match": `"${secrets.etag}"`,
@@ -191,7 +201,14 @@ test("logs DAV status and timing without private request or response data", asyn
       expect(entry).not.toHaveProperty("resp_headers");
       expect(entry).not.toHaveProperty("user_id");
     }
-    for (const secret of [...Object.values(secrets), authorization, sessionToken, body]) {
+    expect([...leaked]).toEqual([]);
+    for (const secret of [
+      ...Object.values(secrets),
+      authorization,
+      sessionToken,
+      sessionId,
+      body,
+    ]) {
       expect(output).not.toContain(secret);
     }
   } finally {

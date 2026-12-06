@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "A tab left open while someone else signs in to Natel in the same browser now reloads on the new account at its next request, dropping its unsaved edits, instead of showing or saving the previous account's contacts (a tab opened before the upgrade needs one reload)."
+}

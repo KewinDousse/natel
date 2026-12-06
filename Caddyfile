@@ -198,6 +198,8 @@ http://:{$NATEL_HEALTH_PORT:2021} {
       # outlive the logout in the browser.
       header_up -Cookie
       header_down -Set-Cookie
+      # The session's id is natel-session's too (ADR 072).
+      header_up -Natel-Session-Id
       # The server's own copies of the headers set below would add to them,
       # and its software and version are nobody's business.
       header_down -Content-Security-Policy

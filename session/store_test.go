@@ -15,7 +15,7 @@ func (c *clock) now() time.Time { return c.t }
 func TestStoreExpiresIdleSessions(t *testing.T) {
 	c := &clock{t: time.Unix(1_700_000_000, 0)}
 	st := newStore(c.now)
-	token, err := st.open("alice", basicCredential("Basic x"), cookieName)
+	token, _, err := st.open("alice", basicCredential("Basic x"), cookieName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestStoreExpiresIdleSessions(t *testing.T) {
 func TestStoreEndsSessionsAtTheirLifetime(t *testing.T) {
 	c := &clock{t: time.Unix(1_700_000_000, 0)}
 	st := newStore(c.now)
-	token, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	token, _, _ := st.open("alice", basicCredential("Basic x"), cookieName)
 	for c.t.Before(time.Unix(1_700_000_000, 0).Add(maxLifetime - time.Hour)) {
 		c.t = c.t.Add(time.Hour)
 		if _, ok := st.get(token, cookieName); !ok {
@@ -52,12 +52,14 @@ func TestStoreEndsSessionsAtTheirLifetime(t *testing.T) {
 func TestStoreClosesAndSweeps(t *testing.T) {
 	c := &clock{t: time.Unix(1_700_000_000, 0)}
 	st := newStore(c.now)
-	closed, _ := st.open("alice", basicCredential("Basic x"), cookieName)
-	st.close(closed)
+	closed, id, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	if !st.closeAs(closed, id) {
+		t.Fatal("the session's own id didn't close it")
+	}
 	if _, ok := st.get(closed, cookieName); ok {
 		t.Fatal("a closed session stayed open")
 	}
-	_, _ = st.open("bob", basicCredential("Basic y"), cookieName)
+	_, _, _ = st.open("bob", basicCredential("Basic y"), cookieName)
 	c.t = c.t.Add(idleTimeout)
 	st.sweep()
 	if len(st.sessions) != 0 {
@@ -69,25 +71,65 @@ func TestStoreCapsSessions(t *testing.T) {
 	c := &clock{t: time.Unix(1_700_000_000, 0)}
 	st := newStore(c.now)
 	fill(st, maxSessions)
-	if _, err := st.open("alice", basicCredential("Basic x"), cookieName); err != errFull {
+	if _, _, err := st.open("alice", basicCredential("Basic x"), cookieName); err != errFull {
 		t.Fatalf("got %v, want errFull", err)
 	}
 	// Expired sessions make room again.
 	c.t = c.t.Add(idleTimeout)
-	if _, err := st.open("alice", basicCredential("Basic x"), cookieName); err != nil {
+	if _, _, err := st.open("alice", basicCredential("Basic x"), cookieName); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestStoreTokensAreUniqueAndUnguessable(t *testing.T) {
 	st := newStore(time.Now)
-	a, _ := st.open("alice", basicCredential("Basic x"), cookieName)
-	b, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	a, _, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	b, _, _ := st.open("alice", basicCredential("Basic x"), cookieName)
 	if a == b || len(a) < 43 {
 		t.Fatalf("weak tokens: %q, %q", a, b)
 	}
 	if _, ok := st.get(a+"x", cookieName); ok {
 		t.Fatal("a altered token opened a session")
+	}
+}
+
+func TestStoreIDsAreUniqueAndOpenNothing(t *testing.T) {
+	st := newStore(time.Now)
+	tokenA, idA, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	_, idB, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	if idA == idB || idA == tokenA || len(idA) < 43 {
+		t.Fatalf("weak ids: %q, %q", idA, idB)
+	}
+	if _, ok := st.get(idA, cookieName); ok {
+		t.Fatal("an id opened a session as a token")
+	}
+	if s, ok := st.getAs(tokenA, cookieName, idA); !ok || s.id != idA {
+		t.Fatal("the session's own id didn't reach it")
+	}
+}
+
+func TestStoreRefusesAnotherIDWithoutSideEffect(t *testing.T) {
+	c := &clock{t: time.Unix(1_700_000_000, 0)}
+	st := newStore(c.now)
+	token, id, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	_, other, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+	c.t = c.t.Add(idleTimeout - time.Second)
+	for _, wrong := range []string{"", other} {
+		if _, ok := st.getAs(token, cookieName, wrong); ok {
+			t.Fatalf("id %q reached the session", wrong)
+		}
+		if st.closeAs(token, wrong) {
+			t.Fatalf("id %q closed the session", wrong)
+		}
+	}
+	// The refusals didn't count as activity: the session still ends on time.
+	c.t = c.t.Add(time.Second)
+	if _, ok := st.getAs(token, cookieName, id); ok {
+		t.Fatal("a refused request kept the session alive")
+	}
+	// An ended session closes whatever the id, as a sign-out without one.
+	if !st.closeAs(token, other) {
+		t.Fatal("an expired session refused to close")
 	}
 }
 
@@ -97,27 +139,27 @@ func TestStoreKeepsEachUsersRecentSessionsOnly(t *testing.T) {
 	var tokens []string
 	for range maxPerUser {
 		c.t = c.t.Add(time.Second)
-		token, _ := st.open("alice", basicCredential("Basic x"), cookieName)
+		token, _, _ := st.open("alice", basicCredential("Basic x"), cookieName)
 		tokens = append(tokens, token)
 	}
 	// The first one is used again: the second becomes the oldest.
 	c.t = c.t.Add(time.Second)
 	st.get(tokens[0], cookieName)
-	_, _ = st.open("alice", basicCredential("Basic x"), cookieName)
+	_, _, _ = st.open("alice", basicCredential("Basic x"), cookieName)
 	if _, ok := st.get(tokens[1], cookieName); ok {
 		t.Fatal("the least recently used session stayed open")
 	}
 	if _, ok := st.get(tokens[0], cookieName); !ok {
 		t.Fatal("a recently used session closed")
 	}
-	if _, err := st.open("bob", basicCredential("Basic y"), cookieName); err != nil || len(st.sessions) != maxPerUser+1 {
+	if _, _, err := st.open("bob", basicCredential("Basic y"), cookieName); err != nil || len(st.sessions) != maxPerUser+1 {
 		t.Fatalf("another user's sign-in: %v, %d sessions", err, len(st.sessions))
 	}
 }
 
 func TestStoreReadsATokenUnderItsOwnCookieNameOnly(t *testing.T) {
 	st := newStore(time.Now)
-	token, _ := st.open("alice", basicCredential("Basic x"), secureCookieName)
+	token, _, _ := st.open("alice", basicCredential("Basic x"), secureCookieName)
 	if _, ok := st.get(token, cookieName); ok {
 		t.Fatal("a __Host- token opened a session as a plain cookie")
 	}
@@ -129,8 +171,8 @@ func TestStoreReadsATokenUnderItsOwnCookieNameOnly(t *testing.T) {
 func TestStoreCountsSpellingsOfALoginAsOneAccount(t *testing.T) {
 	st := newStore(time.Now)
 	for i := range maxPerUser + 5 {
-		_, _ = st.open("alice"+strings.Repeat(" ", i%3), basicCredential("Basic x"), cookieName)
-		_, _ = st.open("ALICE", basicCredential("Basic x"), cookieName)
+		_, _, _ = st.open("alice"+strings.Repeat(" ", i%3), basicCredential("Basic x"), cookieName)
+		_, _, _ = st.open("ALICE", basicCredential("Basic x"), cookieName)
 	}
 	if len(st.sessions) != maxPerUser {
 		t.Fatalf("%d sessions for one account", len(st.sessions))

@@ -27,8 +27,11 @@ test("refuses the methods the app never sends", async ({ request }) => {
 
 // Through Caddy as through Vite's proxy, which mirrors it.
 test("hides the server's software and version", async ({ request }) => {
-  await signIn(request);
-  const response = await request.fetch("/dav/", { method: "PROPFIND", headers: { Depth: "0" } });
+  const session = await signIn(request);
+  const response = await request.fetch("/dav/", {
+    method: "PROPFIND",
+    headers: { Depth: "0", ...session },
+  });
   // Past the session, whatever the server answers at its root (Baïkal: 405).
   expect(response.status()).not.toBe(401);
   const headers = response.headers();

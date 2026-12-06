@@ -114,7 +114,12 @@ export async function deleteCard(auth: DavAuth, href: string, etag: string): Pro
   return await session.deleteCard(href, etag);
 }
 
-export { closeSession, currentSession, openSession } from "./session";
+export {
+  closeSession,
+  currentSession,
+  onUserChange,
+  openSession,
+} from "./session";
 export type {
   DavAddressBook,
   DavAuth,

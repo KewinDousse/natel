@@ -20,21 +20,38 @@ const MAX_REDIRECTS = 5;
 const PRINCIPAL_QUERY = `<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>`;
 
-type Session = { username: string; credential: Credential; created: number; lastSeen: number };
+type Session = {
+  id: string;
+  username: string;
+  credential: Credential;
+  created: number;
+  lastSeen: number;
+};
+
+const SESSION_ID = "natel-session-id";
 
 // No session cap or sweep, unlike natel-session: a dev server holds a few.
+
+function expired(session: Session, now: number): boolean {
+  return now - session.lastSeen >= IDLE_MS || now - session.created >= LIFETIME_MS;
+}
 
 export function devSession(davOrigin: string | undefined, davMethods: string[]): Plugin {
   const sessions = new Map<string, Session>();
   const key = (token: string) => createHash("sha256").update(token).digest("hex");
 
-  function lookup(req: IncomingMessage): Session | undefined {
+  /**
+   * The cookie's live session. With `named`, only when the request names
+   * its id, and a refusal doesn't count as activity (ADR 072).
+   */
+  function lookup(req: IncomingMessage, named = false): Session | undefined {
     const token = readCookie(req);
     if (!token) return undefined;
     const session = sessions.get(key(token));
     if (!session) return undefined;
+    if (named && req.headers[SESSION_ID] !== session.id) return undefined;
     const now = Date.now();
-    if (now - session.lastSeen >= IDLE_MS || now - session.created >= LIFETIME_MS) {
+    if (expired(session, now)) {
       sessions.delete(key(token));
       return undefined;
     }
@@ -66,10 +83,11 @@ export function devSession(davOrigin: string | undefined, davMethods: string[]):
     const verdict = await verify(davOrigin, username, password);
     if (typeof verdict === "string") return end(res, verdict === "rejected" ? 401 : 502);
     const token = randomBytes(32).toString("base64url");
+    const id = randomBytes(32).toString("base64url");
     const now = Date.now();
-    sessions.set(key(token), { username, credential: verdict, created: now, lastSeen: now });
+    sessions.set(key(token), { id, username, credential: verdict, created: now, lastSeen: now });
     res.setHeader("Set-Cookie", cookie(token, LIFETIME_MS / 1000));
-    json(res, { username });
+    json(res, { username, id });
   }
 
   function session(req: IncomingMessage, res: ServerResponse): void {
@@ -78,7 +96,7 @@ export function devSession(davOrigin: string | undefined, davMethods: string[]):
       signIn(req, res).catch(() => end(res, 500));
     } else if (req.method === "GET") {
       const current = lookup(req);
-      if (current) json(res, { username: current.username });
+      if (current) json(res, { username: current.username, id: current.id });
       else end(res, 401);
     } else if (req.method === "DELETE") {
       if (!sameOrigin(req)) {
@@ -86,6 +104,12 @@ export function devSession(davOrigin: string | undefined, davMethods: string[]):
         return;
       }
       const token = readCookie(req);
+      const held = token ? sessions.get(key(token)) : undefined;
+      // Another tab's session since: this one can't end it.
+      if (held && req.headers[SESSION_ID] !== held.id && !expired(held, Date.now())) {
+        end(res, 401);
+        return;
+      }
       if (token) sessions.delete(key(token));
       res.setHeader("Set-Cookie", cookie("", 0));
       end(res, 204);
@@ -111,11 +135,12 @@ export function devSession(davOrigin: string | undefined, davMethods: string[]):
     // The proxy's own 405 comes first, as in the Caddyfile. Its key, /dav,
     // matches any path that starts so.
     if (path?.startsWith("/dav") && davMethods.includes(req.method ?? "")) {
-      const current = lookup(req);
+      const current = lookup(req, true);
       if (!current) {
         end(res, 401);
         return;
       }
+      delete req.headers[SESSION_ID];
       // As Caddy names it to natel-session: the request the server gets.
       req.headers.authorization = current.credential(
         req.method ?? "",

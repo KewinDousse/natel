@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { putCard, resetBook, vcard } from "./dav";
 import { APP_URL, PASSWORD, USER } from "./env";
+import { SESSION_ID } from "./session";
 
 test.skip(({ isMobile }) => isMobile, "the markup doesn't depend on the viewport");
 
@@ -47,6 +48,7 @@ test("stays signed in across a reload", async ({ page }) => {
 test("ends the session on sign-out", async ({ page }) => {
   await signIn(page);
   const token = (await page.context().cookies())[0]?.value;
+  const { id } = await (await page.request.get("/session")).json();
   await page.goto("/logout");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   // Under load, Firefox has listed the cleared cookie for a moment after the
@@ -57,9 +59,25 @@ test("ends the session on sign-out", async ({ page }) => {
   // The old cookie opens nothing on the server either.
   const response = await page.request.fetch("/dav/", {
     method: "PROPFIND",
-    headers: { Depth: "0", Cookie: `natel_session=${token}` },
+    headers: { Depth: "0", Cookie: `natel_session=${token}`, [SESSION_ID]: id },
   });
   expect(response.status()).toBe(401);
+});
+
+test("refuses a sign-out naming no session or another one, and keeps the session", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { id } = await (await page.request.get("/session")).json();
+  for (const named of [{}, { [SESSION_ID]: `${id}x` }] as Record<string, string>[]) {
+    const response = await page.request.delete("/session", {
+      headers: { Origin: APP_URL, ...named },
+    });
+    expect(response.status()).toBe(401);
+  }
+  const still = await page.request.get("/session");
+  expect(still.status()).toBe(200);
+  expect(await still.json()).toMatchObject({ id });
 });
 
 // A reload would sign the user back in: a sign-out the server didn't see
@@ -89,7 +107,10 @@ test("asks to sign in again once the session ended on the server", async ({ page
   await signIn(page);
   // The book is loaded before the session ends, so the page can offer "New contact".
   await expect(page.getByRole("link", { name: /Lovelace/ })).toBeVisible();
-  const ended = await page.request.delete("/session", { headers: { Origin: APP_URL } });
+  const { id } = await (await page.request.get("/session")).json();
+  const ended = await page.request.delete("/session", {
+    headers: { Origin: APP_URL, [SESSION_ID]: id },
+  });
   expect(ended.status()).toBe(204);
   await page.getByRole("link", { name: "New contact" }).filter({ visible: true }).click();
   await page.getByLabel("Last name", { exact: true }).fill("Hopper");
@@ -98,6 +119,74 @@ test("asks to sign in again once the session ended on the server", async ({ page
   await page.reload();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await signIn(page);
+});
+
+// A sign-in from another tab replaces the browser's session. This tab's
+// next write is refused under its old session's id, then sent once more
+// under the new one, since it is the same user's.
+test("follows a new session of the same user opened in another tab", async ({ page }) => {
+  await resetBook();
+  await putCard("ada", vcard(["UID:ada", "FN:Ada Lovelace", "N:Lovelace;Ada;;;"]));
+  await signIn(page);
+  await expect(page.getByRole("link", { name: /Lovelace/ })).toBeVisible();
+  const again = await page.request.post("/session", {
+    headers: { Origin: APP_URL },
+    data: { username: USER, password: PASSWORD },
+  });
+  expect(again.status()).toBe(200);
+  const writes: number[] = [];
+  page.on("response", (response) => {
+    if (response.request().method() === "PUT") writes.push(response.status());
+  });
+  await page.evaluate(() => {
+    (window as { notReloaded?: boolean }).notReloaded = true;
+  });
+
+  await page.getByRole("link", { name: "New contact" }).filter({ visible: true }).click();
+  await page.getByLabel("Last name", { exact: true }).fill("Hopper");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+  expect(writes).toEqual([401, 201]);
+  expect(await page.evaluate(() => (window as { notReloaded?: boolean }).notReloaded)).toBe(true);
+});
+
+// The e2e servers have one account: another user's session is answered here.
+test("reloads on another user's session, unsaved edit dropped without a prompt", async ({
+  page,
+}) => {
+  await resetBook();
+  await signIn(page);
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.dismiss();
+  });
+  // An empty book offers a second link in its place.
+  await page.getByRole("link", { name: "New contact" }).filter({ visible: true }).first().click();
+  await page.getByLabel("Last name", { exact: true }).fill("Hopper");
+  const again = await page.request.post("/session", {
+    headers: { Origin: APP_URL },
+    data: { username: USER, password: PASSWORD },
+  });
+  const { id } = await again.json();
+  // Only the tab's own check sees bob: the reloaded app reads the real session.
+  // The route stays: in Firefox, one removed as the reload starts can stall it.
+  let answered = false;
+  await page.route("**/session", (route) => {
+    if (answered) return route.fallback();
+    answered = true;
+    return route.fulfill({ json: { username: "bob", id } });
+  });
+  const reloaded = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame());
+
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await reloaded;
+  await expect(page).toHaveURL(/\/contacts$/);
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await expect(page.getByLabel("Last name", { exact: true })).toHaveCount(0);
+  expect(dialogs).toEqual([]);
 });
 
 test("opens the page asked for once signed in", async ({ page }) => {

@@ -21,6 +21,7 @@ import {
   proxyRoot,
   toServerPath,
 } from "./proxy-hrefs";
+import { sendAs } from "./session";
 import type { DavAuth, DavContactDetail } from "./types";
 import { DavError } from "./types";
 
@@ -216,8 +217,14 @@ function assertWriteEtag(etag: string, href: string): void {
 /** How long a request waits for the server's answer to start (ADR 034). */
 const ANSWER_TIMEOUT_MS = 60_000;
 
-/** fetch for every DAV request, rejecting with TIMEOUT when no answer starts in time. */
-const timedFetch: typeof fetch = async (input, init) => {
+/**
+ * fetch for every DAV request: it names the session (ADR 072) and rejects
+ * with TIMEOUT when no answer starts in time.
+ */
+const timedFetch: typeof fetch = (input, init) =>
+  sendAs((headers) => answerInTime(input, { ...init, headers }), init?.headers);
+
+async function answerInTime(input: RequestInfo | URL, init: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ANSWER_TIMEOUT_MS);
   try {
@@ -232,7 +239,7 @@ const timedFetch: typeof fetch = async (input, init) => {
   } finally {
     clearTimeout(timer);
   }
-};
+}
 
 /**
  * PUT a card. Resolves to the response's ETag when it is strong: a server

@@ -145,6 +145,9 @@ export async function closeSession(): Promise<boolean> {
   return true;
 }
 
+/** One demo session per tab: no other user ever takes it over. */
+export function onUserChange(_listener: () => void): void {}
+
 /** Nothing to clear: the books stay as edited until the page reloads. */
 export function clearCachedDavSessions(): void {}
 

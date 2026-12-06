@@ -21,6 +21,9 @@ const (
 	maxBodySize      = 4 << 10
 	signInTimeout    = 30 * time.Second
 	secretHeader     = "Natel-Session-Secret"
+	// The app names the session it holds, so a request it sent for one user
+	// never runs under the session another sign-in left in the cookie.
+	sessionIDHeader = "Natel-Session-Id"
 )
 
 type server struct {
@@ -57,6 +60,7 @@ type credentials struct {
 
 type signedIn struct {
 	Username string `json:"username"`
+	ID       string `json:"id"`
 }
 
 func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +116,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 	if s.httpsOnlyCookie || secure(r) {
 		name = secureCookieName
 	}
-	token, err := s.store.open(creds.Username, cred, name)
+	token, id, err := s.store.open(creds.Username, cred, name)
 	// Not a 503: the app would report the CardDAV server as unreachable.
 	if errors.Is(err, errFull) {
 		s.log.Warn("sign-in refused: session limit reached")
@@ -125,7 +129,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setCookie(w, name, token, int(maxLifetime/time.Second))
-	writeJSON(w, signedIn{Username: creds.Username})
+	writeJSON(w, signedIn{Username: creds.Username, ID: id})
 }
 
 func (s *server) current(w http.ResponseWriter, r *http.Request) {
@@ -134,7 +138,7 @@ func (s *server) current(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	writeJSON(w, signedIn{Username: sess.username})
+	writeJSON(w, signedIn{Username: sess.username, ID: sess.id})
 }
 
 func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
@@ -142,8 +146,9 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	if token, _, ok := s.sessionToken(r); ok {
-		s.store.close(token)
+	if token, _, ok := s.sessionToken(r); ok && !s.store.closeAs(token, sessionID(r)) {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
 	}
 	for _, name := range []string{secureCookieName, cookieName} {
 		setCookie(w, name, "", -1)
@@ -162,13 +167,26 @@ func (s *server) authorize(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	sess, ok := s.lookup(r)
+	token, name, ok := s.sessionToken(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	sess, ok := s.store.getAs(token, name, sessionID(r))
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 	w.Header().Set("Authorization", sess.credential.authorization(r.Header.Get("X-Forwarded-Method"), r.Header.Get("X-Forwarded-Uri")))
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// sessionID is the id the app names, or none when it gives several.
+func sessionID(r *http.Request) string {
+	if ids := r.Header.Values(sessionIDHeader); len(ids) == 1 {
+		return ids[0]
+	}
+	return ""
 }
 
 func (s *server) lookup(r *http.Request) (session, bool) {

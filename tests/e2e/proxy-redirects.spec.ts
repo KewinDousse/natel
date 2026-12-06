@@ -30,7 +30,9 @@ test.beforeAll(async () => {
     received.push({
       url: request.url ?? "/",
       authorization: request.headers.authorization,
-      internalHeader: request.headers["natel-redirect-path"] !== undefined,
+      internalHeader:
+        request.headers["natel-redirect-path"] !== undefined ||
+        request.headers["natel-session-id"] !== undefined,
     });
     response.statusCode = received.length === 1 ? 307 : 200;
     if (received.length === 1) response.setHeader("Location", location);
@@ -131,9 +133,9 @@ test("confines relative and absolute DAV redirects without changing their target
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: "synthetic", password: "password" }),
     });
-    return response.status;
+    return { status: response.status, id: ((await response.json()) as { id: string }).id };
   });
-  expect(signIn).toBe(200);
+  expect(signIn.status).toBe(200);
   const requested: string[] = [];
   const responses: Promise<Record<string, string>>[] = [];
   page.on("response", (response) => {
@@ -182,11 +184,19 @@ test("confines relative and absolute DAV redirects without changing their target
     received = [];
     requested.length = 0;
     responses.length = 0;
-    const result = await page.evaluate(async (url) => {
-      const response = await fetch(url, { method: "PROPFIND", mode: "same-origin" });
-      await response.text();
-      return { url: response.url, status: response.status };
-    }, `${origin}/dav/a/b/redirect?old=1`);
+    // The followed request names the session too: the browser keeps its headers.
+    const result = await page.evaluate(
+      async ([url, id]) => {
+        const response = await fetch(url, {
+          method: "PROPFIND",
+          mode: "same-origin",
+          headers: { "Natel-Session-Id": id },
+        });
+        await response.text();
+        return { url: response.url, status: response.status };
+      },
+      [`${origin}/dav/a/b/redirect?old=1`, signIn.id] as const,
+    );
     expect(result.status, redirect).toBe(200);
     if (redirect.includes("{env.")) {
       const actual = new URL(result.url);

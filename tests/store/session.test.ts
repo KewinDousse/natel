@@ -14,7 +14,8 @@ vi.mock("@/dav", () => {
   const clearCachedDavSessions = vi.fn();
   const closeSession = vi.fn(async () => true);
   const currentSession = vi.fn(async (): Promise<DavAuth | null> => null);
-  return { clearCachedDavSessions, closeSession, currentSession, __esModule: true };
+  const onUserChange = vi.fn();
+  return { clearCachedDavSessions, closeSession, currentSession, onUserChange, __esModule: true };
 });
 
 import { useAuth, useIsLoggedIn, useSelectedBook, useSessionStore } from "@/store/session";
@@ -29,7 +30,11 @@ const mockBook: DavAddressBook = {
 };
 
 // Grab the mocked dav module so we can assert on its calls.
-const { clearCachedDavSessions, closeSession, currentSession } = await import("@/dav");
+const { clearCachedDavSessions, closeSession, currentSession, onUserChange } = await import(
+  "@/dav"
+);
+// Registered when the store loads, before any test clears the mocks.
+const userChangeListener = vi.mocked(onUserChange).mock.calls[0]?.[0];
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -45,6 +50,25 @@ function resetStore(): void {
   });
   vi.clearAllMocks();
 }
+
+// ---------------------------------------------------------------------------
+// A change of user
+// ---------------------------------------------------------------------------
+
+describe("a change of user", () => {
+  it("marks it, then reloads the app from its root", () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { replace });
+
+    userChangeListener?.();
+
+    expect(userChangeListener).toBeDefined();
+    expect(useSessionStore.getState().userChanged).toBe(true);
+    expect(replace).toHaveBeenCalledWith("/");
+    vi.unstubAllGlobals();
+    useSessionStore.setState({ userChanged: false });
+  });
+});
 
 // ---------------------------------------------------------------------------
 // login
@@ -134,6 +158,17 @@ describe("logout", () => {
     expect(state.selectedBook).toEqual(mockBook);
     expect(state.signOutFailed).toBe(true);
     expect(clearCachedDavSessions).not.toHaveBeenCalled();
+  });
+
+  it("reports no failure while a change of user reloads the app", async () => {
+    resetStore();
+    useSessionStore.setState({ auth: mockAuth, userChanged: true });
+    vi.mocked(closeSession).mockResolvedValueOnce(false);
+
+    expect(await useSessionStore.getState().logout()).toBe(false);
+
+    expect(useSessionStore.getState().signOutFailed).toBe(false);
+    useSessionStore.setState({ userChanged: false });
   });
 });
 

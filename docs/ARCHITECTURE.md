@@ -201,6 +201,17 @@ password against the server and sets an HttpOnly cookie, `GET /session` at
 startup keeps a reload signed in, and `DELETE /session` signs out. The
 Zustand store holds only the username.
 
+## Session id
+
+Each session also has an id, returned by `POST` and `GET /session`, that
+opens nothing (ADR 072). `src/dav/session.ts` holds it in memory and sends
+it as `Natel-Session-Id` on each `/dav` request and `DELETE /session`;
+`natel-session` refuses one whose id isn't its session's, and Caddy strips
+the header before the CardDAV server. On such a 401 the app reads
+`GET /session`: another session of the same user is followed and the
+request sent once more, another user's reloads the page, which drops its
+contacts and unsaved edits.
+
 ## Search
 
 Whole address book loaded on selection; search is client-side over the loaded

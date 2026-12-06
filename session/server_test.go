@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -92,13 +93,35 @@ func withCookie(r *http.Request, c *http.Cookie) *http.Request {
 	return r
 }
 
+// sessionIDOf reads the session id a sign-in or GET /session answered.
+func sessionIDOf(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var body signedIn
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body.ID == "" {
+		t.Fatalf("no session id in %q", w.Body)
+	}
+	return body.ID
+}
+
+// as sends the request as the app holding that session does.
+func as(r *http.Request, c *http.Cookie, id string) *http.Request {
+	r.Header.Set(sessionIDHeader, id)
+	return withCookie(r, c)
+}
+
+func signOutRequest() *http.Request {
+	r := httptest.NewRequest("DELETE", "/session", nil)
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	return r
+}
+
 func TestSignInOpensASessionThatAuthorizesDav(t *testing.T) {
 	h := newTestServer(t, fakeDav(t).URL, io.Discard)
 	w := serve(h, signInRequest(`{"username":"alice","password":"secret"}`))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"username":"alice"`) {
 		t.Fatalf("sign-in: %d %s", w.Code, w.Body)
 	}
-	c := sessionCookie(t, w)
+	c, id := sessionCookie(t, w), sessionIDOf(t, w)
 	if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.Secure {
 		t.Fatalf("cookie attributes: %+v", c)
 	}
@@ -109,12 +132,12 @@ func TestSignInOpensASessionThatAuthorizesDav(t *testing.T) {
 		t.Fatal("a session answer may be cached")
 	}
 
-	auth := serve(h, withCookie(authRequest(), c))
+	auth := serve(h, as(authRequest(), c, id))
 	if auth.Code != http.StatusNoContent || auth.Header().Get("Authorization") != basic("alice", "secret") {
 		t.Fatalf("auth: %d %q", auth.Code, auth.Header().Get("Authorization"))
 	}
 	current := serve(h, withCookie(httptest.NewRequest("GET", "/session", nil), c))
-	if current.Code != http.StatusOK || !strings.Contains(current.Body.String(), `"username":"alice"`) {
+	if current.Code != http.StatusOK || !strings.Contains(current.Body.String(), `"username":"alice"`) || sessionIDOf(t, current) != id {
 		t.Fatalf("current: %d %s", current.Code, current.Body)
 	}
 }
@@ -190,7 +213,8 @@ func TestSignInWithoutAServerIsUnavailable(t *testing.T) {
 
 func TestSignOutEndsTheSession(t *testing.T) {
 	h := newTestServer(t, fakeDav(t).URL, io.Discard)
-	c := sessionCookie(t, serve(h, signInRequest(`{"username":"alice","password":"secret"}`)))
+	signedIn := serve(h, signInRequest(`{"username":"alice","password":"secret"}`))
+	c, id := sessionCookie(t, signedIn), sessionIDOf(t, signedIn)
 
 	foreign := withCookie(httptest.NewRequest("DELETE", "/session", nil), c)
 	foreign.Host = "natel.test"
@@ -199,15 +223,55 @@ func TestSignOutEndsTheSession(t *testing.T) {
 		t.Fatalf("sign-out from another origin: %d", w.Code)
 	}
 
-	r := withCookie(httptest.NewRequest("DELETE", "/session", nil), c)
+	r := as(httptest.NewRequest("DELETE", "/session", nil), c, id)
 	r.Host = "natel.test"
 	r.Header.Set("Origin", appOrigin)
 	w := serve(h, r)
 	if w.Code != http.StatusNoContent || sessionCookie(t, w).MaxAge >= 0 {
 		t.Fatalf("sign-out: %d, cookie %+v", w.Code, sessionCookie(t, w))
 	}
-	if w := serve(h, withCookie(authRequest(), c)); w.Code != http.StatusUnauthorized {
+	if w := serve(h, as(authRequest(), c, id)); w.Code != http.StatusUnauthorized {
 		t.Fatalf("auth after sign-out: %d", w.Code)
+	}
+}
+
+func TestARequestNamingAnotherSessionIsRefused(t *testing.T) {
+	h := newTestServer(t, fakeDav(t).URL, io.Discard)
+	first := serve(h, signInRequest(`{"username":"alice","password":"secret"}`))
+	// Another tab signed in since: the cookie now names its session.
+	second := serve(h, signInRequest(`{"username":"alice","password":"secret"}`))
+	c, held := sessionCookie(t, second), sessionIDOf(t, first)
+	for name, r := range map[string]*http.Request{
+		"other id": as(authRequest(), c, held),
+		"no id":    withCookie(authRequest(), c),
+		"two ids": func() *http.Request {
+			r := as(authRequest(), c, sessionIDOf(t, second))
+			r.Header.Add(sessionIDHeader, sessionIDOf(t, second))
+			return r
+		}(),
+	} {
+		if w := serve(h, r); w.Code != http.StatusUnauthorized || w.Header().Get("Authorization") != "" {
+			t.Errorf("%s: auth %d %q", name, w.Code, w.Header().Get("Authorization"))
+		}
+	}
+	for name, r := range map[string]*http.Request{
+		"other id": as(signOutRequest(), c, held),
+		"no id":    withCookie(signOutRequest(), c),
+	} {
+		if w := serve(h, r); w.Code != http.StatusUnauthorized || len(w.Result().Cookies()) != 0 {
+			t.Errorf("%s: sign-out %d, cookies %v", name, w.Code, w.Result().Cookies())
+		}
+	}
+	if w := serve(h, as(authRequest(), c, sessionIDOf(t, second))); w.Code != http.StatusNoContent {
+		t.Fatalf("a refused sign-out ended the session: %d", w.Code)
+	}
+}
+
+func TestSignOutWithoutASessionClearsTheCookie(t *testing.T) {
+	h := newTestServer(t, fakeDav(t).URL, io.Discard)
+	r := withCookie(signOutRequest(), &http.Cookie{Name: cookieName, Value: "ended"})
+	if w := serve(h, r); w.Code != http.StatusNoContent || len(w.Result().Cookies()) == 0 {
+		t.Fatalf("sign-out of an ended session: %d", w.Code)
 	}
 }
 
@@ -232,8 +296,11 @@ func TestLogsHoldNoPrivateData(t *testing.T) {
 	var logs bytes.Buffer
 	h := newTestServer(t, fakeDav(t).URL, &logs)
 	serve(h, signInRequest(`{"username":"private-user","password":"private-password"}`))
-	c := sessionCookie(t, serve(h, signInRequest(`{"username":"alice","password":"secret"}`)))
-	serve(h, withCookie(authRequest(), c))
+	w := serve(h, signInRequest(`{"username":"alice","password":"secret"}`))
+	if auth := serve(h, as(authRequest(), sessionCookie(t, w), sessionIDOf(t, w))); auth.Code != http.StatusNoContent {
+		t.Fatalf("auth: %d", auth.Code)
+	}
+	c := sessionCookie(t, w)
 	for _, secret := range []string{"private-user", "private-password", "alice", "secret", c.Value, basic("alice", "secret")} {
 		if strings.Contains(logs.String(), secret) {
 			t.Errorf("logs contain %q:\n%s", secret, logs.String())
@@ -353,24 +420,19 @@ func TestAForgedHTTPOriginStillGetsAHostCookieOverHTTPS(t *testing.T) {
 func TestHTTPSOnlyCookie(t *testing.T) {
 	upstream, _ := url.Parse(fakeDav(t).URL)
 	signIn := `{"username":"alice","password":"secret"}`
-	signOut := func(c *http.Cookie) *http.Request {
-		r := withCookie(httptest.NewRequest("DELETE", "/session", nil), c)
-		r.Header.Set("Sec-Fetch-Site", "same-origin")
-		return r
-	}
 	for mode, enabled := range map[string]bool{"disabled": false, "enabled": true} {
-		setup := func(t *testing.T) (http.Handler, *store, *http.Cookie) {
+		setup := func(t *testing.T) (http.Handler, *store, *http.Cookie, string) {
 			t.Helper()
 			st := newStore(time.Now)
 			h := (&server{store: st, verifier: newVerifier(upstream), log: newLogger(io.Discard), secret: testSecret, httpsOnlyCookie: enabled}).routes()
-			token, err := st.open("alice", basicCredential(basic("alice", "secret")), cookieName)
+			token, id, err := st.open("alice", basicCredential(basic("alice", "secret")), cookieName)
 			if err != nil {
 				t.Fatal(err)
 			}
-			return h, st, &http.Cookie{Name: cookieName, Value: token}
+			return h, st, &http.Cookie{Name: cookieName, Value: token}, id
 		}
 		t.Run(mode+"/sign-in cookie", func(t *testing.T) {
-			h, _, _ := setup(t)
+			h, _, _, _ := setup(t)
 			for _, origin := range []string{"", "null", appOrigin, "https://natel.test"} {
 				r := signInRequest(signIn)
 				r.Header.Set("Sec-Fetch-Site", "same-origin")
@@ -385,15 +447,15 @@ func TestHTTPSOnlyCookie(t *testing.T) {
 				if c.Secure != wantSecure || (c.Name == secureCookieName) != wantSecure || c.Domain != "" || c.Path != "/" || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
 					t.Fatalf("origin %q: cookie: %+v", origin, c)
 				}
-				if w := serve(h, withCookie(authRequest(), c)); w.Code != http.StatusNoContent {
+				if w := serve(h, as(authRequest(), c, sessionIDOf(t, w))); w.Code != http.StatusNoContent {
 					t.Fatalf("origin %q: issued cookie refused: %d", origin, w.Code)
 				}
 			}
 		})
 		t.Run(mode+"/plain cookie on reads", func(t *testing.T) {
-			h, _, plain := setup(t)
+			h, _, plain, id := setup(t)
 			for _, path := range []string{"/session", "/auth", "/updates"} {
-				r := withCookie(httptest.NewRequest("GET", path, nil), plain)
+				r := as(httptest.NewRequest("GET", path, nil), plain, id)
 				r.Header.Set(secretHeader, testSecret)
 				w := serve(h, r)
 				if enabled && (w.Code != http.StatusUnauthorized || w.Header().Get("Authorization") != "") {
@@ -405,8 +467,8 @@ func TestHTTPSOnlyCookie(t *testing.T) {
 			}
 		})
 		t.Run(mode+"/plain cookie on sign-out", func(t *testing.T) {
-			h, st, plain := setup(t)
-			if w := serve(h, signOut(plain)); w.Code != http.StatusNoContent {
+			h, st, plain, id := setup(t)
+			if w := serve(h, as(signOutRequest(), plain, id)); w.Code != http.StatusNoContent {
 				t.Fatalf("sign-out: %d", w.Code)
 			}
 			if _, exists := st.get(plain.Value, cookieName); exists != enabled {
@@ -414,16 +476,17 @@ func TestHTTPSOnlyCookie(t *testing.T) {
 			}
 		})
 		t.Run(mode+"/host cookie", func(t *testing.T) {
-			h, _, plain := setup(t)
+			h, _, plain, _ := setup(t)
 			r := signInRequest(signIn)
 			r.Header.Set("X-Forwarded-Proto", "https")
-			c := sessionCookie(t, serve(h, r))
+			signedIn := serve(h, r)
+			c, id := sessionCookie(t, signedIn), sessionIDOf(t, signedIn)
 			// A planted plain cookie must not displace the host cookie.
-			r = withCookie(withCookie(authRequest(), c), plain)
+			r = withCookie(as(authRequest(), c, id), plain)
 			if w := serve(h, r); w.Code != http.StatusNoContent {
 				t.Fatalf("host cookie refused beside plain cookie: %d", w.Code)
 			}
-			w := serve(h, signOut(c))
+			w := serve(h, as(signOutRequest(), c, id))
 			if w.Code != http.StatusNoContent {
 				t.Fatalf("host cookie sign-out: %d", w.Code)
 			}
@@ -432,7 +495,7 @@ func TestHTTPSOnlyCookie(t *testing.T) {
 					t.Fatalf("cookie not cleared: %+v", c)
 				}
 			}
-			if w := serve(h, withCookie(authRequest(), c)); w.Code != http.StatusUnauthorized {
+			if w := serve(h, as(authRequest(), c, id)); w.Code != http.StatusUnauthorized {
 				t.Fatalf("signed-out cookie accepted: %d", w.Code)
 			}
 		})
