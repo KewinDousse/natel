@@ -102,8 +102,7 @@
         "!src/model/**",
         "!src/queries/**",
         "!src/store/session.ts",
-        "!src/lib/contact-edit.ts",
-        "!src/components/contact-page.tsx"
+        "!src/lib/contact-edit.ts"
       ],
       "linter": {
         "rules": {

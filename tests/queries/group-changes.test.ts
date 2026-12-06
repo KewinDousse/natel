@@ -4,8 +4,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DavError } from "@/dav/types";
-import { groupDelta, overwriteGroupChange, retryGroupFailures, writeGroupChanges } from "@/queries";
-import { groupCardOf, parse } from "@/vcard";
+import {
+  applyCardGroupChanges,
+  copyOf,
+  groupDelta,
+  overwriteGroupChange,
+  retryGroupFailures,
+  writeGroupChanges,
+} from "@/queries";
+import { groupCardOf, parse, serialiseRaw } from "@/vcard";
 
 const { mockUpdateCard, mockCreateCard, mockFetchCard } = vi.hoisted(() => ({
   mockUpdateCard: vi.fn(),
@@ -60,6 +67,44 @@ afterEach(() => vi.useRealTimers());
 describe("groupDelta", () => {
   it("lists added and removed names", () => {
     expect(groupDelta(["A", "B"], ["B", "C"])).toEqual({ added: ["C"], removed: ["A"] });
+  });
+});
+
+describe("applyCardGroupChanges", () => {
+  const card = (lines: string[]) =>
+    parse(["BEGIN:VCARD", "VERSION:3.0", ...lines, "FN:Ada", "END:VCARD", ""].join("\r\n"));
+
+  it("removes and adds CATEGORIES values, and gives a UID when asked", () => {
+    const saved = applyCardGroupChanges(
+      card(["CATEGORIES:Amis,Club"]),
+      { removed: ["Club"], added: ["Famille"] },
+      true,
+    );
+    expect(saved.uid).not.toBe("");
+    expect(serialiseRaw(saved)).toContain(`UID:${saved.uid}`);
+    expect(serialiseRaw(saved)).toMatch(/CATEGORIES:Amis,Famille/);
+  });
+
+  it("keeps the UID the card has", () => {
+    const saved = applyCardGroupChanges(card(["UID:ada"]), { removed: [], added: ["Amis"] }, true);
+    expect(saved.uid).toBe("ada");
+  });
+
+  it("leaves a card without a UID without one when no UID is asked", () => {
+    const saved = applyCardGroupChanges(card([]), { removed: [], added: ["Amis"] }, false);
+    expect(saved.uid).toBe("");
+    expect(serialiseRaw(saved)).not.toContain("UID:");
+  });
+});
+
+describe("copyOf", () => {
+  it("gives a card whose changes leave the original as it was", () => {
+    const original = group("g", "Famille", ["ada"]);
+    const before = serialiseRaw(original);
+    const copy = applyCardGroupChanges(copyOf(original), { removed: [], added: ["Amis"] }, false);
+    expect(serialiseRaw(copy)).toContain("CATEGORIES:Amis");
+    expect(serialiseRaw(original)).toBe(before);
+    expect([copy.href, copy.etag]).toEqual([original.href, original.etag]);
   });
 });
 

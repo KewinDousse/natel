@@ -9,10 +9,13 @@ import { cardHref, createCard, fetchCard, updateCard } from "@/dav";
 import { type DavAuth, DavError } from "@/dav/types";
 import type { Contact } from "@/model/contact";
 import {
+  addCategory,
   addMember,
+  ensureUid,
   groupCardOf,
   newGroupCard,
   parse,
+  removeCategory,
   removeMember,
   serialiseRaw,
   stampRevision,
@@ -56,8 +59,23 @@ function bareUid(uid: string): string {
   return uid.trim().replace(/^urn:uuid:/i, "");
 }
 
+/**
+ * The contact's own card with its group changes: the `CATEGORIES` values
+ * removed and added, and a UID when it gets its first member line. Mutates
+ * `card`.
+ */
+export function applyCardGroupChanges(
+  card: Contact,
+  categories: { removed: string[]; added: string[] },
+  needsUid: boolean,
+): Contact {
+  for (const name of categories.removed) removeCategory(card, name);
+  for (const name of categories.added) addCategory(card, name);
+  return needsUid ? ensureUid(card) : card;
+}
+
 /** A detached copy, so a failed write leaves the cached card untouched. */
-function copyOf(card: Contact): Contact {
+export function copyOf(card: Contact): Contact {
   return parse(serialiseRaw(card), card.href, card.etag);
 }
 

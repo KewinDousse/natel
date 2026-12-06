@@ -47,11 +47,14 @@ import { isDesktop } from "@/lib/shortcuts";
 import { bookName, contactFileName, downloadText } from "@/lib/vcf-file";
 import { type Contact, unshownLinesOf } from "@/model/contact";
 import {
+  applyCardGroupChanges,
+  copyOf,
   type DavAddressBook,
   type DavAuth,
   DavError,
   exportCardVcf,
   hasGroupChanges,
+  newContact,
   useAddressBooks,
   useCreateContact,
   useDeleteContact,
@@ -62,7 +65,6 @@ import {
 import { useBookFormat } from "@/store/group-formats";
 import { usePreferences } from "@/store/preferences";
 import { useAuth, useSelectedBook, useSessionStore } from "@/store/session";
-import { addCategory, ensureUid, newContact, parse, removeCategory } from "@/vcard";
 import { ConflictDialog } from "./conflict-dialog";
 import { ConfirmDialog, UnshownPropertiesDialog } from "./contact-dialogs";
 import { ContactEditBar } from "./contact-edit-bar";
@@ -668,14 +670,9 @@ function ContactFiche({
     ],
   );
 
-  // What the contact's own card needs for the group changes: CATEGORIES
-  // values removed and added, and a UID when it gets its first member line.
   const applyGroupChanges = useCallback(
-    (card: Contact): Contact => {
-      for (const name of delta.removed) removeCategory(card, name);
-      for (const name of categoryAdded) addCategory(card, name);
-      return cardGroupAdded ? ensureUid(card) : card;
-    },
+    (card: Contact): Contact =>
+      applyCardGroupChanges(card, { removed: delta.removed, added: categoryAdded }, cardGroupAdded),
     [delta, categoryAdded, cardGroupAdded],
   );
 
@@ -721,9 +718,7 @@ function ContactFiche({
         categoryAdded.length > 0 ||
         (cardGroupAdded && editBase.uid.trim() === "");
       if (!cardChanges) return null;
-      const detached = applyGroupChanges(
-        applyDraft(parse(editBase.raw.toString(), editBase.href, editBase.etag), draft),
-      );
+      const detached = applyGroupChanges(applyDraft(copyOf(editBase), draft));
       if (onCreate !== undefined) return await onCreate(detached);
       return await updateContact.mutateAsync(detached);
     });

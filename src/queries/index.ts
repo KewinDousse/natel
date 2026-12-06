@@ -1,13 +1,15 @@
 /**
- * TanStack Query hooks — the bridge between src/dav and src/vcard.
- *
- * Routes consume these; the queries layer is the only consumer of dav/vcard.
+ * TanStack Query hooks and the card helpers the UI needs, through which it
+ * reaches src/dav and src/vcard (ADR 069).
  */
 
 export type { DavAddressBook, DavAuth } from "@/dav/types";
 export { DavError } from "@/dav/types";
+export { newContact } from "@/vcard";
 export { createQueryClient } from "./client";
 export {
+  applyCardGroupChanges,
+  copyOf,
   createGroupCard,
   type GroupDelta,
   type GroupFailure,
