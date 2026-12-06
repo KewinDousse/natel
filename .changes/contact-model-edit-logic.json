@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Internal refactor: the contact edit logic no longer imports the vCard module, a 412's conflict compares the cards through the queries, and Biome now checks its imports too, with no change to Natel itself."
+}

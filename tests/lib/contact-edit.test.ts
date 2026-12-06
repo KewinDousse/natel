@@ -124,6 +124,19 @@ describe("applyDraft", () => {
     expect(serialise(contact)).toContain("TEL;HOME;TYPE=work,a,b:1");
   });
 
+  it("saves the types of a 3.0 line whose two bare parameters each precede a TYPE", () => {
+    const contact = parse(
+      ["BEGIN:VCARD", "VERSION:3.0", "FN:X", "TEL;X-A;TYPE=a;X-B;TYPE=b:1", "END:VCARD", ""].join(
+        "\r\n",
+      ),
+    );
+    const draft = buildDraft(contact);
+    if (draft.tel[0]) draft.tel[0].type = "work";
+    applyDraft(contact, draft);
+    // The card was read without the joined key `x-a;x-b;type`: the save brings it.
+    expect(serialise(contact)).toContain("TEL;X-A;X-B;TYPE=work,a,b:1");
+  });
+
   it("saves a URL type edited on a 3.0 line that ends with a bare parameter", () => {
     const contact = parse(
       [

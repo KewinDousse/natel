@@ -228,6 +228,83 @@ export function typesIn(params: Record<string, string | string[]>): string[] {
     .filter((value) => value !== "");
 }
 
+/** The phone, e-mail and address lists, as the overwrite compares them (ADR 038). */
+export const CONTACT_LISTS = ["tel", "email", "adr"] as const;
+export type ContactList = (typeof CONTACT_LISTS)[number];
+
+/**
+ * The parameters with these TYPE values. The bare parameters of joined keys
+ * stay, joined to one key, with an empty value once no type is left, since
+ * ical.js writes no parameter without a value.
+ */
+export function withTypes(
+  params: Record<string, string | string[]>,
+  types: string[],
+): Record<string, string | string[]> {
+  const next = { ...params };
+  const bare: string[] = [];
+  for (const key of Object.keys(next).filter(isTypeKey)) {
+    bare.push(...key.split(";").slice(0, -1));
+    delete next[key];
+  }
+  const [only] = types;
+  const value = types.length > 1 ? types : only;
+  if (bare.length > 0) {
+    const key = [...bare, "type"].join(";");
+    next[key] = value ?? "";
+  } else if (value !== undefined) next.type = value;
+  return next;
+}
+
+/**
+ * An ADR value's parts as text: the seven of RFC 6350, empty when absent,
+ * then any extra ones. A value that isn't structured is its first part, as
+ * for N.
+ */
+export function addressPartsOf(value: unknown): string[] {
+  const parts = structuredValue(value).map((part) => String(part ?? ""));
+  return [...Array.from({ length: 7 }, (_, i) => parts[i] ?? ""), ...parts.slice(7)];
+}
+
+/** A value as its parts: one that isn't structured is its first part. */
+export function structuredValue(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  return value === undefined || value === null ? [] : [value];
+}
+
+/** False for an address the user emptied, or a new one left blank: a save drops it. */
+export function writesAddress(adr: VCardAddressField): boolean {
+  const parts = editedParts(adr);
+  if (parts.some((part) => part.length > 0)) return true;
+  return adr.source !== undefined && sameParts(addressPartsOf(adr.source.value), parts);
+}
+
+/** The label an address is saved with: one being typed, else the card's unless a type replaces it. */
+export function savedLabelOf(adr: VCardAddressField): string | undefined {
+  const custom = adr.customLabel?.trim();
+  if (custom !== undefined) return custom.length > 0 ? custom : undefined;
+  return adr.dropLabel ? undefined : adr.label;
+}
+
+/** The parts of an address as edited, in ADR order. */
+export function editedParts(adr: VCardAddressField): string[] {
+  return [
+    adr.poBox,
+    adr.extended,
+    adr.street,
+    adr.locality,
+    adr.region,
+    adr.postalCode,
+    adr.country,
+    ...adr.extraParts,
+  ];
+}
+
+/** Whether two lists of address parts match. */
+export function sameParts(a: readonly string[], b: readonly string[]): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
  * The lines a save writes back unseen. With `datesShown`, the page shows the
  * creation date under the sections, so its property is left out.

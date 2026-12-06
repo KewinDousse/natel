@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildDraft,
   type ContactDraft,
-  cardConflict,
-  conflictCard,
   conflictChoice,
   dirtyDiff,
   keepsDraft,
@@ -12,6 +10,7 @@ import {
   replacedUnseen,
 } from "../../src/lib/contact-edit";
 import type { SortBy } from "../../src/lib/contact-list";
+import { cardConflict, conflictCard } from "../../src/queries";
 import { parse, serialise } from "../../src/vcard";
 
 const card = (...lines: string[]) =>

@@ -6,6 +6,7 @@
 import ICAL from "ical.js";
 import type { RawComponent, RawProperty } from "../model/contact";
 import { versionOf } from "./fields";
+import { joinedDesign, type ParameterDesignSet } from "./joined-types";
 
 type FromICAL = ((value: string, structuredEscape?: string | false) => unknown) & {
   [DECODES_SEMICOLONS]?: true;
@@ -50,11 +51,6 @@ export function keepUrisAsWritten(): void {
   codec.toICAL = (value) => value;
 }
 
-type ParameterDesign = {
-  multiValue?: string;
-  multiValueSeparateDQuote?: boolean;
-};
-type ParameterDesignSet = { param: Record<string, ParameterDesign | undefined> };
 type ParseValue = (
   value: string,
   type: string,
@@ -137,27 +133,6 @@ const bareParametersAsTypes = (
   }
   return met && line[pos] === ":" ? { line: rewritten + line.slice(pos), end: pos } : undefined;
 };
-
-/**
- * Gives a joined name such as `home;type` the design of its last name, so
- * ical.js reads and writes `TEL;HOME;TYPE=a,b` with the two types `a` and
- * `b` rather than one value `a,b`. ical.js looks a design up by the name it
- * holds, on reading and on writing, so it goes in the design set itself.
- */
-const joinedDesign = (designSet: ParameterDesignSet, name: string): void => {
-  const key = name.toLowerCase();
-  const own = designSet.param[key.slice(key.lastIndexOf(";") + 1)];
-  // Only a list needs it: the shared set grows with the joined names of lists
-  // read or written, not with every name.
-  if (key.includes(";") && own?.multiValue && !(key in designSet.param)) designSet.param[key] = own;
-};
-
-/** Lets ical.js write a list of types under a joined name such as `home;type`. */
-export function writesJoinedTypes(key: string): void {
-  for (const design of [ICAL.design.vcard, ICAL.design.vcard3]) {
-    joinedDesign(design as unknown as ParameterDesignSet, key);
-  }
-}
 
 /** Whether a card with this VERSION value is read as vCard 2.1. */
 const isVcard21 = (version: unknown): boolean =>

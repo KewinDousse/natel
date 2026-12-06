@@ -6,6 +6,7 @@
 
 import ICAL from "ical.js";
 import type { ContactField, EditableFields, RawComponent, RawProperty } from "../model/contact";
+import { setParameter } from "./joined-types";
 
 /** N's components in RFC 6350 order. */
 export const N_KEYS = ["family", "given", "additional", "prefix", "suffix"] as const;
@@ -224,7 +225,7 @@ function addFieldProperty(raw: RawComponent, name: string, field: ContactField):
   // Set on a property outside a card, so ical.js stores them as given.
   if (field.params) {
     for (const [key, val] of Object.entries(field.params)) {
-      prop.setParameter(key, val);
+      setParameter(prop, key, val);
     }
   }
   addPropertyWithValue(raw, prop, field.value, field.type);
@@ -252,7 +253,7 @@ function updatePropertyInPlace(raw: RawComponent, prop: RawProperty, field: Cont
   // Apply the incoming params.
   if (field.params) {
     for (const [key, val] of Object.entries(field.params)) {
-      prop.setParameter(key, val);
+      setParameter(prop, key, val);
     }
   }
 }

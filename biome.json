@@ -101,8 +101,7 @@
         "!src/vcard/**",
         "!src/model/**",
         "!src/queries/**",
-        "!src/store/session.ts",
-        "!src/lib/contact-edit.ts"
+        "!src/store/session.ts"
       ],
       "linter": {
         "rules": {

@@ -12,6 +12,7 @@
 import ICAL from "ical.js";
 import {
   type Contact,
+  type ContactList,
   type EditableFields,
   isTypeKey,
   type RawComponent,
@@ -48,6 +49,7 @@ import {
   retypeTextBirthdays,
   unescapeDataUriSemicolons,
 } from "./ical-workarounds";
+import { setParameter } from "./joined-types";
 import { readPhoto, readPhotoWritable, updatePhotoProperty } from "./photo";
 import {
   groupCardOf,
@@ -74,9 +76,10 @@ import {
   updateStringProperty,
 } from "./write";
 
+// The address overwrite's property tests in tests/vcard/ read them here.
+export { savedLabelOf, writesAddress } from "../model/contact";
 export { sniffImageType } from "./photo";
 export { groupCardOf, groupsOf, isGroupCard } from "./read";
-export { savedLabelOf, withTypes, writesAddress } from "./write";
 
 // Reserve one octet for the continuation space (RFC 6350 §3.2).
 ICAL.foldLength = 74;
@@ -194,16 +197,17 @@ const SHOWN_FIRST = new Set([...EDITED_FIRST, "bday"]);
 
 const COMPANIONS = ["x-ablabel", "x-abadr"];
 
-/** A phone, e-mail or address list, as the overwrite compares it (ADR 038). */
-export type ContactList = "tel" | "email" | "adr";
-
 /**
  * The lists of `lists` that `fetched` no longer holds as `read` did: their
  * properties, parameters and groups, and those groups' `X-ABLABEL` and
  * `X-ABADR`, in order. The overwrite writes only lists found unchanged
  * (ADR 038).
  */
-export function changedLists(read: Contact, fetched: Contact, lists: ContactList[]): ContactList[] {
+export function changedLists(
+  read: Contact,
+  fetched: Contact,
+  lists: readonly ContactList[],
+): ContactList[] {
   return lists.filter((name) => propertiesKey(read, name) !== propertiesKey(fetched, name));
 }
 
@@ -683,7 +687,7 @@ export function serialise(contact: Contact): string {
     if (JSON.stringify(typesIn(params)) !== JSON.stringify(typesIn(current))) {
       for (const key of Object.keys(current).filter(isTypeKey)) editedUrl.removeParameter(key);
       for (const [key, value] of Object.entries(params)) {
-        if (isTypeKey(key)) editedUrl.setParameter(key, value);
+        if (isTypeKey(key)) setParameter(editedUrl, key, value);
       }
     }
   }

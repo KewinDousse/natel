@@ -7,23 +7,18 @@
  */
 
 import {
+  CONTACT_LISTS,
   type Contact,
   type ContactField,
+  type ContactList,
   type PhotoEdit,
+  savedLabelOf,
   typesIn,
   type VCardAddressField,
   type VCardBirthdayField,
-} from "@/model/contact";
-import {
-  type ContactList,
-  changedLists,
-  samePhotos,
-  sameVersion,
-  savedLabelOf,
-  takeProperties,
   withTypes,
   writesAddress,
-} from "@/vcard";
+} from "@/model/contact";
 import { isUri, websiteUri } from "./contact-links";
 import type { SortBy } from "./contact-list";
 
@@ -366,8 +361,6 @@ const CONFLICT_FIELDS = [
 ] as const satisfies readonly (keyof DirtyFields)[];
 export type ConflictFieldName = (typeof CONFLICT_FIELDS)[number];
 
-const LISTS: ContactList[] = ["tel", "email", "adr"];
-
 /** What a writing outcome knows when it decides to take a property back. */
 type TakeBack = {
   /** The outcome keeps the draft's value of the field. */
@@ -377,10 +370,18 @@ type TakeBack = {
   conflict: CardConflict;
 };
 
+/** What only the cards as written tell apart, compared in src/queries/. */
+type CardsCompared = {
+  /** The lists changed elsewhere, compared as ADR 038 does. */
+  changedLists: ContactList[];
+  samePhotos: boolean;
+  sameVersion: boolean;
+};
+
 /** How a conflict treats one field, read by the write and the window alike (ADR 065). */
 type ConflictFieldRule = {
   /** Another client's change the form's values can't show, told apart on the cards. */
-  changedOnCards?: (base: Contact, fetched: Contact) => boolean;
+  changedOnCards?: (base: Contact, fetched: Contact, compared: CardsCompared) => boolean;
   /** That change can read the same in the window, though an outcome replaces it. */
   readsSame?: true;
   /**
@@ -394,8 +395,8 @@ type ConflictFieldRule = {
 
 const listChanged =
   (list: ContactList) =>
-  (base: Contact, fetched: Contact): boolean =>
-    changedLists(base, fetched, [list]).length > 0;
+  (_base: Contact, _fetched: Contact, compared: CardsCompared): boolean =>
+    compared.changedLists.includes(list);
 
 /** Rows land by position: on another client's phones or e-mails, they'd take its labels. */
 const takeListBack = (list: ContactList) => ({
@@ -439,7 +440,7 @@ const CONFLICT_RULES: Record<ConflictFieldName, ConflictFieldRule> = {
   nickname: {},
   photo: {
     // A card is always read with its photo unchanged: the cards tell it apart.
-    changedOnCards: (base, fetched) => !samePhotos(base, fetched),
+    changedOnCards: (_base, _fetched, compared) => !compared.samePhotos,
     readsSame: true,
     takeBack: {
       property: "photo",
@@ -476,26 +477,30 @@ export type CardConflict = {
 
 /**
  * How `fetched`, the card read again after a 412, differs from `base`, the
- * one the draft was built from.
+ * one the draft was built from. `compared` is what their properties tell apart.
  */
-export function cardConflict(base: Contact, fetched: Contact): CardConflict {
+export function conflictBetween(
+  base: Contact,
+  fetched: Contact,
+  compared: CardsCompared,
+): CardConflict {
   const theirs = draftOf(fetched);
   const diff = dirtyDiff(base, theirs);
   const onCards = CONFLICT_FIELDS.filter((field) =>
-    CONFLICT_RULES[field].changedOnCards?.(base, fetched),
+    CONFLICT_RULES[field].changedOnCards?.(base, fetched, compared),
   );
   const changed = new Set<ConflictFieldName>([
     ...CONFLICT_FIELDS.filter((field) => diff[field]),
     ...onCards,
   ]);
-  const listsElsewhere = LISTS.filter((list) => onCards.includes(list));
+  const listsElsewhere = CONTACT_LISTS.filter((list) => onCards.includes(list));
   return {
     base,
     fetched,
     theirs,
     listsElsewhere,
     changed,
-    sameVersion: sameVersion(base, fetched),
+    sameVersion: compared.sameVersion,
   };
 }
 
@@ -568,27 +573,27 @@ export function keptSide(
 }
 
 /**
- * The card a writing outcome puts onto the card read again, a copy of it.
- * The merge (ADR 013) takes the fields the draft changed. Keeping the
- * user's version takes every field the form edits. The properties
- * `CONFLICT_RULES` takes back come from the version edited first.
+ * What a writing outcome takes. The merge (ADR 013) takes the fields the
+ * draft changed, in `only`. Keeping the user's version takes every field
+ * the form edits. `takenBack` lists the properties `CONFLICT_RULES` takes
+ * back from the version edited first.
  */
-export function conflictCard(
+export function outcomeTakes(
   conflict: CardConflict,
   outcome: Exclude<ConflictOutcome, "theirs">,
   draft: ContactDraft,
   dirty: DirtyFields,
-): Contact {
+): { only: DirtyFields; takenBack: string[] } {
   const mine = outcome === "mine";
   const only: DirtyFields = { ...dirty };
-  const names: string[] = [];
+  const takenBack: string[] = [];
   for (const field of CONFLICT_FIELDS) {
     const keeps = keepsDraft({ field, edited: dirty[field] }, outcome);
     only[field] = keeps;
     const take = CONFLICT_RULES[field].takeBack;
-    if (take?.when({ keeps, mine, draft, conflict })) names.push(take.property);
+    if (take?.when({ keeps, mine, draft, conflict })) takenBack.push(take.property);
   }
-  return applyDraft(takeProperties(conflict.fetched, conflict.base, names), draft, only);
+  return { only, takenBack };
 }
 
 // ---------------------------------------------------------------------------

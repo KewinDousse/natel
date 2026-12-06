@@ -7,6 +7,7 @@ export type { DavAddressBook, DavAuth } from "@/dav/types";
 export { DavError } from "@/dav/types";
 export { newContact } from "@/vcard";
 export { createQueryClient } from "./client";
+export { cardConflict, conflictCard } from "./conflict";
 export {
   applyCardGroupChanges,
   copyOf,

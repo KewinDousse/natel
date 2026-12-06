@@ -123,8 +123,8 @@ src/
   vcard/         Parse/serialise vCard ↔ Contact model. Wraps ical.js.
                  The ONLY module that imports ical.js. index.ts is its entry
                  point, and the only file other code imports (`@/vcard`);
-                 read.ts, write.ts, photo.ts, fields.ts, apple-birthday.ts
-                 and ical-workarounds.ts hold its parts.
+                 read.ts, write.ts, photo.ts, fields.ts, apple-birthday.ts,
+                 ical-workarounds.ts and joined-types.ts hold its parts.
   lib/           Pure helpers: contact-list grouping, sorting, search logic;
                  edit drafts, dirty tracking and validation; display formatting;
                  the theme, which public/theme.js applies before the first paint.

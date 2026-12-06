@@ -5,6 +5,7 @@
  */
 
 import {
+  addressPartsOf,
   type Birthday,
   type CardDate,
   type Contact,
@@ -50,22 +51,6 @@ export function readTitle(raw: RawComponent): string {
 /** @internal Read every ADR from a raw component, in order. */
 export function readAddresses(raw: RawComponent): VCardAddress[] {
   return raw.getAllProperties("adr").map((prop) => readAddress(raw, prop));
-}
-
-/**
- * An ADR value's parts as text: the seven of RFC 6350, empty when absent,
- * then any extra ones. A value that isn't structured is its first part, as
- * for N.
- */
-export function addressPartsOf(value: unknown): string[] {
-  const parts = structuredValue(value).map((part) => String(part ?? ""));
-  return [...Array.from({ length: 7 }, (_, i) => parts[i] ?? ""), ...parts.slice(7)];
-}
-
-/** A value as its parts: one that isn't structured is its first part. */
-export function structuredValue(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-  return value === undefined || value === null ? [] : [value];
 }
 
 function readAddress(raw: RawComponent, prop: RawProperty): VCardAddress {

@@ -22,8 +22,6 @@ import {
   type CardConflict,
   type ConflictOutcome,
   type ContactDraft,
-  cardConflict,
-  conflictCard,
   conflictChoice,
   dirtyDiff,
   isDirty,
@@ -48,6 +46,8 @@ import { bookName, contactFileName, downloadText } from "@/lib/vcf-file";
 import { type Contact, unshownLinesOf } from "@/model/contact";
 import {
   applyCardGroupChanges,
+  cardConflict,
+  conflictCard,
   copyOf,
   type DavAddressBook,
   type DavAuth,

@@ -5,12 +5,18 @@
 
 import ICAL from "ical.js";
 import {
+  addressPartsOf,
   type EditableFields,
-  isTypeKey,
+  editedParts,
   type RawComponent,
   type RawProperty,
+  sameParts,
+  savedLabelOf,
+  structuredValue,
   typesIn,
   type VCardAddressField,
+  withTypes,
+  writesAddress,
 } from "../model/contact";
 import {
   APPLE_NO_YEAR,
@@ -31,33 +37,8 @@ import {
   sharesLabel,
   writtenValue,
 } from "./fields";
-import { writesJoinedTypes } from "./ical-workarounds";
-import { addressPartsOf, readBirthday, readNote, structuredValue } from "./read";
-
-/**
- * The parameters with these TYPE values. The bare parameters of joined keys
- * stay, joined to one key, with an empty value once no type is left, since
- * ical.js writes no parameter without a value.
- */
-export function withTypes(
-  params: Record<string, string | string[]>,
-  types: string[],
-): Record<string, string | string[]> {
-  const next = { ...params };
-  const bare: string[] = [];
-  for (const key of Object.keys(next).filter(isTypeKey)) {
-    bare.push(...key.split(";").slice(0, -1));
-    delete next[key];
-  }
-  const [only] = types;
-  const value = types.length > 1 ? types : only;
-  if (bare.length > 0) {
-    const key = [...bare, "type"].join(";");
-    if (Array.isArray(value)) writesJoinedTypes(key);
-    next[key] = value ?? "";
-  } else if (value !== undefined) next.type = value;
-  return next;
-}
+import { setParameter } from "./joined-types";
+import { readBirthday, readNote } from "./read";
 
 /**
  * Update or remove a single-string property (NICKNAME, TITLE).
@@ -248,13 +229,6 @@ function withoutGroup(params: Record<string, string | string[]>) {
   return rest;
 }
 
-/** False for an address the user emptied, or a new one left blank: a save drops it. */
-export function writesAddress(adr: VCardAddressField): boolean {
-  const parts = editedParts(adr);
-  if (parts.some((part) => part.length > 0)) return true;
-  return adr.source !== undefined && sameParts(addressPartsOf(adr.source.value), parts);
-}
-
 /**
  * Puts `adr` on `prop`: the parameters and value it was read with, then
  * what the user changed. Only the parts and TYPE edited are
@@ -277,7 +251,7 @@ function writeAddress(prop: RawProperty, adr: VCardAddressField): void {
     if (!(key in params) && key.toLowerCase() !== "group") prop.removeParameter(key);
   }
   for (const [key, param] of Object.entries(params)) {
-    if (JSON.stringify(current[key]) !== JSON.stringify(param)) prop.setParameter(key, param);
+    if (JSON.stringify(current[key]) !== JSON.stringify(param)) setParameter(prop, key, param);
   }
   if (JSON.stringify(prop.getFirstValue()) !== JSON.stringify(value)) prop.setValue(value);
 }
@@ -292,30 +266,6 @@ function writeAddressLabel(raw: RawComponent, prop: RawProperty, adr: VCardAddre
   if (label !== undefined) setAppleLabel(raw, prop, label);
   else if (sharesLabel(raw, prop)) moveToFreeGroup(raw, prop);
   else dropAppleLabel(raw, groupOf(prop));
-}
-
-/** The label an address is saved with: one being typed, else the card's unless a type replaces it. */
-export function savedLabelOf(adr: VCardAddressField): string | undefined {
-  const custom = adr.customLabel?.trim();
-  if (custom !== undefined) return custom.length > 0 ? custom : undefined;
-  return adr.dropLabel ? undefined : adr.label;
-}
-
-function editedParts(adr: VCardAddressField): string[] {
-  return [
-    adr.poBox,
-    adr.extended,
-    adr.street,
-    adr.locality,
-    adr.region,
-    adr.postalCode,
-    adr.country,
-    ...adr.extraParts,
-  ];
-}
-
-function sameParts(a: readonly string[], b: readonly string[]): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Reconstruct a BDAY date string from year/month/day parts. */
