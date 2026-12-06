@@ -110,13 +110,12 @@ pnpm exec playwright install --with-deps chromium firefox webkit
 pnpm e2e:demo
 pnpm e2e
 E2E_SERVER=xandikos pnpm e2e  # also needs Docker
-E2E_SERVER=baikal pnpm e2e    # also needs Docker
-E2E_SERVER=baikal-digest pnpm e2e  # Baïkal as it ships, with Digest
 ```
 
-Radicale is the default. The suite uses isolated test ports and fresh
-storage. CI also runs against Baïkal in Basic and in Digest, Xandikos and the
-built Docker image.
+Radicale is the default. `E2E_SERVER` takes any server of
+`tests/e2e/env.ts`; all but Radicale need Docker. The suite uses isolated
+test ports and fresh storage. CI runs it against each of those servers and
+the built Docker image.
 The Docker image is built for amd64 and arm64; its browser tests execute the
 amd64 image.
 
@@ -134,12 +133,13 @@ one example, and what CI can't show, such as a check on a real device.
 New behaviour needs a test; for a bug, write a regression test first. Commit
 messages are one imperative line in English, saying why when it isn't obvious.
 
-The checks above pass before you ask for a review; Baïkal, and Xandikos
-without Docker, can be left to CI. A draft runs no CI: marking the pull
-request ready starts it. When it only changes Markdown, `docs/` or change
-notes, CI runs only the lint. Its other checks then pass without testing. The
-user guide and `docs/brand/`, which the build reads, still run everything. The
-maintainer reviews the proposal before publication; changes under `src/vcard/`,
+The checks above pass before you ask for a review; Baïkal can be left to CI,
+and so can the other servers that need Docker when you don't have it. A draft
+runs no CI: marking the pull request ready starts it. When it only changes
+Markdown, `docs/` or change notes, CI runs only the lint and the decisions
+check. Its other checks then pass without testing. The user guide and
+`docs/brand/`, which the build reads, still run everything. The maintainer
+reviews the proposal before publication; changes under `src/vcard/`,
 `src/dav/` and photo encoding need particular care because they handle your
 data. Do not include credentials or personal contacts in issues, logs or
 captures.

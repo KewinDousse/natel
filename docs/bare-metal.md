@@ -138,51 +138,15 @@ unit waits for Caddy to report itself ready, which it now does as
 package's `--environ` is left out: it writes the environment to the journal.
 Without `natel-session`, every sign-in fails with "server can't be reached".
 
-| Variable                              | Default            |                                                                                                                                                                                                                                                                                                                      |
-| ------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CARDDAV_URL`                         | (required)         | Origin of your CardDAV server. Use `https://` unless the server runs on the same machine: Natel sends your password to it with every request. Natel starts without it, but the sign-in then reports that the server can't be reached.                                                                               |
-| `SITE_ADDRESS`                        | `http://`          | What Caddy serves. Exposed directly, your domain (`contacts.example.com`): Caddy gets and renews the certificate itself, on ports 80 and 443.                                                                                                                                                                        |
-| `NATEL_BIND`                          | (all interfaces)   | The interface Caddy listens on. Behind a reverse proxy on the same machine, `127.0.0.1`, so Natel can't be reached around the proxy in plain HTTP. A host in `SITE_ADDRESS` doesn't do that: Caddy still listens everywhere and only matches the `Host` header, which the client chooses.                            |
-| `NATEL_HTTPS_ONLY_COOKIE`             | `false`            | Set it to `true` for HTTPS access: see [HTTPS session cookies](#https-session-cookies). |
-| `NATEL_ROOT`                          | `/usr/share/caddy` | The folder holding the contents of `dist/`, and nothing else.                                                                                                                                                                                                                                                        |
-| `NATEL_ADMIN`                         | (off)              | Caddy's admin API, which reconfigures Caddy without authentication for anyone on the machine. Leave it unset, or set it to `off`: an empty value (`Environment=NATEL_ADMIN=`) turns it on at `localhost:2019`. It is what `caddy reload` talks to, so `systemctl reload caddy` fails: use `systemctl restart caddy`. |
-| `NATEL_HTTP_PORT`, `NATEL_HTTPS_PORT` | 80, 443            | The ports Caddy uses for HTTP and HTTPS when `SITE_ADDRESS` names none.                                                                                                                                                                                                                                              |
-| `NATEL_SESSION_ADDR`                  | `127.0.0.1:2020`   | Where `natel-session` listens for Caddy: a loopback address and a port. Change the port only if another service uses it.                                                                                                                                                                                                           |
-| `NATEL_HEALTH_PORT`                   | `2021`             | The port on `127.0.0.1` where Caddy answers the container image's healthcheck with an empty response. Nothing reads it without Docker: you can delete that site block, the first after the global options, from your copy of the Caddyfile, or change the port if another service uses it.                                         |
+[Configuration](deployment.md#configuration) lists every variable and its
+default. Without Docker:
 
-## HTTPS session cookies
-
-`NATEL_HTTPS_ONLY_COOKIE` defaults to `false`. Set it to `true` for HTTPS
-access, whether Caddy serves TLS directly or sits behind a TLS proxy, and
-restart Natel. Sign-in then always issues the secure `__Host-` cookie and
-requests refuse the plain cookie, preventing a sibling subdomain from
-planting a session. Browsers cannot sign in over plain HTTP outside
-`localhost` with it enabled. Leave it unset or `false` for HTTP access.
-See [HTTPS session cookies](deployment.md#https-session-cookies) for details.
-
-## Update checks
-
-`NATEL_UPDATE_CHECKS` defaults to `true`. Set it to `false` to disable all
-release checks before starting Natel; restart Natel after changing it.
-Development, preview and demo builds perform no external release checks.
-
-When a signed-in user opens the app, Natel can fetch
-`https://demo.natel.app/version.json` from GitHub Pages. The server shares an
-in-memory result for 24 hours across users and tabs. Failed attempts count toward
-this interval too. No checks run while the app is unused. Restarting Natel clears
-the cache, so the next use can check again.
-
-The request contains no contacts, credentials, visitor IP addresses, installed
-version or instance identifier. GitHub Pages receives the server's public outbound
-IP address and may log it. The browser only contacts the Natel instance.
-A failed check never blocks contact loading or editing; it does not establish that
-the installation is up to date. The check has a five-second timeout, follows no
-redirects and accepts only a small release manifest from the fixed address.
-
-The settings show whether checks are enabled. A newer stable release can display
-a dismissible notice; see [update notifications](user-guide.md#update-notifications).
-The application does not install updates itself.
-
+- Set `NATEL_ROOT` to the folder from [Install](#install).
+- Leave `NATEL_ADMIN` unset: `Environment=NATEL_ADMIN=` sets it empty,
+  which turns Caddy's admin API on.
+- Nothing queries the healthcheck port (`NATEL_HEALTH_PORT`): delete its
+  site block, the first after the global options, from your copy of the
+  Caddyfile, or change the port if another service uses it.
 
 ## Update
 

@@ -86,7 +86,7 @@ Dependabot opens (ADR 067).
   `src/components/ui/`; the current controls are built by hand)
 - `tsdav` for CardDAV/WebDAV, `ical.js` for vCard parsing
 - Go, standard library only, for `natel-session` (`session/`)
-- Vitest (unit), Playwright (e2e against Radicale, Xandikos and Baïkal)
+- Vitest (unit), Playwright (e2e against the servers of `tests/e2e/env.ts`)
 - `@testing-library/*` and `jsdom` (Vitest-level UI tests)
 - Biome for lint + format, pnpm
 
@@ -219,8 +219,8 @@ what the code, its tests or the design documents hold.
    waiting on the maintainer then holds up nothing else. A step that already
    has a branch continues on it. Force-push with lease only to bring a
    branch onto `origin/main` or to redo commits nobody has commented on.
-2. Implement, with tests. `CONTRIBUTING.md`'s checks, Baïkal aside and
-   Xandikos without Docker, pass before pushing. A draft pull request runs
+2. Implement, with tests. `CONTRIBUTING.md`'s checks, except the servers
+   it leaves to CI, pass before pushing. A draft pull request runs
    no CI, so the session is the CI until the step is ready: push when there
    is something to show or to keep, not after every commit.
 3. Open the pull request as a draft that names the issue it completes,
@@ -248,9 +248,9 @@ what the code, its tests or the design documents hold.
 6. Except for an ADR proposal, mark it ready and squash-merge it once the
    last review has no blocking or major item, `src/vcard/` and `src/dav/`
    included, and CI is green. Marking it ready starts CI, the only place
-   Baïkal runs; on a change to Markdown or `docs/` alone, it runs only the
-   lint and the decisions check, and its other checks pass without testing.
-   The squash title is the pull request's title, without the ` (#N)` GitHub
+   Baïkal runs. On a documentation-only change, as `CONTRIBUTING.md`'s
+   « Pull requests » defines it, the other checks pass without testing. The
+   squash title is the pull request's title, without the ` (#N)` GitHub
    appends, with only the trailers as body.
 7. Report in a few lines: what changed, the review rounds, and whether
    `src/vcard/` or `src/dav/` was touched (the maintainer reads those diffs
@@ -306,5 +306,5 @@ sets the author outside the repository, through `GIT_AUTHOR_NAME` and
 (`.claude/hooks/session-start.sh`) sets Claude as committer, installs the
 dependencies and the e2e servers' packages, and exports `RADICALE_BIN` and
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for the sandbox's Chromium, so `pnpm e2e`
-works as is against Radicale (ADR 017). Baïkal and Xandikos need Docker,
+works as is against Radicale (ADR 017). The other e2e servers need Docker,
 which the sandbox lacks (ADR 048). Elsewhere, set these up by hand.

@@ -52,15 +52,19 @@ across the instance, including failures.
 
 ## Configuration
 
-| Variable                | Default               |                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CARDDAV_URL`           | (required)            | Origin of your CardDAV server, `scheme://host[:port]`, no path. Reached from inside the container: `http://baikal` works when Baïkal is a service of the same Compose file.                                                                                                                                                                         |
-| `SITE_ADDRESS`          | `http://` (port 8080) | What Caddy serves. Set it to your domain (`contacts.example.com`), publish the host's ports 80 and 443 to the container's 8080 and 8443 (`"80:8080"`, `"443:8443"`) and keep `/data` in a volume, and Caddy fetches and renews the certificate itself.                                                                                              |
-| `NATEL_TRUSTED_PROXIES` | (none)                | The reverse proxies in front of Natel, as addresses or ranges separated by spaces (`172.16.0.0/12`), or `private_ranges` if nothing on those networks reaches Natel directly. The CardDAV server then sees each client's own address instead of the proxy's (see below). Only list your proxies: an address listed here can claim to be any client. |
-| `NATEL_HTTPS_ONLY_COOKIE` | `false` | Set it to `true` for HTTPS access, so that a session only ever uses the cookie a sibling subdomain can't plant. Browsers then can't sign in over plain HTTP outside `localhost`: see [HTTPS session cookies](#https-session-cookies). |
-| `NATEL_ADMIN`           | (off)                 | Caddy's admin API, which reconfigures it without authentication. Leave it off: nothing in the image needs it. Only an unset variable or `"off"` keeps it off; an empty value turns it on at `localhost:2019`.                                                                                                                                       |
-| `NATEL_SESSION_ADDR`    | `127.0.0.1:2020`      | Where `natel-session`, which holds sign-in sessions, listens for Caddy. Change the port only when the container shares its network namespace and another service uses it (see below).                                                                                                                                                              |
-| `NATEL_HEALTH_PORT`     | `2021`                | The port on `127.0.0.1` where Caddy answers the image's healthcheck with an empty response. Change it only when the container shares its network namespace and another service uses it (see below).                                                                                                                                                 |
+| Variable | Default | |
+| --- | --- | --- |
+| `CARDDAV_URL` | (required) | Origin of your CardDAV server, `scheme://host[:port]`, no path. Natel sends your password to it with every request: use `https://` unless it runs on the same machine, such as a service of the same Compose file (`http://baikal`, reached from inside the container). Natel starts without it, but the sign-in then reports that the server can't be reached. |
+| `SITE_ADDRESS` | `http://` | What Caddy serves. Set it to your domain (`contacts.example.com`) and Caddy gets and renews the certificate itself, on the ports of `NATEL_HTTP_PORT` and `NATEL_HTTPS_PORT`. With the image, publish the host's ports 80 and 443 to the container's 8080 and 8443 (`"80:8080"`, `"443:8443"`) and keep `/data` in a volume. |
+| `NATEL_HTTP_PORT`, `NATEL_HTTPS_PORT` | 80, 443; 8080, 8443 in the image | The ports Caddy uses for HTTP and HTTPS when `SITE_ADDRESS` names none. |
+| `NATEL_BIND` | (all interfaces) | The interface Caddy listens on. Behind a reverse proxy on the same machine, `127.0.0.1`, so Natel can't be reached around the proxy in plain HTTP. A host in `SITE_ADDRESS` doesn't do that: Caddy still listens everywhere and only matches the `Host` header, which the client chooses. |
+| `NATEL_TRUSTED_PROXIES` | (none) | The reverse proxies in front of Natel, as addresses or ranges separated by spaces (`172.16.0.0/12`), or `private_ranges` if nothing on those networks reaches Natel directly. The CardDAV server then sees each client's own address instead of the proxy's (see below). Only list your proxies: an address listed here can claim to be any client. |
+| `NATEL_HTTPS_ONLY_COOKIE` | `false` | Set it to `true` for HTTPS access: see [HTTPS session cookies](#https-session-cookies). |
+| `NATEL_UPDATE_CHECKS` | `true` | Set it to `false` to turn off every release check: see [Update checks](#update-checks). |
+| `NATEL_ROOT` | `/usr/share/caddy` | The folder holding the contents of `dist/`, and nothing else. The image already has them there. |
+| `NATEL_ADMIN` | (off) | Caddy's admin API, which reconfigures Caddy without authentication, for anyone on the machine. Leave it off: nothing in Natel needs it. Only an unset variable or `off` keeps it off; an empty value turns it on at `localhost:2019`. |
+| `NATEL_SESSION_ADDR` | `127.0.0.1:2020` | Where `natel-session`, which holds sign-in sessions, listens for Caddy: a loopback address and a port. Change the port only if another service in the same network namespace uses it, as in [Host network, sidecars and pods](#host-network-sidecars-and-pods). |
+| `NATEL_HEALTH_PORT` | `2021` | The port on `127.0.0.1` where Caddy answers the image's healthcheck with an empty response. Change it only if another service in the same network namespace uses it, as in [Host network, sidecars and pods](#host-network-sidecars-and-pods). |
 
 The container runs as an unprivileged user, UID 10001. A new named volume on
 `/data` needs nothing; a host directory mounted there must belong to that
@@ -239,7 +243,7 @@ services:
 On the host's network, Natel also listens in plain HTTP on port 8080 of
 every interface, and no `ports:` mapping can keep it to `127.0.0.1`. With a
 reverse proxy on the same machine, set `NATEL_BIND: 127.0.0.1` (see
-[bare-metal.md](bare-metal.md)); otherwise, open 8080 in the
+[Configuration](#configuration)); otherwise, open 8080 in the
 host's firewall to your proxy alone, which works here, unlike for a
 published port. When users arrive over HTTPS, also set
 [`NATEL_HTTPS_ONLY_COOKIE`](#https-session-cookies).
@@ -251,8 +255,8 @@ with a reverse proxy, as in the Traefik example above, needs none of this.
 
 Natel is static files, a Caddyfile and a small Go binary, so it runs on any
 machine with Caddy.
-[bare-metal.md](bare-metal.md) covers the build, the settings, and
-the defaults to change for it to stay safe.
+[bare-metal.md](bare-metal.md) covers the build, what changes in the settings,
+and the defaults to change for it to stay safe.
 
 ## Updating
 

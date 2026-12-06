@@ -34,8 +34,8 @@ Browser ──HTTPS──▶ Caddy (single container)
 
 Configuration is environment variables only, read as they are by the
 Caddyfile and `natel-session`: [deployment.md](deployment.md#configuration)
-lists the image's, and [bare-metal.md](bare-metal.md#configure) those for
-running without it.
+lists them, and [bare-metal.md](bare-metal.md#configure) what changes
+without Docker.
 
 ## Build
 
@@ -48,8 +48,9 @@ about 16 MB of RAM at rest in a fresh container.
 The [natel.app](https://natel.app) home page quotes the compressed size and
 the RAM at rest: update it with each new measurement.
 
-CI runs the e2e suite against Radicale, Baïkal and Xandikos, and through
-the built image (`ci.yml` says when). Release publication uses only the exact image that passed it.
+CI runs the e2e suite against each server of `tests/e2e/env.ts`, and
+through the built image (`ci.yml` says when). Release publication uses only
+the exact image that passed it.
 
 The demo (ADR 025) is another build of the same app: `VITE_DEMO=1` swaps
 `@/dav` for `src/dav/demo.ts`, an in-memory CardDAV stand-in seeded with
@@ -143,7 +144,7 @@ tests/           mirrors src/ (vcard, dav, lib, queries, store, routes, componen
   vcard/         includes the round-trip tests over fixtures/
   e2e/           Playwright against the production build and a throwaway
                  CardDAV server: Radicale by default (`pnpm e2e`, ADR 017),
-                 Baïkal or Xandikos (Docker) with `E2E_SERVER`
+                 another server of `env.ts` (Docker) with `E2E_SERVER`
   e2e-demo/      Playwright against the demo build (`pnpm e2e:demo`)
   performance/   opt-in address book opening benchmark (`pnpm perf:books`)
   fixtures/

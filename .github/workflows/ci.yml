@@ -143,7 +143,7 @@ jobs:
       ${{ !cancelled() && !github.event.pull_request.draft
       && !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
-    # The radicale job also runs the demo suite, which together take about
+    # The xandikos job also runs the demo suite, which together take about
     # 15 minutes on GitHub's runners.
     timeout-minutes: ${{ vars.RUNNER && 45 || 25 }}
     # The compatibility matrix: the same suite against each CardDAV server.
