@@ -5,7 +5,8 @@ write the code; the choices that call for a decision are the maintainer's.
 The entries that keep contacts safe are 005 (data Natel doesn't edit), 006
 and 013 (conflicts), 016 (no duplicate on a retried save), 020 (import),
 021 (moving a contact), 032 (where the password lives), 038 (overwriting
-after a conflict) and 065 (what an edit conflict keeps).
+after a conflict), 065 (what an edit conflict keeps) and 072 (a change
+of user).
 
 One entry per decision, newest last, numbered after the last one. An entry
 holds at most 350 words, and most need less than 150. Write only what is
@@ -600,7 +601,9 @@ session's lifetime. Sign-out revokes the session on the server; if that
 request fails, the user is told and stays signed in. Each `/dav` request
 costs a loopback round trip. The repository gains Go code with its own tests
 and CI job, security code reviewed before each release.
-ADR 046 amends the choice of cookie. ADR 055 adds Digest sign-in.
+ADR 046 amends the choice of cookie. ADR 055 adds Digest sign-in. ADR 071
+adds sign-in from an SSO proxy's header. ADR 072 gives every session an
+id.
 
 ## 033 — The official Caddy binary on a plain Alpine base
 
@@ -1578,3 +1581,85 @@ forms as the same types in 3.0. RFC 6350 says nothing on a repeated
 parameter, and Natel reads a 2.1 and a 4.0 card the same way, as ical.js
 already does for `TYPE=work;TYPE=cell` in every version. An untouched line
 then changes bytes but not types.
+
+## 071 — Sign-in from an SSO proxy's header, mapped to accounts in a file
+
+**Context.** Behind an SSO proxy, users sign in twice: at the provider
+and in Natel (#62).
+
+**Decision.** `NATEL_AUTH_MODE` sets how a user signs in:
+- `natel_login`, the default: the form only. `natel-session` refuses to
+  start if a `NATEL_SSO_*` variable is set.
+- `sso`: only the header `NATEL_SSO_HEADER` names.
+- `mixed`: the header for mapped users, the form otherwise.
+
+`NATEL_SSO_ACCOUNTS_FILE` maps each SSO user name to a CardDAV account.
+`natel-session` never writes or logs the file, the header or the secret.
+
+In `sso` and `mixed`, `natel-session`:
+- reads the header only from a request carrying
+  `NATEL_SSO_PROXY_SECRET` on a connection to Natel's port from an
+  address in `NATEL_SSO_PROXIES`, and refuses a request carrying either
+  twice.
+  Natel removes both from every request before the CardDAV server;
+- refuses to start without `NATEL_SSO_HEADER`,
+  `NATEL_SSO_ACCOUNTS_FILE`, `NATEL_SSO_PROXIES` or
+  `NATEL_SSO_PROXY_SECRET`, with
+  `private_ranges`, `0.0.0.0/0` or `::/0` among the proxies, with a
+  secret under 32 characters, or without
+  `NATEL_HTTPS_ONLY_COOKIE=true` (ADR 046);
+- opens a session from the header on a `GET /session` that finds no live
+  session or ends one, under ADR 032's checks;
+- ties each session, form ones included, to its sign-in's SSO user
+  name, or none, and ends it on the first request whose SSO user name
+  differs, which never reaches the CardDAV server. A request whose
+  header is not read has none.
+
+With `NATEL_SSO_LOGOUT_URL`, signing out a header session revokes it
+and only then opens that URL, since the proxy signs the user back in;
+without it, the app hides that session's sign-out button.
+
+This amends ADR 032 and, in `AGENTS.md`, invariants 2 and 3, "Release
+update checks" and "Out of scope", which the implementation updates.
+
+**Rejected.** Forwarding the header: few CardDAV servers accept it.
+`NATEL_TRUSTED_PROXIES` alone: an address is not an identity.
+
+**Consequences.**
+- No second sign-in, but each proxy adds the secret. A proxy
+  forwarding a client's header lets the client pick its user.
+- The accounts file and memory hold every mapped password.
+- After a provider sign-out, the session lasts until ADR 032's
+  lifetimes end it or a request's SSO user name differs.
+- An accounts file change takes a restart.
+
+## 072 — Every session has an id the app sends with each request
+
+**Context.** With ADR 071, once the provider signs in someone else, an
+open tab's next `GET /session` opens a session for the new user while the
+tab still holds the first user's contacts and edits. A sign-out and a new
+sign-in in another tab do the same with the form. The tab would then show
+or save the first user's contacts under the second user's session.
+
+**Decision.** Every session has an id, distinct from its cookie's token,
+that alone opens or authorizes nothing, so it is no credential under
+invariant 3. The app keeps it and the session's SSO user name in memory
+only, and sends the id with each `/dav` request and each `DELETE /session`.
+`natel-session` never gives two sessions the same id, across restarts
+included. `natel-session` refuses, without side effect, a `/dav` request
+or `DELETE /session` whose id is missing or not its session's, and
+Caddy removes the id before the CardDAV server. When a new session
+differs from the one the app held in CardDAV username or in SSO user
+name, including a name against none, the app drops its loaded contacts and
+unsaved edits before it shows a contact or sends a `/dav` request.
+`natel-session` checks the id before ADR 071's header, so a request
+refused for its id ends no session.
+This amends ADR 032 and ADR 071.
+
+**Rejected.** Comparing user names in the app alone: a request sent
+before the app notices the change would still reach the new session.
+
+**Consequences.** A tab never shows or saves one user's contacts under
+another's session. The app drops unsaved edits on a change of user. A tab
+open on an earlier version sends no id, so its requests fail until it
+reloads.
