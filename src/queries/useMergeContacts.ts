@@ -24,13 +24,15 @@ export function useMergeContacts(auth: DavAuth, book: DavAddressBook) {
     }) => mergeInto(auth, winner, others, names),
     onSuccess: (saved, { winner, others }) => {
       const removed = new Set(others.map((other) => other.href));
-      queryClient.setQueryData<LoadFullBookResult>(contactsKey(auth, book), (old) =>
-        old && {
-          ...old,
-          contacts: old.contacts
-            .filter((card) => !removed.has(card.href))
-            .map((card) => (card.href === winner.href ? saved : card)),
-        },
+      queryClient.setQueryData<LoadFullBookResult>(
+        contactsKey(auth, book),
+        (old) =>
+          old && {
+            ...old,
+            contacts: old.contacts
+              .filter((card) => !removed.has(card.href))
+              .map((card) => (card.href === winner.href ? saved : card)),
+          },
       );
     },
   });
