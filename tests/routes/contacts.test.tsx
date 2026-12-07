@@ -24,7 +24,7 @@ import {
 } from "vitest";
 import { type DavAddressBook, type DavAuth, DavError } from "@/dav/types";
 import { I18nProvider } from "@/i18n/react";
-import type { Contact, RawComponent } from "@/model/contact";
+import type { Contact, RawCard } from "@/model/contact";
 import { createQueryClient } from "@/queries";
 import { addressBooksKey } from "@/queries/keys";
 import { routeTree } from "@/routeTree.gen";
@@ -91,7 +91,7 @@ const BOOK_A: DavAddressBook = {
 };
 const BOOK_B: DavAddressBook = { href: "https://dav.example.org/dav/books/b/", displayName: "Pro" };
 
-function rawStub(): RawComponent {
+function rawStub(): RawCard {
   return {
     getFirstPropertyValue: () => "",
     getFirstProperty: () => null,
@@ -100,7 +100,7 @@ function rawStub(): RawComponent {
     removeProperty: () => true,
     addProperty: () => null,
     toString: () => "vcard",
-  } as unknown as RawComponent;
+  } as unknown as RawCard;
 }
 
 function makeContact(uid: string, overrides: Partial<Contact> = {}): Contact {

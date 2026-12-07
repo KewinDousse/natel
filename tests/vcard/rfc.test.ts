@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parse, serialise, serialiseRaw } from "@/vcard";
+import { componentOf } from "@/vcard/raw";
 
 const card = (version: string, ...lines: string[]) =>
   [
@@ -110,7 +111,7 @@ describe("text birthday interoperability (outside RFC 2426's BDAY value types)",
 describe("RFC 6868 §3: parameter encoding", () => {
   it("keeps caret, newline and quote escapes on an unrelated edit", () => {
     const contact = parse(card("4.0", `X-TEST;X-LABEL="one^^two^nthree^'four":value`));
-    expect(contact.raw.getFirstProperty("x-test")?.toJSON()).toEqual(
+    expect(componentOf(contact.raw).getFirstProperty("x-test")?.toJSON()).toEqual(
       expect.arrayContaining([{ "x-label": `one^two\nthree"four` }]),
     );
     contact.fields.note = "edited";

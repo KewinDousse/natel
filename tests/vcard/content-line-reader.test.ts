@@ -7,6 +7,7 @@ import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
 import { typeValuesOf } from "@/model/contact";
 import { parse, serialise } from "@/vcard";
+import { componentOf } from "@/vcard/raw";
 
 const card = (lines: string[]) => parse(["BEGIN:VCARD", ...lines, "END:VCARD", ""].join("\r\n"));
 const unfolded = (text: string) => text.replace(/\r?\n[ \t]/g, "");
@@ -17,8 +18,8 @@ const savedAfterEdit = (contact: ReturnType<typeof parse>) => {
 };
 /** The parameters ical.js holds for the card's first TEL. */
 const telParams = (version: string, line: string) => {
-  const json: unknown = card([`VERSION:${version}`, "FN:X", line])
-    .raw.getFirstProperty("tel")
+  const json: unknown = componentOf(card([`VERSION:${version}`, "FN:X", line]).raw)
+    .getFirstProperty("tel")
     ?.toJSON();
   return Array.isArray(json) ? json[1] : undefined;
 };

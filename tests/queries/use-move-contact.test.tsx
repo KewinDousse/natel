@@ -9,6 +9,7 @@ import type { MoveOutcome } from "@/queries/moveContact";
 import type { LoadFullBookResult } from "@/queries/useContacts";
 import { useMoveContact } from "@/queries/useMoveContact";
 import { parse } from "@/vcard";
+import { componentOf } from "@/vcard/raw";
 
 const { move } = vi.hoisted(() => ({ move: vi.fn<() => Promise<MoveOutcome>>() }));
 vi.mock("@/queries/moveContact", () => ({ moveContact: move }));
@@ -64,7 +65,10 @@ describe("useMoveContact", () => {
       etag: '"target"',
       uid: "one",
     });
-    expect(target?.contacts[1]?.raw.toString()).toBe(parse(TEXT).raw.toString());
+    const moved = target?.contacts[1];
+    expect(moved && componentOf(moved.raw).toString()).toBe(
+      componentOf(parse(TEXT).raw).toString(),
+    );
     expect(move).toHaveBeenCalledWith(AUTH, source, TARGET.href);
     expect(client.getQueryData<LoadFullBookResult>(contactsKey(AUTH, OTHER))?.contacts).toEqual([
       source,

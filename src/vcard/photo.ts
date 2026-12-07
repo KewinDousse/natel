@@ -4,8 +4,9 @@
  */
 
 import ICAL from "ical.js";
-import type { Photo, PhotoEdit, RawComponent, RawProperty } from "../model/contact";
+import type { Photo, PhotoEdit } from "../model/contact";
 import { addPropertyWithValue, versionOf } from "./fields";
+import type { RawComponent, RawProperty } from "./raw";
 
 /** `TYPE` values naming an image format, as 3.0 cards write them. */
 const IMAGE_TYPES: Record<string, string> = {

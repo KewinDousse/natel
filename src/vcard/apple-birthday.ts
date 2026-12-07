@@ -2,7 +2,8 @@
  * Apple's year-less birthday (ADRs 028 and 039).
  */
 
-import type { EditableFields, RawComponent } from "../model/contact";
+import type { EditableFields } from "../model/contact";
+import type { RawComponent } from "./raw";
 
 /** vCard 3.0 has no date without a year: Apple writes this one and names it in the parameter. */
 export const APPLE_NO_YEAR = 1604;

@@ -122,9 +122,10 @@ src/
                  stand in for it in the demo build (ADR 025).
   vcard/         Parse/serialise vCard ↔ Contact model. Wraps ical.js.
                  The ONLY module that imports ical.js. index.ts is its entry
-                 point, and the only file other code imports (`@/vcard`);
-                 read.ts, write.ts, photo.ts, fields.ts, apple-birthday.ts,
-                 ical-workarounds.ts and joined-types.ts hold its parts.
+                 point, and the only file other code of src/ imports
+                 (`@/vcard`); read.ts, write.ts, photo.ts, fields.ts,
+                 apple-birthday.ts, ical-workarounds.ts, joined-types.ts and
+                 raw.ts, which opens a Contact's card, hold its parts.
   lib/           Pure helpers: contact-list grouping, sorting, search logic;
                  edit drafts, dirty tracking and validation; display formatting;
                  the theme, which public/theme.js applies before the first paint.
@@ -137,7 +138,8 @@ src/
                  memory only; preferences (sort, theme, map), stored like the
                  language (ADR 026, ADR 037); each book's group format, stored
                  the same way under a hash (ADR 052).
-  queries/       TanStack Query hooks; the bridge between dav/ and routes/.
+  queries/       TanStack Query hooks; the bridge between dav/ and routes/,
+                 and the only layer that reaches vcard/ (ADR 069).
   i18n/          en.json, fr.json, setup, stored display preferences (ADR 019)
                  and the per-book map of group formats (ADR 052)
 tests/           mirrors src/ (vcard, dav, lib, queries, store, routes, components)
@@ -168,11 +170,15 @@ Nothing imports upward.
 
 `src/vcard/` parses a card into a `Contact` (`src/model/contact.ts`): its
 href and ETag, the fields the UI edits, and `raw`, the whole parsed
-component. On save, `serialise` applies the fields back onto `raw` and
-writes it out, so properties the UI never touched are emitted as parsed
-(ADR 005). Round-trip tests in `tests/vcard/` assert that
-`serialise(parse(x))` is semantically equal to `x` for every fixture, and
-byte-equal where the library allows it.
+component. Outside `src/vcard/`, `raw` is a sealed `RawCard` with no
+member to call, so no other code reads or changes the card (ADR 069).
+Only `String()`, template literals and `JSON.stringify` still turn it
+into text unchecked. On
+save, `serialise` applies the fields back onto `raw` and writes it out, so
+properties the UI never touched are emitted as parsed (ADR 005).
+Round-trip tests in `tests/vcard/` assert that `serialise(parse(x))` is
+semantically equal to `x` for every fixture, and byte-equal where the
+library allows it.
 
 ## Write path and conflicts
 

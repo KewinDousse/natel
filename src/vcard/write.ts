@@ -8,8 +8,6 @@ import {
   addressPartsOf,
   type EditableFields,
   editedParts,
-  type RawComponent,
-  type RawProperty,
   sameParts,
   savedLabelOf,
   structuredValue,
@@ -38,6 +36,7 @@ import {
   writtenValue,
 } from "./fields";
 import { setParameter } from "./joined-types";
+import type { RawComponent, RawProperty } from "./raw";
 import { readBirthday, readNote } from "./read";
 
 /**

@@ -3,41 +3,20 @@
  *
  * Properties the UI does not explicitly edit are preserved in `raw` and
  * written back unchanged on save.
- *
- * model/ never imports ical.js — vCard types here are minimal structural
- * interfaces (only the members src/vcard/ actually uses), so the architecture
- * boundary (ical.js → src/vcard/ only) is enforced at the import level.
  */
 
-/** Minimal structural type for a vCard property. Only methods used by src/vcard/ are declared. */
-export interface RawProperty {
-  /** Lower case, as ical.js stores it. */
-  readonly name: string;
-  toJSON(): unknown;
-  getFirstValue(): unknown;
-  /** All values of a multi-value property (e.g. CATEGORIES). */
-  getValues(): unknown[];
-  setValues(values: unknown[]): void;
-  resetType(type: string): void;
-  getDefaultType(): string;
-  setValue(value: unknown): void;
-  setParameter(name: string, value: string | string[]): void;
-  removeParameter(name: string): void;
-}
+declare const cardAsRead: unique symbol;
 
 /**
- * Minimal structural type for a vCard component.
- * Only methods and return shapes used by src/vcard/ are declared.
+ * The card as read. Only src/vcard/ can see inside it (ADR 069),
+ * so no other code reads or changes a property the UI does not edit.
  */
-export interface RawComponent {
-  getFirstPropertyValue(name: string): unknown;
-  getFirstProperty(name: string): RawProperty | null;
-  getAllProperties(name?: string): RawProperty[];
-  removeAllProperties(name: string): void;
-  removeProperty(nameOrProp: string | RawProperty): boolean;
-  addProperty(prop: RawProperty): unknown;
-  toString(): string;
-}
+export type RawCard = {
+  readonly [cardAsRead]: true;
+  toString: never;
+  toLocaleString: never;
+  valueOf: never;
+};
 
 /** A single vCard property value as stored in EditableFields. */
 export type ContactField = {
@@ -198,8 +177,8 @@ export type Contact = {
   isGroup: boolean;
   /** The UIDs `MEMBER` and `X-ADDRESSBOOKSERVER-MEMBER` name, without `urn:uuid:`. */
   members: string[];
-  /** The full parsed component, kept as-is for properties the UI never touches. */
-  raw: RawComponent;
+  /** The full parsed card, kept as-is for properties the UI never touches. */
+  raw: RawCard;
 };
 
 type TypedProp = { params?: Record<string, string | string[]> };

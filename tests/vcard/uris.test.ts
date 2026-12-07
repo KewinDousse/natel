@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { addMember, groupCardOf, parse, serialise } from "@/vcard";
+import { componentOf } from "@/vcard/raw";
 
 const card = (lines: string[]) => parse(["BEGIN:VCARD", ...lines, "END:VCARD", ""].join("\r\n"));
 const unfold = (text: string) => text.replace(/\r\n[ \t]/g, "");
@@ -58,7 +59,7 @@ describe("4.0 uri values", () => {
   it("writes a new member of a 4.0 group card with its escapes", () => {
     const contact = card(["VERSION:4.0", "KIND:group", "FN:Team", "UID:team"]);
     addMember(contact, "a,b\\c");
-    expect(unfold(contact.raw.toString())).toContain("\r\nMEMBER:urn:uuid:a\\,b\\\\c");
+    expect(unfold(componentOf(contact.raw).toString())).toContain("\r\nMEMBER:urn:uuid:a\\,b\\\\c");
     expect(groupCardOf(contact).members).toEqual(["a,b\\c"]);
   });
 

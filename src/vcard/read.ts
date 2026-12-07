@@ -10,13 +10,12 @@ import {
   type CardDate,
   type Contact,
   groupNameOf,
-  type RawComponent,
-  type RawProperty,
   typesIn,
   type VCardAddress,
 } from "../model/contact";
 import { appleOmittedYear } from "./apple-birthday";
 import { addressCodesOf, appleLabelOf, groupOf, valueText } from "./fields";
+import { componentOf, type RawComponent, type RawProperty } from "./raw";
 
 /** @internal Read ORG first component from a raw component. */
 export function readOrg(raw: RawComponent): string {
@@ -120,7 +119,7 @@ export function readNote(raw: RawComponent): string {
  * values is display-only; nothing here ever writes to `raw`.
  */
 export function groupsOf(contact: Contact): string[] {
-  return readGroups(contact.raw);
+  return readGroups(componentOf(contact.raw));
 }
 
 /** @internal Read every CATEGORIES value from a raw component. */
@@ -152,7 +151,7 @@ export function readIsGroup(raw: RawComponent): boolean {
 
 /** True for a group card (ADR 022), as `raw` holds it now. */
 export function isGroupCard(contact: Contact): boolean {
-  return readIsGroup(contact.raw);
+  return readIsGroup(componentOf(contact.raw));
 }
 
 /**
@@ -173,7 +172,7 @@ export function readMembers(raw: RawComponent): string[] {
 
 /** A group card's name and the UIDs of its members (ADR 022), as `raw` holds them now. */
 export function groupCardOf(contact: Contact): { name: string; members: string[] } {
-  return { name: groupNameOf(contact), members: readMembers(contact.raw) };
+  return { name: groupNameOf(contact), members: readMembers(componentOf(contact.raw)) };
 }
 
 // A date, basic or extended, then an optional time down to the hour, fraction and zone.

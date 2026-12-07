@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { parse, readImportCard, serialise } from "@/vcard";
+import { componentOf } from "@/vcard/raw";
 
 const text = (lines: string[], eol = "\r\n") =>
   ["BEGIN:VCARD", ...lines, "END:VCARD", ""].join(eol);
@@ -71,20 +72,22 @@ describe("a card whose VERSION comes later", () => {
     ],
     ["VERSION already first", "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ada\r\nEND:VCARD\r\n"],
   ])("reads the VERSION line first, with %s", (_, card) => {
-    const [first, second] = parse(card).raw.getAllProperties();
+    const [first, second] = componentOf(parse(card).raw).getAllProperties();
     expect([first?.name, first?.getFirstValue(), second?.name]).toEqual(["version", "4.0", "fn"]);
   });
 
   it("keeps a bare CR inside its line, as ical.js reads it", () => {
     const card = "BEGIN:VCARD\r\nFN:Ada\r\nNOTE:a\r\rVERSION:4.0\r\nEND:VCARD\r\n";
-    const props = parse(card).raw.getAllProperties();
+    const props = componentOf(parse(card).raw).getAllProperties();
     expect(props.map((prop) => prop.name)).toEqual(["fn", "note"]);
     expect(props[1]?.getFirstValue()).toBe("a\r\rVERSION:4.0");
   });
 
   it("reads the same UID on import as when opening the card", () => {
     const card = text(["FN:Ada", "VERSION:4.0", "UID:urn:uuid:a\\,b"]);
-    expect(readImportCard(card).uid).toBe(parse(card).raw.getFirstPropertyValue("uid"));
+    expect(readImportCard(card).uid).toBe(
+      componentOf(parse(card).raw).getFirstPropertyValue("uid"),
+    );
   });
 
   it("moves VERSION after spaces before BEGIN:VCARD", () => {
@@ -123,8 +126,8 @@ describe("a card whose VERSION comes later", () => {
   });
 
   it("leaves a card without VERSION as it is", () => {
-    const names = parse(text(["FN:Ada", "N:;Ada;;;"]))
-      .raw.getAllProperties()
+    const names = componentOf(parse(text(["FN:Ada", "N:;Ada;;;"])).raw)
+      .getAllProperties()
       .map((prop) => prop.name);
     expect(names).toEqual(["fn", "n"]);
   });

@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Internal refactor: outside the vCard module, a contact's card as read is a sealed type, so only that module reads or changes it, with no change to Natel itself."
+}

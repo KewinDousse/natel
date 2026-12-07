@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { applyDraft, buildDraft, type ContactDraft } from "../../src/lib/contact-edit";
 import { formatBirthday } from "../../src/lib/format-birthday";
 import { parse, serialise } from "../../src/vcard";
+import { componentOf } from "../../src/vcard/raw";
 
 function card(bdayLine: string, version = "3.0", prodid?: string): string {
   return [
@@ -89,7 +90,7 @@ describe("reading", () => {
       );
       const contact = parse(text);
       expect(contact.fields.bday).toMatchObject({ year: 1604, month: 7, day: 14 });
-      expect(contact.raw.getFirstProperty("prodid")?.toJSON()).toEqual([
+      expect(componentOf(contact.raw).getFirstProperty("prodid")?.toJSON()).toEqual([
         "prodid",
         {},
         "date",

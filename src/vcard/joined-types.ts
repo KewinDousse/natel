@@ -4,7 +4,7 @@
  */
 
 import ICAL from "ical.js";
-import type { RawProperty } from "../model/contact";
+import type { RawProperty } from "./raw";
 
 type ParameterDesign = {
   multiValue?: string;

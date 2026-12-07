@@ -13,6 +13,7 @@ import {
   writeGroupChanges,
 } from "@/queries";
 import { groupCardOf, parse, serialiseRaw } from "@/vcard";
+import { componentOf } from "@/vcard/raw";
 
 const { mockUpdateCard, mockCreateCard, mockFetchCard } = vi.hoisted(() => ({
   mockUpdateCard: vi.fn(),
@@ -236,7 +237,9 @@ describe("overwriteGroupChange", () => {
     mockFetchCard.mockResolvedValue({
       href: `${BOOK}a.vcf`,
       etag: '"fresh"',
-      vcardText: group("a", "F", ["carl"], ["REV:2026-10-07T21:17:12Z"]).raw.toString(),
+      vcardText: componentOf(
+        group("a", "F", ["carl"], ["REV:2026-10-07T21:17:12Z"]).raw,
+      ).toString(),
     });
     const card = await overwriteGroupChange(AUTH, `${BOOK}a.vcf`, "ada", "add");
     expect(mockUpdateCard).toHaveBeenCalledWith(
@@ -258,7 +261,7 @@ describe("retryGroupFailures", () => {
     mockFetchCard.mockResolvedValue({
       href: `${BOOK}g.vcf`,
       etag: '"fresh"',
-      vcardText: group("g", "Famille", []).raw.toString(),
+      vcardText: componentOf(group("g", "Famille", []).raw).toString(),
     });
     const { written, remaining } = await retryGroupFailures(
       AUTH,

@@ -26,10 +26,10 @@ import {
   splitByQuery,
   trailingValueOf,
 } from "@/lib/contact-list";
-import type { Contact, RawComponent } from "@/model/contact";
+import type { Contact, RawCard } from "@/model/contact";
 import { parse } from "@/vcard";
 
-/** Minimal Contact with an org stubbed through the raw component. */
+/** Minimal Contact for the list helpers, which never open its card. */
 type ContactOverrides = {
   uid?: string;
   href?: string;
@@ -76,9 +76,7 @@ function makeContact(overrides: ContactOverrides = {}): Contact {
     unshown: [],
     isGroup: false,
     members: [],
-    raw: {
-      getFirstPropertyValue: (name: string) => (name === "org" ? (org ?? "") : ""),
-    } as unknown as RawComponent,
+    raw: {} as unknown as RawCard,
   };
 }
 

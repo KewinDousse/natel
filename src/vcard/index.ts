@@ -15,8 +15,6 @@ import {
   type ContactList,
   type EditableFields,
   isTypeKey,
-  type RawComponent,
-  type RawProperty,
   typesIn,
   type UnshownProperty,
 } from "../model/contact";
@@ -51,6 +49,7 @@ import {
 } from "./ical-workarounds";
 import { setParameter } from "./joined-types";
 import { readPhoto, readPhotoWritable, updatePhotoProperty } from "./photo";
+import { componentOf, type RawComponent, type RawProperty, rawCardOf } from "./raw";
 import {
   groupCardOf,
   groupsOf,
@@ -163,7 +162,7 @@ export function parse(text: string, href = "", etag = ""): Contact {
     unshown: readUnshown(raw, created?.prop),
     isGroup: readIsGroup(raw),
     members: readMembers(raw),
-    raw,
+    raw: rawCardOf(raw),
   };
 }
 
@@ -218,10 +217,11 @@ export function samePhotos(a: Contact, b: Contact): boolean {
 
 /** A card's `name` properties as written, each with its group's `X-ABLABEL` and `X-ABADR`. */
 function propertiesKey(contact: Contact, name: string): string {
+  const raw = componentOf(contact.raw);
   return JSON.stringify(
-    contact.raw.getAllProperties(name).map((prop) => {
+    raw.getAllProperties(name).map((prop) => {
       const group = groupOf(prop);
-      const companions = contact.raw
+      const companions = raw
         .getAllProperties()
         .filter(
           (other) =>
@@ -237,7 +237,7 @@ function propertiesKey(contact: Contact, name: string): string {
  * or 4.0, or neither, as with 2.1 or no `VERSION` (ADR 062).
  */
 export function sameVersion(a: Contact, b: Contact): boolean {
-  return versionOf(a.raw) === versionOf(b.raw);
+  return versionOf(componentOf(a.raw)) === versionOf(componentOf(b.raw));
 }
 
 /**
@@ -254,7 +254,8 @@ export function sameVersion(a: Contact, b: Contact): boolean {
  * - Neither card is changed.
  */
 export function takeProperties(card: Contact, from: Contact, names: string[]): Contact {
-  const { raw } = parse(card.raw.toString(), card.href, card.etag);
+  const source = componentOf(from.raw);
+  const raw = componentOf(parse(componentOf(card.raw).toString(), card.href, card.etag).raw);
   const inGroup = (component: RawComponent, group: string) =>
     component.getAllProperties().filter((prop) => groupOf(prop) === group);
   // Shared by every name: a group one of them already brought is not moved again.
@@ -273,14 +274,14 @@ export function takeProperties(card: Contact, from: Contact, names: string[]): C
         for (const companion of left) raw.removeProperty(companion);
       }
     }
-    const taking = from.raw.getAllProperties(name);
+    const taking = source.getAllProperties(name);
     for (const prop of once ? taking.slice(0, 1) : taking) {
       const group = groupOf(prop);
       const first = group !== undefined && !groups.has(group);
       if (first) {
         groups.add(group);
         const held = inGroup(raw, group);
-        const fromHeld = new Set(inGroup(from.raw, group).map(ungroupedJCal));
+        const fromHeld = new Set(inGroup(source, group).map(ungroupedJCal));
         const others = held.filter((other) => !COMPANIONS.includes(other.name));
         if (others.every((other) => fromHeld.has(ungroupedJCal(other)))) {
           // The same group in both cards: what it holds stays, under `from`'s labels.
@@ -288,13 +289,13 @@ export function takeProperties(card: Contact, from: Contact, names: string[]): C
             if (COMPANIONS.includes(other.name)) raw.removeProperty(other);
           }
         } else {
-          const to = freeGroup(raw, from.raw);
+          const to = freeGroup(raw, source);
           for (const other of held) other.setParameter("group", to);
         }
       }
       raw.addProperty(copyOf(prop));
       if (first) {
-        for (const companion of inGroup(from.raw, group)) {
+        for (const companion of inGroup(source, group)) {
           if (COMPANIONS.includes(companion.name)) raw.addProperty(copyOf(companion));
         }
       }
@@ -363,13 +364,14 @@ function readUnshown(raw: RawComponent, created: RawProperty | undefined): Unsho
  * and group prefix stay. Mutates `raw`; true when something changed.
  */
 export function removeCategory(contact: Contact, name: string): boolean {
+  const raw = componentOf(contact.raw);
   let changed = false;
-  for (const prop of contact.raw.getAllProperties("categories")) {
+  for (const prop of raw.getAllProperties("categories")) {
     const values = prop.getValues();
     const kept = values.filter((value) => String(value).trim() !== name);
     if (kept.length === values.length) continue;
     changed = true;
-    if (kept.length === 0) contact.raw.removeProperty(prop);
+    if (kept.length === 0) raw.removeProperty(prop);
     else prop.setValues(kept);
   }
   return changed;
@@ -383,7 +385,8 @@ export function removeCategory(contact: Contact, name: string): boolean {
  */
 export function addCategory(contact: Contact, name: string): boolean {
   if (groupsOf(contact).includes(name)) return false;
-  const first = contact.raw.getFirstProperty("categories");
+  const raw = componentOf(contact.raw);
+  const first = raw.getFirstProperty("categories");
   if (first) {
     const values = first.getValues();
     // A blank value is no group: it isn't kept ahead of the name.
@@ -393,7 +396,7 @@ export function addCategory(contact: Contact, name: string): boolean {
   }
   const prop = new ICAL.Property("categories");
   prop.setValues([name]);
-  contact.raw.addProperty(prop);
+  raw.addProperty(prop);
   return true;
 }
 
@@ -404,11 +407,12 @@ function memberValue(uid: string): string {
 
 /** The member property a group card uses, else the one of its version. */
 function memberPropertyOf(card: Contact): string {
-  if (card.raw.getAllProperties("x-addressbookserver-member").length > 0) {
+  const raw = componentOf(card.raw);
+  if (raw.getAllProperties("x-addressbookserver-member").length > 0) {
     return "x-addressbookserver-member";
   }
-  if (card.raw.getAllProperties("member").length > 0) return "member";
-  return String(card.raw.getFirstPropertyValue("version") ?? "") === "4.0"
+  if (raw.getAllProperties("member").length > 0) return "member";
+  return String(raw.getFirstPropertyValue("version") ?? "") === "4.0"
     ? "member"
     : "x-addressbookserver-member";
 }
@@ -418,7 +422,7 @@ export function addMember(card: Contact, uid: string): boolean {
   const bare = uid.trim().replace(/^urn:uuid:/i, "");
   if (groupCardOf(card).members.includes(bare)) return false;
   addPropertyWithValue(
-    card.raw,
+    componentOf(card.raw),
     new ICAL.Property(memberPropertyOf(card)),
     memberValue(uid.trim()),
   );
@@ -427,15 +431,16 @@ export function addMember(card: Contact, uid: string): boolean {
 
 /** Removes every member line naming the UID from a group card. Mutates `raw`. */
 export function removeMember(card: Contact, uid: string): boolean {
+  const raw = componentOf(card.raw);
   const bare = uid.trim().replace(/^urn:uuid:/i, "");
   let changed = false;
   for (const name of ["member", "x-addressbookserver-member"]) {
-    for (const prop of card.raw.getAllProperties(name)) {
-      const value = valueText(card.raw, prop)
+    for (const prop of raw.getAllProperties(name)) {
+      const value = valueText(raw, prop)
         .trim()
         .replace(/^urn:uuid:/i, "");
       if (value === bare) {
-        card.raw.removeProperty(prop);
+        raw.removeProperty(prop);
         changed = true;
       }
     }
@@ -451,17 +456,18 @@ export function newGroupCard(name: string, memberUid: string): Contact {
   const card = parse(
     ["BEGIN:VCARD", "VERSION:3.0", `UID:${randomUuid()}`, "END:VCARD", ""].join("\r\n"),
   );
+  const raw = componentOf(card.raw);
   const fn = new ICAL.Property("fn");
   fn.setValue(name);
-  card.raw.addProperty(fn);
+  raw.addProperty(fn);
   const n = new ICAL.Property("n");
   n.setValue([name, "", "", "", ""]);
-  card.raw.addProperty(n);
+  raw.addProperty(n);
   const kind = new ICAL.Property("x-addressbookserver-kind");
   kind.setValue("group");
-  card.raw.addProperty(kind);
+  raw.addProperty(kind);
   addMember(card, memberUid);
-  return parse(card.raw.toString());
+  return parse(raw.toString());
 }
 
 function firstValueText(raw: RawComponent, name: string): string {
@@ -471,7 +477,7 @@ function firstValueText(raw: RawComponent, name: string): string {
 
 /** A card's text, fields untouched, ended as RFC 6350 requires. */
 export function serialiseRaw(contact: Contact): string {
-  return cardText(contact.raw);
+  return cardText(componentOf(contact.raw));
 }
 
 /**
@@ -487,10 +493,11 @@ function cardText(raw: RawComponent): string {
  * has the writer do; a card without one gets none. Mutates `raw`.
  */
 export function stampRevision(contact: Contact, now: Date = new Date()): void {
-  const rev = contact.raw.getFirstProperty("rev");
+  const raw = componentOf(contact.raw);
+  const rev = raw.getFirstProperty("rev");
   if (!rev) return;
   const instant = now.toISOString().replace(/\.\d+Z$/, "Z");
-  if (contact.raw.getFirstPropertyValue("version") === "4.0") {
+  if (raw.getFirstPropertyValue("version") === "4.0") {
     // A timestamp has no VALUE parameter to write, and is held as written
     // (ADR 057): the basic form RFC 6350 §4.3.5 shows, to the second.
     rev.resetType("timestamp");
@@ -504,15 +511,16 @@ export function stampRevision(contact: Contact, now: Date = new Date()): void {
 /** Gives a contact without a UID a fresh one (ADR 022). Mutates `raw`. */
 export function ensureUid(contact: Contact): Contact {
   if (contact.uid.trim().length > 0) return contact;
+  const raw = componentOf(contact.raw);
   const uid = randomUuid();
   // A blank UID line gets the value: a card has at most one UID.
-  const existing = contact.raw.getFirstProperty("uid");
+  const existing = raw.getFirstProperty("uid");
   if (existing) {
     existing.setValue(uid);
   } else {
     const prop = new ICAL.Property("uid");
     prop.setValue(uid);
-    contact.raw.addProperty(prop);
+    raw.addProperty(prop);
   }
   return { ...contact, uid };
 }
@@ -630,7 +638,8 @@ export function newUid(): string {
  * component. Properties the UI never touches are emitted exactly as parsed.
  */
 export function serialise(contact: Contact): string {
-  const { raw, fields } = contact;
+  const raw = componentOf(contact.raw);
+  const { fields } = contact;
 
   // --- Update FN ---
   let fnProp = raw.getFirstProperty("fn");

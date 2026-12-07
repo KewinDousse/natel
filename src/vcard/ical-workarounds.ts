@@ -4,9 +4,9 @@
  */
 
 import ICAL from "ical.js";
-import type { RawComponent, RawProperty } from "../model/contact";
 import { versionOf } from "./fields";
 import { joinedDesign, type ParameterDesignSet } from "./joined-types";
+import type { RawComponent, RawProperty } from "./raw";
 
 type FromICAL = ((value: string, structuredEscape?: string | false) => unknown) & {
   [DECODES_SEMICOLONS]?: true;

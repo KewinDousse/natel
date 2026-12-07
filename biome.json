@@ -61,11 +61,38 @@
   },
   "overrides": [
     {
-      "includes": ["src/dav/**", "src/vcard/**", "tests/dav/**", "tests/vcard/**"],
+      "includes": ["src/vcard/**", "tests/dav/**", "tests/vcard/**"],
       "linter": {
         "rules": {
           "style": {
             "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/dav/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "ical.js",
+                      "ical.js/**",
+                      "@/vcard",
+                      "@/vcard/**",
+                      "**/vcard",
+                      "**/vcard/**"
+                    ],
+                    "message": "src/dav/ never reaches src/vcard/ or ical.js: only src/queries/ joins them (ADR 069)."
+                  }
+                ]
+              }
+            }
           }
         }
       }
@@ -150,6 +177,30 @@
                   {
                     "group": ["@/vcard", "@/vcard/**", "**/vcard", "**/vcard/**"],
                     "message": "The session reaches src/dav/ only; src/vcard/ stays behind src/queries/ (ADR 069)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/queries/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["tsdav", "tsdav/**", "ical.js", "ical.js/**"],
+                    "message": "CardDAV goes through src/dav/ and vCard parsing through src/vcard/ (AGENTS.md)."
+                  },
+                  {
+                    "group": ["@/vcard/raw", "@/vcard/raw.ts", "**/vcard/raw", "**/vcard/raw.ts"],
+                    "message": "Only src/vcard/ reads and writes a Contact's raw card (ADR 069)."
                   }
                 ]
               }

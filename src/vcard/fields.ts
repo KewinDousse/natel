@@ -5,8 +5,9 @@
  */
 
 import ICAL from "ical.js";
-import type { ContactField, EditableFields, RawComponent, RawProperty } from "../model/contact";
+import type { ContactField, EditableFields } from "../model/contact";
 import { setParameter } from "./joined-types";
+import type { RawComponent, RawProperty } from "./raw";
 
 /** N's components in RFC 6350 order. */
 export const N_KEYS = ["family", "given", "additional", "prefix", "suffix"] as const;

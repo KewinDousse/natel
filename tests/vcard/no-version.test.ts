@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { addMember, parse, readImportCard, serialise, stampRevision } from "@/vcard";
+import { componentOf } from "@/vcard/raw";
 
 const text = (lines: string[]) => ["BEGIN:VCARD", ...lines, "END:VCARD", ""].join("\r\n");
 const unfold = (card: string) => card.replace(/\r\n[ \t]/g, "");
@@ -107,7 +108,9 @@ describe("a card without VERSION", () => {
   it("reads every property as it reads the first", () => {
     const first = parse(text(["GEO:geo:46.5,6.6", "FN:A"]));
     const later = parse(text(["FN:A", "GEO:geo:46.5,6.6"]));
-    expect(later.raw.getFirstPropertyValue("geo")).toBe(first.raw.getFirstPropertyValue("geo"));
+    expect(componentOf(later.raw).getFirstPropertyValue("geo")).toBe(
+      componentOf(first.raw).getFirstPropertyValue("geo"),
+    );
   });
 
   it("writes untouched properties and edited names, phones and URLs as with VERSION:4.0", () => {
@@ -126,7 +129,11 @@ describe("a card without VERSION", () => {
 
   it("gains no VERSION property", () => {
     const contact = parse(text(["FN:Ada", "GEO:geo:46.5,6.6"]));
-    expect(contact.raw.getAllProperties().map((prop) => prop.name)).toEqual(["fn", "geo"]);
+    expect(
+      componentOf(contact.raw)
+        .getAllProperties()
+        .map((prop) => prop.name),
+    ).toEqual(["fn", "geo"]);
   });
 
   it("keeps the 3.0 forms of the REV stamp and of an edited birthday", () => {

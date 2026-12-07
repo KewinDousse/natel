@@ -12,6 +12,7 @@ import {
 import type { SortBy } from "../../src/lib/contact-list";
 import { cardConflict, conflictCard } from "../../src/queries";
 import { parse, serialise } from "../../src/vcard";
+import { componentOf } from "../../src/vcard/raw";
 
 const card = (...lines: string[]) =>
   parse(
@@ -222,12 +223,12 @@ describe("conflict card", () => {
 
   it("writes onto the card read again, with its ETag, leaving it as it was", () => {
     const conflict = cardConflict(base, fetched(...theirs));
-    const before = conflict.fetched.raw.toString();
+    const before = componentOf(conflict.fetched.raw).toString();
     const draft = draftWith({ title: "Mine" });
     const sent = conflictCard(conflict, "mine", draft, dirtyDiff(base, draft));
     expect(sent.etag).toBe('"fetched"');
     expect(sent.href).toBe("/book/vi.vcf");
-    expect(conflict.fetched.raw.toString()).toBe(before);
+    expect(componentOf(conflict.fetched.raw).toString()).toBe(before);
   });
 
   it("merges the draft's changes into the other version", () => {

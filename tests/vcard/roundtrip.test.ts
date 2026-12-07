@@ -13,6 +13,7 @@ import { resolve } from "node:path";
 import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
 import { parse, serialise } from "../../src/vcard";
+import { componentOf } from "../../src/vcard/raw";
 
 // ---------------------------------------------------------------------------
 // Normalisation helpers
@@ -236,7 +237,7 @@ describe("vCard round-trip", () => {
     const original = readFileSync(vcard, "utf-8");
     const contact = parse(original);
     // The raw component should serialise to a valid vCard
-    const rawStr = contact.raw.toString();
+    const rawStr = componentOf(contact.raw).toString();
     expect(() => ICAL.parse(rawStr)).not.toThrow();
   });
 });
