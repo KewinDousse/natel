@@ -8,7 +8,7 @@
  */
 
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useI18n } from "@/i18n/react";
 import { IS_DEMO } from "@/lib/demo";
@@ -37,10 +37,6 @@ export function LoginForm({ next }: { next: string }) {
   const [formError, setFormError] = useState<FormError | null>(null);
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    document.title = t("doc_title");
-  }, [t]);
 
   function setFieldError(field: FieldName, message: string | undefined) {
     setErrors((prev) => ({ ...prev, [field]: message }));

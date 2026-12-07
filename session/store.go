@@ -14,7 +14,7 @@ const (
 	idleTimeout = 12 * time.Hour
 	maxLifetime = 7 * 24 * time.Hour
 	maxSessions = 10_000
-	// One account signing in over and over can't fill the store for everyone.
+	// One user signing in over and over can't fill the store for everyone.
 	maxPerUser = 20
 )
 
@@ -28,9 +28,15 @@ type session struct {
 	credential credential
 	// cookie is the name the token was issued under: a token read under the
 	// other name was slipped in, as a plain cookie from a sibling subdomain.
-	cookie   string
-	created  time.Time
-	lastSeen time.Time
+	cookie string
+	// ssoUser is the SSO user name the sign-in carried, "" for none: a
+	// request carrying another ends the session (ADR 071).
+	ssoUser string
+	// fromHeader tells a session the proxy's header opened from one the
+	// form did.
+	fromHeader bool
+	created    time.Time
+	lastSeen   time.Time
 }
 
 func (s *session) expired(now time.Time) bool {
@@ -59,9 +65,9 @@ func randomToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// open creates a session and returns its token and id. Both are 256
+// open stores the session and returns its token and id. Both are 256
 // random bits, so no two sessions share either, across restarts too.
-func (st *store) open(username string, cred credential, cookie string) (token, id string, err error) {
+func (st *store) open(opened session) (token, id string, err error) {
 	if token, err = randomToken(); err != nil {
 		return "", "", err
 	}
@@ -71,36 +77,31 @@ func (st *store) open(username string, cred credential, cookie string) (token, i
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	now := st.now()
-	st.evictOldestLocked(username)
+	opened.id, opened.created, opened.lastSeen = id, now, now
+	st.evictOldestLocked(&opened)
 	if len(st.sessions) >= maxSessions {
 		st.sweepLocked(now)
 		if len(st.sessions) >= maxSessions {
 			return "", "", errFull
 		}
 	}
-	st.sessions[sha256.Sum256([]byte(token))] = &session{
-		id:         id,
-		username:   username,
-		credential: cred,
-		cookie:     cookie,
-		created:    now,
-		lastSeen:   now,
-	}
+	st.sessions[sha256.Sum256([]byte(token))] = &opened
 	return token, id, nil
 }
 
-// get returns a live session and counts the call as activity.
-func (st *store) get(token, cookie string) (session, bool) {
-	return st.getWithID(token, cookie, nil)
+// get returns a live session and counts the call as activity. ssoUser is
+// the request's SSO user name: another than the session's ends it.
+func (st *store) get(token, cookie, ssoUser string) (session, bool) {
+	return st.getWithID(token, cookie, nil, ssoUser)
 }
 
 // getAs is get for a request that names its session's id: another id gets
-// nothing, and the session isn't counted as used.
-func (st *store) getAs(token, cookie, id string) (session, bool) {
-	return st.getWithID(token, cookie, &id)
+// nothing, and neither uses nor ends the session (ADR 072).
+func (st *store) getAs(token, cookie, id, ssoUser string) (session, bool) {
+	return st.getWithID(token, cookie, &id, ssoUser)
 }
 
-func (st *store) getWithID(token, cookie string, id *string) (session, bool) {
+func (st *store) getWithID(token, cookie string, id *string, ssoUser string) (session, bool) {
 	key := sha256.Sum256([]byte(token))
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -109,7 +110,7 @@ func (st *store) getWithID(token, cookie string, id *string) (session, bool) {
 		return session{}, false
 	}
 	now := st.now()
-	if s.expired(now) {
+	if s.expired(now) || s.ssoUser != ssoUser {
 		delete(st.sessions, key)
 		return session{}, false
 	}
@@ -144,16 +145,14 @@ func (st *store) sweepLocked(now time.Time) {
 	}
 }
 
-// evictOldestLocked closes the user's least recently used session once
-// they hold maxPerUser. Many servers accept a login whatever its case or
-// surrounding spaces: each spelling must not count as another account.
-func (st *store) evictOldestLocked(username string) {
-	account := strings.TrimSpace(username)
+// evictOldestLocked closes the least recently used session of whoever
+// opens one once they hold maxPerUser.
+func (st *store) evictOldestLocked(opened *session) {
 	count := 0
 	var oldest [sha256.Size]byte
 	var oldestSeen time.Time
 	for key, s := range st.sessions {
-		if !strings.EqualFold(strings.TrimSpace(s.username), account) {
+		if !sameOwner(s, opened) {
 			continue
 		}
 		count++
@@ -164,4 +163,19 @@ func (st *store) evictOldestLocked(username string) {
 	if count >= maxPerUser {
 		delete(st.sessions, oldest)
 	}
+}
+
+// sameOwner tells whether two sessions count against the same cap. A
+// header session counts against its SSO user, so several sharing one
+// CardDAV account don't evict each other's. A form session counts against
+// its account: many servers accept a login whatever its case or
+// surrounding spaces, and each spelling must not count as another account.
+func sameOwner(a, b *session) bool {
+	if a.fromHeader != b.fromHeader {
+		return false
+	}
+	if a.fromHeader {
+		return a.ssoUser == b.ssoUser
+	}
+	return strings.EqualFold(strings.TrimSpace(a.username), strings.TrimSpace(b.username))
 }

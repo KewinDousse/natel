@@ -12,7 +12,7 @@
  */
 import { create } from "zustand";
 import { clearCachedDavSessions, closeSession, currentSession, onUserChange } from "@/dav";
-import type { DavAddressBook, DavAuth } from "@/dav/types";
+import type { DavAddressBook, DavAuth, SignIn } from "@/dav/types";
 import { bookParam } from "@/lib/book-param";
 import type { GroupChoice } from "@/lib/contact-groups";
 
@@ -23,6 +23,11 @@ import type { GroupChoice } from "@/lib/contact-groups";
 export interface SessionState {
   /** The signed-in user, or null when logged out. */
   auth: DavAuth | null;
+  /**
+   * How to sign in while logged out: the form, or a message about the SSO
+   * proxy (ADR 071), `signedOut` once its session ends here.
+   */
+  signIn: SignIn | "signedOut";
   /** Currently selected address book, or null when none selected. */
   selectedBook: DavAddressBook | null;
   /** The last sign-out wasn't confirmed by the server: the user is still signed in. */
@@ -62,6 +67,7 @@ export type SessionStore = SessionState & SessionActions;
 
 export const useSessionStore = create<SessionStore>((set, get) => ({
   auth: null,
+  signIn: "form",
   selectedBook: null,
   signOutFailed: false,
   groupFilter: null,
@@ -72,8 +78,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
 
   restore: async () => {
-    const auth = await currentSession();
-    if (auth) get().login(auth);
+    const read = await currentSession();
+    if (typeof read === "string") set({ signIn: read });
+    else get().login(read);
   },
 
   logout: async () => {
@@ -83,7 +90,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       return false;
     }
     clearCachedDavSessions();
-    set({ auth: null, selectedBook: null, signOutFailed: false, groupFilter: null });
+    // The proxy would open a session again, not the form.
+    const signIn = get().auth?.provider ? "signedOut" : "form";
+    set({ auth: null, signIn, selectedBook: null, signOutFailed: false, groupFilter: null });
     return true;
   },
 

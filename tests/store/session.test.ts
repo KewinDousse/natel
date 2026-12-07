@@ -7,13 +7,13 @@
  */
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { DavAddressBook, DavAuth } from "@/dav/types";
+import type { DavAddressBook, DavAuth, SignIn } from "@/dav/types";
 
 // Mock the dav module before importing the store.
 vi.mock("@/dav", () => {
   const clearCachedDavSessions = vi.fn();
   const closeSession = vi.fn(async () => true);
-  const currentSession = vi.fn(async (): Promise<DavAuth | null> => null);
+  const currentSession = vi.fn(async (): Promise<DavAuth | SignIn> => "form");
   const onUserChange = vi.fn();
   return { clearCachedDavSessions, closeSession, currentSession, onUserChange, __esModule: true };
 });
@@ -44,6 +44,7 @@ const userChangeListener = vi.mocked(onUserChange).mock.calls[0]?.[0];
 function resetStore(): void {
   useSessionStore.setState({
     auth: null,
+    signIn: "form",
     selectedBook: null,
     signOutFailed: false,
     groupFilter: null,
@@ -160,6 +161,18 @@ describe("logout", () => {
     expect(clearCachedDavSessions).not.toHaveBeenCalled();
   });
 
+  it("signs in again through the SSO proxy after one of its sessions", async () => {
+    resetStore();
+    useSessionStore.getState().login({ username: "alice", provider: { logoutUrl: null } });
+
+    await useSessionStore.getState().logout();
+
+    expect(useSessionStore.getState().signIn).toBe("signedOut");
+    useSessionStore.getState().login(mockAuth);
+    await useSessionStore.getState().logout();
+    expect(useSessionStore.getState().signIn).toBe("form");
+  });
+
   it("reports no failure while a change of user reloads the app", async () => {
     resetStore();
     useSessionStore.setState({ auth: mockAuth, userChanged: true });
@@ -186,12 +199,14 @@ describe("restore", () => {
     expect(useSessionStore.getState().auth).toEqual(mockAuth);
   });
 
-  it("stays signed out without a session", async () => {
+  it("stays signed out without a session, keeping how to sign in", async () => {
     resetStore();
+    vi.mocked(currentSession).mockResolvedValueOnce("unmapped");
 
     await useSessionStore.getState().restore();
 
     expect(useSessionStore.getState().auth).toBeNull();
+    expect(useSessionStore.getState().signIn).toBe("unmapped");
   });
 });
 

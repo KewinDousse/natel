@@ -1,10 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { LanguageSelect } from "@/components/language-select";
 import { LoginForm } from "@/components/login-form";
-import { fieldClass } from "@/components/ui/button";
+import { buttonClass, fieldClass } from "@/components/ui/button";
 import { useI18n } from "@/i18n/react";
 import { IS_DEMO } from "@/lib/demo";
+import { directoryPath } from "@/lib/directory-path";
 import { cn } from "@/lib/utils";
 import { useSessionStore } from "@/store/session";
 
@@ -27,20 +28,6 @@ export const Route = createFileRoute("/login")({
   component: LoginRoute,
 });
 
-/** `target` resolved, dot segments included, if it is one of the directory's pages. */
-function directoryPath(target: string): string | undefined {
-  const base = "http://natel.invalid";
-  let url: URL;
-  try {
-    url = new URL(target, base);
-  } catch {
-    return undefined;
-  }
-  if (url.origin !== base || !/^\/(?:contacts|settings)(?:\/|$)/.test(url.pathname))
-    return undefined;
-  return url.pathname + url.search + url.hash;
-}
-
 /** Restyle the language select against the red panel (CSS variable overrides). */
 const RED_PANEL_LANGUAGE_VARS = {
   "--foreground": "var(--brand-surface-foreground)",
@@ -60,6 +47,11 @@ const CURRENT_TAB = "N–P";
 function LoginRoute() {
   const { t } = useI18n();
   const { redirect: next } = Route.useSearch();
+  const signIn = useSessionStore((s) => s.signIn);
+
+  useEffect(() => {
+    document.title = t("doc_title");
+  }, [t]);
 
   return (
     <div className="min-h-dvh pb-14 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pb-0">
@@ -100,18 +92,60 @@ function LoginRoute() {
         <div className="h-6 min-[375px]:h-10 lg:hidden" />
         <div className="flex flex-1 items-start justify-center lg:items-center lg:pb-24">
           <div className="w-full max-w-[24rem]">
-            <h1 className="font-display text-title-sm font-bold sm:text-title tracking-[-0.005em] text-balance">
-              {t("title")}
-            </h1>
-            <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-              {t(IS_DEMO ? "lede_demo" : "lede")}
-            </p>
+            {signIn === "form" ? (
+              <>
+                <h1 className="font-display text-title-sm font-bold sm:text-title tracking-[-0.005em] text-balance">
+                  {t("title")}
+                </h1>
+                <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+                  {t(IS_DEMO ? "lede_demo" : "lede")}
+                </p>
 
-            <LoginForm next={next ?? "/contacts"} />
+                <LoginForm next={next ?? "/contacts"} />
+              </>
+            ) : (
+              <SignInElsewhere signIn={signIn} next={next ?? "/contacts"} />
+            )}
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+const ELSEWHERE = {
+  provider: { title: "sso_provider_title", body: "sso_provider_body", action: "retry" },
+  unmapped: { title: "sso_unmapped_title", body: "sso_unmapped_body", action: "retry" },
+  unavailable: { title: "sso_unavailable_title", body: "sso_unavailable_body", action: "retry" },
+  signedOut: {
+    title: "sso_signed_out_title",
+    body: "sso_signed_out_body",
+    action: "sign_in_again",
+  },
+} as const;
+
+/**
+ * Behind an SSO proxy, the proxy signs the user in (ADR 071): loading the page
+ * again opens the session, once the proxy names a user Natel maps.
+ */
+function SignInElsewhere({ signIn, next }: { signIn: keyof typeof ELSEWHERE; next: string }) {
+  const { t } = useI18n();
+  const text = ELSEWHERE[signIn];
+
+  return (
+    <>
+      <h1 className="font-display text-title-sm font-bold sm:text-title tracking-[-0.005em] text-balance">
+        {t(text.title)}
+      </h1>
+      <p className="mt-3 text-base leading-relaxed text-muted-foreground">{t(text.body)}</p>
+      <button
+        type="button"
+        onClick={() => globalThis.location.assign(next)}
+        className={buttonClass({}, "mt-8")}
+      >
+        {t(text.action)}
+      </button>
+    </>
   );
 }
 

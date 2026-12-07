@@ -350,6 +350,36 @@ jobs:
           assert.ok(listeners.includes("127.0.0.1:2021"));
           assert.ok(listeners.filter((address) => address.endsWith(":2021")).every((address) => address === "127.0.0.1:2021"));
           JS
+      # The SSO proxy's header and secret stop at natel-session, which trusts
+      # the client address only from Caddy (ADR 071).
+      - run: |
+          docker run --rm --entrypoint caddy -e NATEL_SSO_HEADER=X-authentik-username natel:ci \
+            adapt --config /etc/caddy/Caddyfile > caddy-sso.json
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const proxies = [];
+          const walk = (node) => {
+            if (Array.isArray(node)) node.forEach(walk);
+            else if (node && typeof node === "object") {
+              if (node.handler === "reverse_proxy") proxies.push(node);
+              Object.values(node).forEach(walk);
+            }
+          };
+          walk(JSON.parse(readFileSync("caddy-sso.json", "utf8")));
+          const toSession = proxies.filter((p) => p.upstreams?.some((u) => u.dial.endsWith(":2020")));
+          const toDav = proxies.filter((p) => !toSession.includes(p));
+          assert.ok(toSession.length > 0 && toDav.length > 0);
+          for (const p of toSession) {
+            assert.deepEqual(p.headers.request.set["Natel-Peer"], ["{http.request.remote.host}"]);
+            assert.ok(p.headers.request.set["Natel-Session-Secret"]);
+          }
+          for (const p of toDav) {
+            for (const name of ["Natel-Sso-Proxy-Secret", "X-authentik-username"]) {
+              assert.ok(p.headers.request.delete.includes(name), name);
+            }
+          }
+          JS
       - run: pnpm e2e
         env:
           E2E_EXTERNAL_APP: "1"

@@ -76,7 +76,7 @@ async function submitLogin(overrides: Partial<typeof CREDENTIALS> = {}) {
 beforeEach(() => {
   setLanguage("fr-FR");
   localStorage.clear();
-  useSessionStore.setState({ auth: null, selectedBook: null });
+  useSessionStore.setState({ auth: null, selectedBook: null, signIn: "form" });
   vi.clearAllMocks();
   mockOpenSession.mockImplementation(async ({ username }) => ({ username }));
   mockCloseSession.mockResolvedValue(true);
@@ -129,6 +129,37 @@ describe("rendering", () => {
     localStorage.setItem("natel.preferences", '{"locale":"en"}');
     renderApp("/login");
     expect(await screen.findByRole("heading", { name: "Open your address book" })).toBeTruthy();
+  });
+});
+
+describe("behind an SSO proxy", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["provider", "Connectez-vous par votre organisation"],
+    ["unmapped", "Aucun carnet pour ce compte"],
+    ["unavailable", "Impossible d’ouvrir votre carnet"],
+    ["signedOut", "Vous êtes déconnecté"],
+  ] as const)("explains the %s sign-in instead of showing the form", async (signIn, title) => {
+    useSessionStore.setState({ signIn });
+    renderApp("/login");
+
+    expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
+    expect(screen.queryByLabelText("Mot de passe")).toBeNull();
+    expect(document.title).toBe("Se connecter · Natel");
+  });
+
+  it("loads the page it was asked for again, for the proxy to sign in", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    useSessionStore.setState({ signIn: "unavailable" });
+    renderApp("/login?redirect=%2Fsettings");
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Réessayer" }));
+
+    expect(assign).toHaveBeenCalledWith("/settings");
   });
 });
 

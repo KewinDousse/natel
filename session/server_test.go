@@ -425,7 +425,7 @@ func TestHTTPSOnlyCookie(t *testing.T) {
 			t.Helper()
 			st := newStore(time.Now)
 			h := (&server{store: st, verifier: newVerifier(upstream), log: newLogger(io.Discard), secret: testSecret, httpsOnlyCookie: enabled}).routes()
-			token, id, err := st.open("alice", basicCredential(basic("alice", "secret")), cookieName)
+			token, id, err := st.open(session{username: "alice", credential: basicCredential(basic("alice", "secret")), cookie: cookieName})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -471,7 +471,7 @@ func TestHTTPSOnlyCookie(t *testing.T) {
 			if w := serve(h, as(signOutRequest(), plain, id)); w.Code != http.StatusNoContent {
 				t.Fatalf("sign-out: %d", w.Code)
 			}
-			if _, exists := st.get(plain.Value, cookieName); exists != enabled {
+			if _, exists := st.get(plain.Value, cookieName, ""); exists != enabled {
 				t.Fatal("sign-out used an unaccepted cookie or failed to revoke an accepted one")
 			}
 		})

@@ -165,6 +165,11 @@ Connection errors appear above the form, saying what failed and what to do: wron
 
 An empty field shows its error on blur or on submit; a submit puts the focus on the first field in error, and the error clears as soon as the field is filled in.
 
+### Sign-in through an SSO proxy
+Where the SSO proxy signs users in (ADR 071), the sign-in screen keeps its layout and replaces the form with a title, one line and a button. The line says why the proxy didn't sign the user in: it named no one, no address book is set up for them, or the CardDAV server refused or didn't answer. After a sign-out, it says the user is signed out. The button, "Try again" or "Sign in again", loads the page asked for again, for the proxy to sign the user in.
+
+In the settings, a session the proxy opened signs out at the provider's sign-out page. Without one, the Account section has no sign-out button, since the proxy would sign the user straight back in.
+
 ## Contact page: a reading view and a form
 
 Clicking a contact opens its page **to read**. "Edit" switches the same route to **the form**. The two are laid out separately, each for its job: the reading view shows only what the card has, in compact rows; the form shows every field the card can take, labelled. Switching keeps the section the user was looking at in place (see Switching), not every pixel.

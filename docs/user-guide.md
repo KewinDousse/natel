@@ -11,6 +11,8 @@ until you sign out, for 7 days at most, or 12 hours without using Natel.
 Restarting Natel on its server signs everyone out. Your password stays on
 the server running Natel, in memory, never in your browser. On a shared
 computer, use **Settings → Sign out** before leaving.
+Where your organisation signs you in to Natel, that button signs you out of
+your organisation too, or is missing: sign out on your organisation's side.
 A password manager can fill the sign-in form for you.
 
 ## Find a contact

@@ -63,8 +63,9 @@ lost a group stored in the other; see
 | Other RFC 6352 servers | Not in the compatibility suite. | Compatibility is unverified; group formats can differ. |
 
 Natel authenticates with a CardDAV
-[username and password](user-guide.md#sign-in-and-sign-out); SSO and
-delegated authentication are not implemented. The address books must already exist
+[username and password](user-guide.md#sign-in-and-sign-out), typed in
+its form or [mapped to an SSO proxy's user](deployment.md#sign-in-from-an-sso-proxy).
+The address books must already exist
 on the server; [deployment](deployment.md#finding-your-address-books) shows
 how to configure Baïkal's discovery.
 

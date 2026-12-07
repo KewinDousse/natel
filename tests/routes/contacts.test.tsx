@@ -312,7 +312,7 @@ beforeEach(() => {
   setLanguage("fr-FR");
   shimMatchMedia();
   localStorage.clear();
-  useSessionStore.setState({ auth: null, selectedBook: null });
+  useSessionStore.setState({ auth: null, signIn: "form", selectedBook: null });
   // The sort is remembered: a test that changes it mustn't leave it changed.
   usePreferences.setState({ sortBy: "family", theme: null });
   vi.resetAllMocks();
@@ -1000,6 +1000,52 @@ describe("logout", () => {
     expect(router.state.location.pathname).toBe("/login");
     expect(useSessionStore.getState().auth).toBeNull();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  // ADR 071: the SSO proxy would open the session again.
+  describe("after a session the SSO proxy opened", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    function stubLocation() {
+      const assign = vi.fn();
+      vi.stubGlobal("location", { ...window.location, href: window.location.href, assign });
+      return assign;
+    }
+
+    it("leaves for the provider's sign-out page", async () => {
+      await renderLoggedIn("/settings");
+      useSessionStore.setState({
+        auth: { ...AUTH, provider: { logoutUrl: "https://auth.example.com/logout" } },
+      });
+      const assign = stubLocation();
+      await screen.findByText(/Lightshield/);
+
+      await userEvent.setup().click(screen.getByRole("button", { name: "Se déconnecter" }));
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("https://auth.example.com/logout"));
+      expect(useSessionStore.getState().signIn).toBe("signedOut");
+    });
+
+    it("offers no sign-out without the provider's page", async () => {
+      await renderLoggedIn("/settings");
+      useSessionStore.setState({ auth: { ...AUTH, provider: { logoutUrl: null } } });
+      expect(await screen.findByText("Session ouverte avec le compte")).toBeTruthy();
+
+      expect(screen.queryByRole("button", { name: "Se déconnecter" })).toBeNull();
+    });
+
+    it("signs in again by loading the page once more", async () => {
+      useSessionStore.setState({ auth: { ...AUTH, provider: { logoutUrl: null } } });
+      mockDiscoverAddressBooks.mockRejectedValue(new DavError("expired", "AUTH"));
+      const assign = stubLocation();
+      renderApp("/contacts");
+
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Se reconnecter" }));
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/contacts"));
+    });
   });
 });
 

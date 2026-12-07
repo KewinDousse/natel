@@ -57,6 +57,17 @@ http://:{$NATEL_HEALTH_PORT:2021} {
   respond 204
 }
 
+# natel-session gives Caddy the secret, so nothing else on the loopback but
+# the admin API can trade a session cookie for the password, or name the
+# address a request came from. A caddy reload from outside natel-session
+# drops it. That address is the connection's, never a client's
+# X-Forwarded-For: natel-session reads the SSO header only from a listed
+# proxy (ADR 071).
+(to_session) {
+  header_up Natel-Session-Secret {$NATEL_SESSION_SECRET}
+  header_up Natel-Peer {http.request.remote.host}
+}
+
 (security_headers) {
   header {
     # HTTPS only, for a year, on this host alone: its subdomains are their
@@ -111,10 +122,7 @@ http://:{$NATEL_HEALTH_PORT:2021} {
       # live session, its 401 goes back to the client.
       forward_auth {$NATEL_SESSION_ADDR:127.0.0.1:2020} {
         uri /auth
-        # natel-session gives Caddy the secret, so nothing else on the
-        # loopback but the admin API can trade a session cookie for the
-        # password. A caddy reload from outside natel-session drops it.
-        header_up Natel-Session-Secret {$NATEL_SESSION_SECRET}
+        import to_session
         copy_headers Authorization
       }
     }
@@ -198,8 +206,11 @@ http://:{$NATEL_HEALTH_PORT:2021} {
       # outlive the logout in the browser.
       header_up -Cookie
       header_down -Set-Cookie
-      # The session's id is natel-session's too (ADR 072).
+      # The session's id is natel-session's too (ADR 072), and so are the
+      # SSO proxy's header and secret (ADR 071).
       header_up -Natel-Session-Id
+      header_up -Natel-Sso-Proxy-Secret
+      header_up -{$NATEL_SSO_HEADER:Natel-Sso-User}
       # The server's own copies of the headers set below would add to them,
       # and its software and version are nobody's business.
       header_down -Content-Security-Policy
@@ -220,12 +231,16 @@ http://:{$NATEL_HEALTH_PORT:2021} {
   # ---------------------------------------------------------------
   # Its other routes, /auth and /healthz, stay on the loopback.
   handle /session {
-    reverse_proxy {$NATEL_SESSION_ADDR:127.0.0.1:2020}
+    reverse_proxy {$NATEL_SESSION_ADDR:127.0.0.1:2020} {
+      import to_session
+    }
     import security_headers
   }
 
   handle /updates {
-    reverse_proxy {$NATEL_SESSION_ADDR:127.0.0.1:2020}
+    reverse_proxy {$NATEL_SESSION_ADDR:127.0.0.1:2020} {
+      import to_session
+    }
     import security_headers
   }
 

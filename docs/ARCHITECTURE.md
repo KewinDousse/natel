@@ -212,6 +212,19 @@ the header before the CardDAV server. On such a 401 the app reads
 request sent once more, another user's reloads the page, which drops its
 contacts and unsaved edits.
 
+## Sign-in from an SSO proxy
+
+In `sso` and `mixed` (ADR 071), `GET /session` with no live session opens
+one from the SSO proxy's header, with the account the accounts file maps
+the user to. `session/sso.go` reads the configuration and the header: only
+from a request carrying the proxy's secret, from an address of
+`NATEL_SSO_PROXIES`, which Caddy passes as `Natel-Peer`. Each session keeps
+its SSO user name and ends on a request carrying another, which the app
+handles as another user signing in. Without a session, `GET /session`
+answers `signIn` (`form`, `provider`, `unmapped` or `unavailable`), and
+the sign-in page shows the form or explains why the proxy didn't sign the
+user in.
+
 ## Search
 
 Whole address book loaded on selection; search is client-side over the loaded

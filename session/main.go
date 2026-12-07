@@ -50,6 +50,11 @@ func run(log *slog.Logger, command []string) int {
 	if !ok {
 		return 1
 	}
+	sso, err := loadSSO(os.Getenv, os.Environ(), os.ReadFile, httpsOnlyCookie)
+	if err != nil {
+		log.Error(err.Error())
+		return 1
+	}
 	addr := os.Getenv("NATEL_SESSION_ADDR")
 	if addr == "" {
 		addr = defaultAddr
@@ -74,7 +79,6 @@ func run(log *slog.Logger, command []string) int {
 	}
 	secret := os.Getenv("NATEL_SESSION_SECRET")
 	if secret == "" {
-		var err error
 		if secret, err = randomToken(); err != nil {
 			log.Error("no secret for Caddy", "error", err.Error())
 			return 1
@@ -93,7 +97,7 @@ func run(log *slog.Logger, command []string) int {
 	}
 	st := newStore(time.Now)
 	srv := &http.Server{
-		Handler:           (&server{store: st, verifier: v, log: log, secret: secret, updateChecker: newUpdateChecker(updatesEnabled), httpsOnlyCookie: httpsOnlyCookie}).routes(),
+		Handler:           (&server{store: st, verifier: v, log: log, secret: secret, updateChecker: newUpdateChecker(updatesEnabled), httpsOnlyCookie: httpsOnlyCookie, sso: sso}).routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),

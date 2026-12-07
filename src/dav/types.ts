@@ -12,7 +12,20 @@
 export interface DavAuth {
   /** Basic auth username. */
   username: string;
+  /**
+   * Set when the session came from an SSO proxy's header (ADR 071): signing
+   * out goes through the provider's page, when there is one.
+   */
+  provider?: { logoutUrl: string | null };
 }
+
+/**
+ * How a browser with no session signs in: with the form, through the SSO
+ * proxy (which named no one), not at all for an SSO user the operator didn't
+ * map, or not now, when the proxy's sign-in failed (ADR 071).
+ */
+export const SIGN_INS = ["form", "provider", "unmapped", "unavailable"] as const;
+export type SignIn = (typeof SIGN_INS)[number];
 
 /** What the sign-in form sends to open a session. */
 export interface DavCredentials {

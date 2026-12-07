@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -35,6 +34,8 @@ type server struct {
 	// secret is what Caddy sends /auth, so a local process that got hold of
 	// a session cookie can't read the password from the loopback.
 	secret string
+	// sso is how the proxy's header signs users in, nil for the form only.
+	sso *ssoConfig
 }
 
 // routes is what Caddy reaches on the loopback: /session through its
@@ -50,7 +51,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	return s.recoverPanics(noStore(mux))
+	return s.recoverPanics(noStore(s.refuseAmbiguous(mux)))
 }
 
 type credentials struct {
@@ -61,9 +62,47 @@ type credentials struct {
 type signedIn struct {
 	Username string `json:"username"`
 	ID       string `json:"id"`
+	// SSOUser is the SSO user name the session is tied to, if any.
+	SSOUser string `json:"ssoUser,omitempty"`
+	// Provider is set on a session the proxy's header opened.
+	Provider *provider `json:"provider,omitempty"`
+}
+
+type provider struct {
+	// LogoutURL is where signing out leads; without it, the app offers none.
+	LogoutURL string `json:"logoutUrl,omitempty"`
+}
+
+// How the app can sign in, when it has no session.
+const (
+	signInForm = "form"
+	// signInProvider: only through the SSO proxy, which didn't name a user.
+	signInProvider = "provider"
+	// signInUnmapped: the proxy named a user the accounts file doesn't map.
+	signInUnmapped = "unmapped"
+	// signInUnavailable: the header's session couldn't be opened.
+	signInUnavailable = "unavailable"
+)
+
+type noSession struct {
+	SignIn string `json:"signIn"`
+}
+
+func (s *server) answer(sess session) signedIn {
+	signed := signedIn{Username: sess.username, ID: sess.id, SSOUser: sess.ssoUser}
+	if sess.fromHeader && s.sso != nil {
+		signed.Provider = &provider{LogoutURL: s.sso.logoutURL}
+	}
+	return signed
 }
 
 func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
+	ssoUser := s.ssoUser(r)
+	if !s.formAllowed(ssoUser) {
+		s.log.Info("sign-in refused: NATEL_AUTH_MODE keeps the form from this user")
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	if !sameOrigin(r) {
 		s.log.Warn("sign-in refused: the request doesn't come from Natel's own page")
 		w.WriteHeader(http.StatusForbidden)
@@ -84,61 +123,122 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	// Basic auth can't carry a colon in the username.
-	if creds.Username == "" || creds.Password == "" || strings.Contains(creds.Username, ":") {
+	if !validCredentials(creds.Username, creds.Password) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if s.verifier == nil {
-		s.log.Error("sign-in impossible: CARDDAV_URL is not set")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), signInTimeout)
-	defer cancel()
-	cred, err := s.verifier.verify(ctx, creds.Username, creds.Password, r.Header.Get("X-Forwarded-For"))
-	switch {
-	case errors.Is(err, errRejected):
+	cred, status := s.verify(r, creds.Username, creds.Password)
+	if status == http.StatusUnauthorized {
 		s.log.Info("sign-in rejected by the CardDAV server")
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	case errors.Is(err, errUnreachable):
-		s.log.Warn("sign-in failed: CardDAV server unreachable")
-		w.WriteHeader(http.StatusBadGateway)
-		return
-	case err != nil:
-		s.log.Warn("sign-in failed: CardDAV server gave no DAV answer")
-		w.WriteHeader(http.StatusBadGateway)
+	}
+	if status != 0 {
+		w.WriteHeader(status)
 		return
 	}
+	if status := s.open(w, r, session{username: creds.Username, credential: cred, ssoUser: ssoUser}); status != 0 {
+		w.WriteHeader(status)
+	}
+}
 
-	name := cookieName
+// open stores the session and answers it with its cookie, or returns the
+// status saying why it can't, for the caller to answer.
+func (s *server) open(w http.ResponseWriter, r *http.Request, sess session) int {
+	sess.cookie = cookieName
 	if s.httpsOnlyCookie || secure(r) {
-		name = secureCookieName
+		sess.cookie = secureCookieName
 	}
-	token, id, err := s.store.open(creds.Username, cred, name)
+	token, id, err := s.store.open(sess)
 	// Not a 503: the app would report the CardDAV server as unreachable.
 	if errors.Is(err, errFull) {
 		s.log.Warn("sign-in refused: session limit reached")
-		w.WriteHeader(http.StatusTooManyRequests)
-		return
+		return http.StatusTooManyRequests
 	}
 	if err != nil {
 		s.log.Error("sign-in failed: no session token", "error", err.Error())
-		w.WriteHeader(http.StatusInternalServerError)
-		return
+		return http.StatusInternalServerError
 	}
-	setCookie(w, name, token, int(maxLifetime/time.Second))
-	writeJSON(w, signedIn{Username: creds.Username, ID: id})
+	sess.id = id
+	setCookie(w, sess.cookie, token, int(maxLifetime/time.Second))
+	writeJSON(w, s.answer(sess))
+	return 0
 }
 
+// current answers the browser's session. Without a live one, or once the
+// request's SSO user ended it, the proxy's header opens one for a mapped
+// user (ADR 071).
 func (s *server) current(w http.ResponseWriter, r *http.Request) {
-	sess, ok := s.lookup(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
+	if sess, ok := s.lookup(r); ok {
+		writeJSON(w, s.answer(sess))
 		return
 	}
-	writeJSON(w, signedIn{Username: sess.username, ID: sess.id})
+	ssoUser := s.ssoUser(r)
+	acc, mapped := s.mapped(ssoUser)
+	switch {
+	case mapped:
+		s.signInFromHeader(w, r, ssoUser, acc)
+	case s.formAllowed(ssoUser):
+		writeStatus(w, http.StatusUnauthorized, noSession{SignIn: signInForm})
+	case ssoUser != "":
+		s.log.Info("sign-in refused: the accounts file doesn't map the SSO user")
+		writeStatus(w, http.StatusForbidden, noSession{SignIn: signInUnmapped})
+	default:
+		writeStatus(w, http.StatusUnauthorized, noSession{SignIn: signInProvider})
+	}
+}
+
+// signInFromHeader opens a session with the account the SSO user is
+// mapped to, under the form's checks but the body's (ADR 032).
+func (s *server) signInFromHeader(w http.ResponseWriter, r *http.Request, ssoUser string, acc account) {
+	unavailable := noSession{SignIn: signInUnavailable}
+	if !sameOrigin(r) {
+		s.log.Warn("sign-in refused: the request doesn't come from Natel's own page")
+		writeStatus(w, http.StatusForbidden, unavailable)
+		return
+	}
+	cred, status := s.verify(r, acc.Username, acc.Password)
+	switch status {
+	case 0:
+	case http.StatusUnauthorized:
+		s.log.Error("sign-in failed: the CardDAV server rejected the accounts file's credentials for an SSO user")
+		writeStatus(w, http.StatusBadGateway, unavailable)
+		return
+	default:
+		writeStatus(w, status, unavailable)
+		return
+	}
+	if status := s.open(w, r, session{username: acc.Username, credential: cred, ssoUser: ssoUser, fromHeader: true}); status != 0 {
+		writeStatus(w, status, unavailable)
+	}
+}
+
+// verify checks the credentials against the CardDAV server. Short of a
+// credential, it gives the status to answer, logged unless it is a
+// rejection, which each sign-in reports its own way.
+func (s *server) verify(r *http.Request, username, password string) (credential, int) {
+	if s.verifier == nil {
+		s.log.Error("sign-in impossible: CARDDAV_URL is not set")
+		return nil, http.StatusServiceUnavailable
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), signInTimeout)
+	defer cancel()
+	cred, err := s.verifier.verify(ctx, username, password, r.Header.Get("X-Forwarded-For"))
+	switch {
+	case errors.Is(err, errRejected):
+		return nil, http.StatusUnauthorized
+	case errors.Is(err, errUnreachable):
+		s.log.Warn("sign-in failed: CardDAV server unreachable")
+		return nil, http.StatusBadGateway
+	case err != nil:
+		s.log.Warn("sign-in failed: CardDAV server gave no DAV answer")
+		return nil, http.StatusBadGateway
+	}
+	return cred, 0
+}
+
+// validCredentials refuses what Basic auth can't carry: an empty field, or
+// a colon in the username.
+func validCredentials(username, password string) bool {
+	return username != "" && password != "" && !strings.Contains(username, ":")
 }
 
 func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +260,7 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 // header Caddy copies onto the request to the CardDAV server. Caddy names
 // that request's method and URI, which a Digest credential signs.
 func (s *server) authorize(w http.ResponseWriter, r *http.Request) {
-	if subtle.ConstantTimeCompare([]byte(r.Header.Get(secretHeader)), []byte(s.secret)) != 1 {
+	if !s.fromCaddy(r) {
 		// Caddy's config lost the secret, as a caddy reload from outside
 		// natel-session leaves it: every /dav request fails until a restart.
 		s.log.Warn("credentials refused: the request doesn't carry Caddy's secret")
@@ -172,7 +272,7 @@ func (s *server) authorize(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	sess, ok := s.store.getAs(token, name, sessionID(r))
+	sess, ok := s.store.getAs(token, name, sessionID(r), s.ssoUser(r))
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -189,12 +289,14 @@ func sessionID(r *http.Request) string {
 	return ""
 }
 
+// lookup is the cookie's live session, which a request of another SSO
+// user ends.
 func (s *server) lookup(r *http.Request) (session, bool) {
 	token, name, ok := s.sessionToken(r)
 	if !ok {
 		return session{}, false
 	}
-	return s.store.get(token, name)
+	return s.store.get(token, name, s.ssoUser(r))
 }
 
 // sessionToken reads the session cookie, the __Host- one first. With
@@ -265,7 +367,13 @@ func setCookie(w http.ResponseWriter, name, value string, maxAge int) {
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
+	writeStatus(w, http.StatusOK, v)
+}
+
+// writeStatus answers status with v as its JSON body.
+func writeStatus(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
 

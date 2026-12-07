@@ -90,14 +90,17 @@ export function SettingsPage() {
               {t("signed_in_as")} <b className="font-bold">{auth.username}</b>
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className={buttonClass({ variant: "outline" }, "pl-3")}
-          >
-            <LogoutIcon className="size-4" />
-            {t("logout")}
-          </button>
+          {/* Without the provider's sign-out page, the SSO proxy would sign the user straight back in. */}
+          {(!auth?.provider || auth.provider.logoutUrl !== null) && (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className={buttonClass({ variant: "outline" }, "pl-3")}
+            >
+              <LogoutIcon className="size-4" />
+              {t("logout")}
+            </button>
+          )}
         </SettingsSection>
 
         <SettingsSection title={t("settings_display")}>

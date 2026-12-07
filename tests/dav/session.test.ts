@@ -76,11 +76,41 @@ describe("currentSession", () => {
     expect(await currentSession()).toEqual({ username: "alice" });
   });
 
-  it("returns null without a session, or when the request fails", async () => {
+  it("returns a session the SSO proxy opened, with the provider's sign-out page", async () => {
+    mockFetch(
+      json({
+        username: "alice",
+        id: "id-1",
+        ssoUser: "ada@corp",
+        provider: { logoutUrl: "https://auth.example.com/logout" },
+      }),
+    );
+    expect(await currentSession()).toEqual({
+      username: "alice",
+      provider: { logoutUrl: "https://auth.example.com/logout" },
+    });
+    mockFetch(json({ username: "alice", id: "id-1", ssoUser: "ada@corp", provider: {} }));
+    expect(await currentSession()).toEqual({ username: "alice", provider: { logoutUrl: null } });
+  });
+
+  it.each([
+    [401, { signIn: "form" }, "form"],
+    [401, { signIn: "provider" }, "provider"],
+    [403, { signIn: "unmapped" }, "unmapped"],
+    [502, { signIn: "unavailable" }, "unavailable"],
+  ] as const)("says how to sign in without a session: HTTP %i %j", async (status, body, signIn) => {
+    mockFetch(json(body, status));
+    expect(await currentSession()).toBe(signIn);
+  });
+
+  // Vite's dev server answers a bare 401.
+  it("falls back on the form for any other answer, or when the request fails", async () => {
     mockFetch(new Response(null, { status: 401 }));
-    expect(await currentSession()).toBeNull();
+    expect(await currentSession()).toBe("form");
+    mockFetch(json({ signIn: "elsewhere" }, 401));
+    expect(await currentSession()).toBe("form");
     mockFetch(new TypeError("Load failed"));
-    expect(await currentSession()).toBeNull();
+    expect(await currentSession()).toBe("form");
   });
 });
 
@@ -119,16 +149,16 @@ describe("closeSession", () => {
 
 describe("sendAs", () => {
   // Each test starts from a fresh module: a change of user is for good.
-  async function signedIn(id = "id-1") {
+  async function signedIn(id = "id-1", ssoUser?: string) {
     vi.resetModules();
     const session = await import("@/dav/session");
-    mockFetch(json({ username: "alice", id }));
+    mockFetch(json({ username: "alice", id, ssoUser }));
     await session.currentSession();
     return session;
   }
 
   /** A server whose live session is `live`, refusing every other id. */
-  function server(live: { username: string; id: string } | null) {
+  function server(live: { username: string; id: string; ssoUser?: string } | null) {
     const sent: (string | null)[] = [];
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/session")) {
@@ -267,5 +297,29 @@ describe("sendAs", () => {
     expect(sent).toEqual(["id-1"]);
     // This tab's session is gone already: signing out leaves bob's alone.
     expect(await closeSession()).toBe(false);
+  });
+
+  // ADR 071: SSO users mapped to one account are different users.
+  it.each([
+    ["another SSO user", "ada@corp", "grace@corp"],
+    ["an SSO user after none", undefined, "ada@corp"],
+    ["no SSO user after one", "ada@corp", undefined],
+  ])("stops at the same account's session for %s", async (_, signedInAs, then) => {
+    const { sendAs, onUserChange } = await signedIn("id-1", signedInAs);
+    const listener = vi.fn();
+    onUserChange(listener);
+    const { sent } = server({ username: "alice", id: "id-2", ssoUser: then });
+
+    expect((await sendAs(send)).status).toBe(401);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(sent).toEqual(["id-1"]);
+  });
+
+  it("follows a new session of the same SSO user", async () => {
+    const { sendAs } = await signedIn("id-1", "ada@corp");
+    const { sent } = server({ username: "alice", id: "id-2", ssoUser: "ada@corp" });
+
+    expect((await sendAs(send)).status).toBe(207);
+    expect(sent).toEqual(["id-1", "id-2"]);
   });
 });

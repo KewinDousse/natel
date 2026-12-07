@@ -126,5 +126,6 @@ export type {
   DavContactDetail,
   DavContactSummary,
   DavCredentials,
+  SignIn,
 } from "./types";
 export { clearCachedDavSessions, DavError };

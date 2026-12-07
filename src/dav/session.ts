@@ -8,9 +8,12 @@
  * Each session also has an id that opens nothing (ADR 072). The app holds
  * the one it signed in with and names it on each /dav request and sign-out,
  * so a request never reaches a session another tab opened for someone else.
+ *
+ * Behind an SSO proxy, reading the browser's session opens one from the
+ * proxy's header (ADR 071). Such a session is tied to its SSO user, which
+ * counts as much as the username when telling whether a user changed.
  */
-import type { DavAuth, DavCredentials } from "./types";
-import { DavError } from "./types";
+import { type DavAuth, type DavCredentials, DavError, SIGN_INS, type SignIn } from "./types";
 
 function sessionUrl(): string {
   return new URL("/session", globalThis.location.href).href;
@@ -28,6 +31,20 @@ const SESSION_ID = "Natel-Session-Id";
 interface HeldSession {
   username: string;
   id: string;
+  /** The SSO user the session is tied to, null for none (ADR 071). */
+  ssoUser: string | null;
+  provider: DavAuth["provider"];
+}
+
+/** Whether two sessions are the same user's: the account and the SSO user both. */
+function sameUser(a: HeldSession, b: HeldSession): boolean {
+  return a.username === b.username && a.ssoUser === b.ssoUser;
+}
+
+function authOf(session: HeldSession): DavAuth {
+  return session.provider
+    ? { username: session.username, provider: session.provider }
+    : { username: session.username };
 }
 
 /** The session this tab signed in with, in memory only. */
@@ -81,26 +98,38 @@ export async function openSession(credentials: DavCredentials): Promise<DavAuth>
     throw new DavError(`Session: HTTP ${response.status} opening it`, "UNEXPECTED", response);
   }
   held = await readHeld(response);
-  return { username: held.username };
+  return authOf(held);
 }
 
-/** The session this browser already has, or null when there is none. */
-export async function currentSession(): Promise<DavAuth | null> {
-  held = await readSession();
-  return held && { username: held.username };
+/**
+ * The session this browser already has, or how to sign in without one. Behind
+ * an SSO proxy, this read is what opens the session.
+ */
+export async function currentSession(): Promise<DavAuth | SignIn> {
+  const read = await readSession();
+  if (typeof read === "string") {
+    held = null;
+    return read;
+  }
+  held = read;
+  return authOf(read);
 }
 
-async function readSession(): Promise<HeldSession | null> {
+async function readSession(): Promise<HeldSession | SignIn> {
   try {
     const response = await fetch(sessionUrl(), { ...SAME_ORIGIN, cache: "no-store" });
-    if (!response.ok) {
-      await discard(response);
-      return null;
-    }
+    if (!response.ok) return await readSignIn(response);
     return await readHeld(response);
   } catch {
-    return null;
+    return "form";
   }
+}
+
+/** The form unless natel-session says otherwise, as Vite's dev server never does. */
+async function readSignIn(response: Response): Promise<SignIn> {
+  const body: unknown = await response.json().catch(() => null);
+  if (typeof body !== "object" || body === null || !("signIn" in body)) return "form";
+  return SIGN_INS.find((signIn) => signIn === body.signIn) ?? "form";
 }
 
 /**
@@ -141,7 +170,7 @@ export async function sendAs(
   const response = await naming(sent);
   if (response.status !== 401 || sent === null) return response;
   await follow(sent);
-  if (changed || held === null || held === sent || held.username !== sent.username) {
+  if (changed || held === null || held === sent || !sameUser(held, sent)) {
     return response;
   }
   await discard(response);
@@ -162,8 +191,8 @@ async function moveOn(sent: HeldSession): Promise<void> {
   try {
     const live = await readSession();
     // A sign-in or sign-out meanwhile settled it already.
-    if (held !== sent || live === null || live.id === sent.id) return;
-    if (live.username === sent.username) {
+    if (held !== sent || typeof live === "string" || live.id === sent.id) return;
+    if (sameUser(live, sent)) {
       held = live;
       return;
     }
@@ -192,5 +221,16 @@ async function readHeld(response: Response): Promise<HeldSession> {
   ) {
     throw new DavError("Session: unexpected answer", "UNEXPECTED");
   }
-  return { username: body.username, id: body.id };
+  const ssoUser = "ssoUser" in body && typeof body.ssoUser === "string" ? body.ssoUser : null;
+  return { username: body.username, id: body.id, ssoUser, provider: readProvider(body) };
+}
+
+function readProvider(body: object): DavAuth["provider"] {
+  if (!("provider" in body) || typeof body.provider !== "object" || body.provider === null) {
+    return undefined;
+  }
+  const { provider } = body;
+  const logoutUrl =
+    "logoutUrl" in provider && typeof provider.logoutUrl === "string" ? provider.logoutUrl : null;
+  return { logoutUrl };
 }

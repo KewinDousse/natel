@@ -15,6 +15,7 @@ import type {
   DavContactDetail,
   DavContactSummary,
   DavCredentials,
+  SignIn,
 } from "./types";
 import { DavError } from "./types";
 
@@ -137,8 +138,8 @@ export async function openSession({ username }: DavCredentials): Promise<DavAuth
 }
 
 /** A reload signs out, as it brings the seed back. */
-export async function currentSession(): Promise<DavAuth | null> {
-  return null;
+export async function currentSession(): Promise<DavAuth | SignIn> {
+  return "form";
 }
 
 export async function closeSession(): Promise<boolean> {
@@ -162,5 +163,6 @@ export type {
   DavContactDetail,
   DavContactSummary,
   DavCredentials,
+  SignIn,
 } from "./types";
 export { DavError };

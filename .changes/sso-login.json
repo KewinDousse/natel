@@ -1,0 +1,4 @@
+{
+  "type": "Added",
+  "text": "Behind an SSO proxy such as Authentik, Natel can sign users in from the header naming them, mapped to CardDAV accounts in a file, instead of asking for a password, with this version's Caddyfile when run without Docker: see [Sign-in from an SSO proxy](docs/deployment.md#sign-in-from-an-sso-proxy)."
+}

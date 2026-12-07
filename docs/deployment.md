@@ -61,6 +61,7 @@ across the instance, including failures.
 | `NATEL_TRUSTED_PROXIES` | (none) | The reverse proxies in front of Natel, as addresses or ranges separated by spaces (`172.16.0.0/12`), or `private_ranges` if nothing on those networks reaches Natel directly. The CardDAV server then sees each client's own address instead of the proxy's (see below). Only list your proxies: an address listed here can claim to be any client. |
 | `NATEL_HTTPS_ONLY_COOKIE` | `false` | Set it to `true` for HTTPS access: see [HTTPS session cookies](#https-session-cookies). |
 | `NATEL_UPDATE_CHECKS` | `true` | Set it to `false` to turn off every release check: see [Update checks](#update-checks). |
+| `NATEL_AUTH_MODE`, `NATEL_SSO_*` | `natel_login` | How users sign in: see [Sign-in from an SSO proxy](#sign-in-from-an-sso-proxy). |
 | `NATEL_ROOT` | `/usr/share/caddy` | The folder holding the contents of `dist/`, and nothing else. The image already has them there. |
 | `NATEL_ADMIN` | (off) | Caddy's admin API, which reconfigures Caddy without authentication, for anyone on the machine. Leave it off: nothing in Natel needs it. Only an unset variable or `off` keeps it off; an empty value turns it on at `localhost:2019`. |
 | `NATEL_SESSION_ADDR` | `127.0.0.1:2020` | Where `natel-session`, which holds sign-in sessions, listens for Caddy: a loopback address and a port. Change the port only if another service in the same network namespace uses it, as in [Host network, sidecars and pods](#host-network-sidecars-and-pods). |
@@ -212,6 +213,80 @@ server {
 **Nginx Proxy Manager**: add a proxy host for your domain with scheme `http`,
 forward hostname `natel` (the container, on the same Docker network) and port
 `8080`. In the SSL tab, request a certificate and turn on "Force SSL".
+
+### Sign-in from an SSO proxy
+
+Behind a proxy that signs users in, such as Authentik, Authelia or
+oauth2-proxy, Natel can take the user from the header the proxy sets
+instead of asking for a password (ADR 071). `NATEL_AUTH_MODE` chooses:
+
+- `natel_login`, the default: the sign-in form only. Natel refuses to
+  start if a `NATEL_SSO_*` variable is set to a value.
+- `sso`: the header only. A user the accounts file doesn't list sees that
+  no address book is set up for them.
+- `mixed`: the header for the users the accounts file lists, the form for
+  everyone else.
+
+| Variable | |
+| --- | --- |
+| `NATEL_SSO_HEADER` | The header naming the user, such as `X-authentik-username`. |
+| `NATEL_SSO_ACCOUNTS_FILE` | A JSON file mapping each SSO user name, matched exactly, to a CardDAV account. |
+| `NATEL_SSO_PROXIES` | The proxies' own addresses, or ranges only they use, separated by spaces. `private_ranges` and catch-all ranges are refused. |
+| `NATEL_SSO_PROXY_SECRET` | At least 32 random characters (`openssl rand -hex 32`), which the proxy sends as `Natel-Sso-Proxy-Secret` on every request. |
+| `NATEL_SSO_LOGOUT_URL` | The provider's sign-out page. Without it, a user the proxy signed in has no sign-out button, since the proxy would sign them straight back in. |
+
+Natel reads the header only from a request carrying the secret, from an
+address in `NATEL_SSO_PROXIES`, and removes both before the CardDAV
+server. Every one of those variables is required except the last, along
+with `NATEL_HTTPS_ONLY_COOKIE=true`. Natel refuses to start on any other
+`NATEL_SSO_*` variable set to a value. The proxy must replace any header of
+that name a client sends, or a client picks its user.
+
+```json
+{
+  "ada": { "username": "ada", "password": "ada’s CardDAV password" },
+  "grace": { "username": "family", "password": "the shared account's password" }
+}
+```
+
+The file holds every mapped password: mount it read-only, readable only by
+UID 10001. Natel reads it at startup, so a change takes a restart. Several
+SSO users may share one account. When the proxy names another user, the
+session ends and the page reloads on theirs.
+
+With Traefik and Authentik's outpost, pin Traefik's address on the network
+it shares with Natel and list it:
+
+```yaml
+services:
+  traefik:
+    networks:
+      proxy:
+        ipv4_address: 172.20.0.2
+  natel:
+    networks: [proxy]
+    environment:
+      NATEL_AUTH_MODE: sso
+      NATEL_SSO_HEADER: X-authentik-username
+      NATEL_SSO_ACCOUNTS_FILE: /run/secrets/natel-accounts.json
+      NATEL_SSO_PROXIES: 172.20.0.2
+      NATEL_SSO_PROXY_SECRET: ${NATEL_SSO_PROXY_SECRET}
+      NATEL_SSO_LOGOUT_URL: https://contacts.example.com/outpost.goauthentik.io/sign_out
+      NATEL_HTTPS_ONLY_COOKIE: "true"
+    volumes:
+      - ./natel-accounts.json:/run/secrets/natel-accounts.json:ro
+    labels:
+      - traefik.http.routers.natel.middlewares=authentik@docker,natel-sso@docker
+      - traefik.http.middlewares.natel-sso.headers.customrequestheaders.Natel-Sso-Proxy-Secret=${NATEL_SSO_PROXY_SECRET}
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+```
+
+Authentik's forward-auth middleware lists `X-authentik-username` in its
+`authResponseHeaders`, which replaces the client's.
 
 ### Host network, sidecars and pods
 
