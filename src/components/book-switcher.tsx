@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { bookName } from "@/lib/vcf-file";
 import type { DavAddressBook } from "@/queries";
 import { FOCUS_RING } from "./ui/button";
-import { CheckIcon, ChevronDownIcon, DownloadIcon, UploadIcon } from "./ui/icons";
+import { CheckIcon, ChevronDownIcon, DownloadIcon, SearchIcon, UploadIcon } from "./ui/icons";
 
 type BookSwitcherProps = {
   books: DavAddressBook[];
@@ -25,8 +25,12 @@ type BookSwitcherProps = {
   canExport: boolean;
   /** False while the selected book is loading: known cards couldn't be told apart. */
   canImport: boolean;
+  /** False while the book is loading or holds one card at most. */
+  canDedup: boolean;
   onExport: () => void;
   onImport: (file: File) => void;
+  /** Opens the duplicate review for the selected book. */
+  onDedup: () => void;
 };
 
 // A disabled item stays focusable, as the ARIA menu pattern has it.
@@ -38,8 +42,10 @@ export function BookSwitcher({
   onSelect,
   canExport,
   canImport,
+  canDedup,
   onExport,
   onImport,
+  onDedup,
 }: BookSwitcherProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -184,6 +190,23 @@ export function BookSwitcher({
             );
           })}
           <hr className="my-1 border-t" />
+          <div role="none">
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-disabled={!canDedup}
+              onClick={() => {
+                if (!canDedup) return;
+                close();
+                onDedup();
+              }}
+              className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
+            >
+              <SearchIcon className="size-4 text-muted-foreground" />
+              <span className="truncate">{t("menu_dedup")}</span>
+            </button>
+          </div>
           <div role="none">
             <button
               type="button"

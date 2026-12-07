@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { ContactDetailPane } from "@/components/contact-detail";
 import { ContactList, type ListLoad } from "@/components/contact-list";
+import { DedupDialog } from "@/components/dedup-dialog";
 import { ImportDialog } from "@/components/import-dialog";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import type { SyncState } from "@/components/sync-warning";
@@ -50,6 +51,7 @@ export function ContactsScreen() {
   const hasContact = leafRoute !== undefined && !LIST_ROUTES.has(leafRoute);
 
   const [query, setQuery] = useState("");
+  const [dedupOpen, setDedupOpen] = useState(false);
   const sortBy = usePreferences((state) => state.sortBy);
   const setSortBy = usePreferences((state) => state.setSortBy);
   const groupFilter = useSessionStore((state) => state.groupFilter);
@@ -138,6 +140,8 @@ export function ContactsScreen() {
             !exporting && contacts !== undefined && contacts.length + (book?.groups.length ?? 0) > 0
           }
           canImport={contacts !== undefined}
+          canDedup={contacts !== undefined && contacts.length > 1}
+          onDedup={() => setDedupOpen(true)}
           onExport={exportBook}
           onImport={importFile}
           query={query}
@@ -199,6 +203,15 @@ export function ContactsScreen() {
             </p>
           </div>
         </div>
+      )}
+      {dedupOpen && auth !== null && selectedBook !== null && contacts !== undefined && (
+        <DedupDialog
+          book={selectedBook}
+          bookName={bookName(selectedBook)}
+          contacts={contacts}
+          auth={auth}
+          onClose={() => setDedupOpen(false)}
+        />
       )}
       {importState && (
         <ImportDialog
