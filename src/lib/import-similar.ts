@@ -8,12 +8,12 @@ import { parsePhoneNumberFromString } from "libphonenumber-js";
 import type { Contact } from "@/model/contact";
 import { fold } from "./contact-list";
 
-function nameKey(contact: Contact): string | null {
+export function nameKey(contact: Contact): string | null {
   const key = fold(contact.fields.fn).replace(/\s+/g, " ").trim();
   return key === "" ? null : key;
 }
 
-function emailKey(value: string): string | null {
+export function emailKey(value: string): string | null {
   const key = value.trim().toLowerCase();
   return key === "" ? null : key;
 }
@@ -24,7 +24,7 @@ function emailKey(value: string): string | null {
  * Such a number only matches when written the same way: a hint may miss, never
  * invent a likeness.
  */
-function phoneKey(value: string): string | null {
+export function phoneKey(value: string): string | null {
   const parsed = parsePhoneNumberFromString(value, { defaultCountry: "CH", extract: false });
   if (parsed?.isValid()) return parsed.number;
   const digits = value.replace(/\D/g, "");

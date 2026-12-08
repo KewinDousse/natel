@@ -31,8 +31,10 @@ type AppHeaderProps = {
   canExport: boolean;
   /** False while the selected book is loading. */
   canImport: boolean;
+  canDedup: boolean;
   onExport: () => void;
   onImport: (file: File) => void;
+  onDedup: () => void;
   query: string;
   onQueryChange: (query: string) => void;
   /** How the last reload of the shown contacts went. */
@@ -50,8 +52,10 @@ export function AppHeader({
   onSelectBook,
   canExport,
   canImport,
+  canDedup,
   onExport,
   onImport,
+  onDedup,
   query,
   onQueryChange,
   sync,
@@ -115,6 +119,8 @@ export function AppHeader({
               canImport={canImport}
               onExport={onExport}
               onImport={onImport}
+              canDedup={canDedup}
+              onDedup={onDedup}
             />
           )}
         </div>

@@ -309,6 +309,60 @@ export function takeProperties(card: Contact, from: Contact, names: string[]): C
   return parse(raw.toString(), card.href, card.etag);
 }
 
+/**
+ * Appends to `card` the properties of `from` named by `names` that `card`
+ * lacks (what the duplicate merge keeps of the losers): a property equal to
+ * one `card` already holds is not appended, and a name shown as a single
+ * value gains `from`'s first only when `card` holds none. A group taken
+ * along keeps its label (ADR 030); when `card` already uses that group name
+ * for other properties, the appended ones move to a free group with `from`'s
+ * label copied. Nothing on `from` is changed.
+ */
+export function appendUnique(card: Contact, from: Contact, names: string[]): Contact {
+  const { raw } = parse(card.raw.toString(), card.href, card.etag);
+  const inGroup = (component: RawComponent, group: string) =>
+    component.getAllProperties().filter((prop) => groupOf(prop) === group);
+  const labelledGroups = new Set<string>();
+  for (const name of names) {
+    const own = raw.getAllProperties(name);
+    const once = SHOWN_FIRST.has(name);
+    if (once && own.length > 0) continue;
+    const seen = new Set(own.map(ungroupedJCal));
+    const taking = from.raw.getAllProperties(name);
+    for (const prop of once ? taking.slice(0, 1) : taking) {
+      const jcal = ungroupedJCal(prop);
+      if (seen.has(jcal)) continue;
+      seen.add(jcal);
+      const group = groupOf(prop);
+      const copy = copyOf(prop);
+      let target = group;
+      if (group !== undefined) {
+        const usedElsewhere = inGroup(raw, group).some((other) => !COMPANIONS.includes(other.name));
+        if (usedElsewhere) {
+          target = freeGroup(raw, from.raw);
+          copy.setParameter("group", target);
+        }
+      }
+      raw.addProperty(copy);
+      if (group !== undefined && target !== undefined && !labelledGroups.has(target)) {
+        labelledGroups.add(target);
+        for (const companion of inGroup(from.raw, group)) {
+          if (!COMPANIONS.includes(companion.name)) continue;
+          const already = inGroup(raw, target).some(
+            (other) =>
+              other.name === companion.name && ungroupedJCal(other) === ungroupedJCal(companion),
+          );
+          if (already) continue;
+          const taken = copyOf(companion);
+          if (target !== group) taken.setParameter("group", target);
+          raw.addProperty(taken);
+        }
+      }
+    }
+  }
+  return parse(raw.toString(), card.href, card.etag);
+}
+
 /** A property's jCal without its group, to tell the same property in two cards. */
 function ungroupedJCal(prop: RawProperty): string {
   // The jCal, not the line: a detached property would print with the iCalendar

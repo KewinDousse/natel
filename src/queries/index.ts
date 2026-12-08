@@ -26,6 +26,7 @@ export { type LoadFullBookResult, loadFullBook, useContacts } from "./useContact
 export { useCreateContact } from "./useCreateContact";
 export { useDeleteContact } from "./useDeleteContact";
 export { useLogin } from "./useLogin";
+export { useMergeContacts } from "./useMergeContacts";
 export { useMoveContact } from "./useMoveContact";
 export { useRefetchCard } from "./useRefetchCard";
 export { useUpdateContact } from "./useUpdateContact";

@@ -1,0 +1,4 @@
+{
+  "type": "Added",
+  "text": "A \u201cFind duplicates\u2026\u201d entry in the address-book menu groups contacts that share a UID, name, e-mail address or phone number, and merging a group keeps the chosen card, adds to it the phone numbers, e-mails and other fields the others held, and removes them."
+}
