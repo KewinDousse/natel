@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Tests only: generated vCards now go through the save round trip and single-field edits, with no change to Natel itself."
+}
