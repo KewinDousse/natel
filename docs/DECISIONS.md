@@ -1621,6 +1621,8 @@ without it, the app hides that session's sign-out button.
 
 This amends ADR 032 and, in `AGENTS.md`, invariants 2 and 3, "Release
 update checks" and "Out of scope", which the implementation updates.
+ADR 073 makes `NATEL_SSO_PROXY_SECRET` optional behind an explicit
+setting.
 
 **Rejected.** Forwarding the header: few CardDAV servers accept it.
 `NATEL_TRUSTED_PROXIES` alone: an address is not an identity.
@@ -1663,3 +1665,24 @@ before the app notices the change would still reach the new session.
 another's session. The app drops unsaved edits on a change of user. A tab
 open on an earlier version sends no id, so its requests fail until it
 reloads.
+
+## 073 — The SSO proxy's secret is optional
+
+**Context.** ADR 071 requires `NATEL_SSO_PROXY_SECRET`. Where only the
+proxy connects from its address, as with Authentik's proxy provider
+behind Nginx Proxy Manager, the secret adds a setup step and little
+safety (#62).
+
+**Decision.** In `sso` and `mixed`, `natel-session` starts without
+`NATEL_SSO_PROXY_SECRET` only with
+`NATEL_SSO_ALLOW_PROXY_WITHOUT_SECRET=true`, and then logs a warning at
+startup. Without the secret, `natel-session` reads the header under ADR
+071's other conditions. `natel-session` refuses to start with the secret
+set and the setting true. ADR 071's other guarantees hold. The
+deployment documentation and its example keep the secret as the
+recommended setup.
+
+**Consequences.** A forgotten secret stops `natel-session` instead of
+weakening it, at the cost of one more variable. Without the secret,
+anything that connects from a listed address, or through a proxy route
+that skips authentication, picks its user.
