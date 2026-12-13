@@ -112,12 +112,15 @@ jobs:
       - if: env.TESTS == 'true'
         run: pnpm typecheck && pnpm test
       # natel-session (ADR 032), with the Go image the Dockerfile builds it in.
+      # Only a release runs govulncheck (ADR 073).
       - if: env.TESTS == 'true'
+        env:
+          RELEASE: ${{ inputs.release_version != '' }}
         run: |
           # shellcheck disable=SC2016
           image=$(sed -n 's/^FROM --platform=$BUILDPLATFORM \(golang:[^ ]*\) AS session$/\1/p' Dockerfile)
           test -n "$image"
-          docker run --rm -v "$PWD:/src:ro" -w /src/session "$image" \
+          docker run --rm -e GOVULNCHECK="$RELEASE" -v "$PWD:/src:ro" -w /src/session "$image" \
             sh ../scripts/session-check.sh
       - if: env.TESTS == 'true'
         run: pnpm build

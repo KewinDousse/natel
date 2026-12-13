@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Runs the Go vulnerability check on releases instead of every pull request; nothing changes for users or operators."
+}
