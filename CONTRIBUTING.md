@@ -76,8 +76,8 @@ unchanged but for a sentence naming a later entry.
 
 `natel-session`, the image's entrypoint and session process, is Go with no
 dependency. Changes under `session/` need its checks: `gofmt`, `go vet`,
-`staticcheck`, `govulncheck` and the tests. The script fetches both analysers
-at pinned versions. With at least the Go of `session/go.mod`'s `go` line, from
+`staticcheck`, `govulncheck` (CI runs it for a release only, ADR 073) and the
+tests. The script fetches both analysers at pinned versions. With at least the Go of `session/go.mod`'s `go` line, from
 `session/`:
 
 ```sh
@@ -94,6 +94,9 @@ test -n "$image" || echo "No Go image found in the Dockerfile" >&2
 test -n "$image" &&
   docker run --rm -v "$PWD":/src -w /src/session "$image" sh ../scripts/session-check.sh
 ```
+
+To skip `govulncheck`, as CI does outside a release, set `GOVULNCHECK=false`
+for the script, or pass `-e GOVULNCHECK=false` to `docker run`.
 
 `pnpm dev` and the end-to-end suite don't need Go: Vite mirrors the session
 contract (`session/dev-session.ts`).

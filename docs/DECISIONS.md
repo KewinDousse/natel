@@ -1663,3 +1663,19 @@ before the app notices the change would still reach the new session.
 another's session. The app drops unsaved edits on a change of user. A tab
 open on an earlier version sends no id, so its requests fail until it
 reloads.
+
+## 073 — A flaw in the standard library blocks a release, not a pull request
+
+**Context.** `natel-session` is checked in a pinned Go image that Dependabot
+moves monthly, a week after the image comes out. A flaw fixed in a newer Go
+turns every pull request red until then, with no regular way to clear it.
+
+**Decision.** A flaw reported in the standard library of the pinned Go image
+blocks no pull request and no push to `main`. It blocks a release: the
+release's checks include that report, and a release is not published while it
+shows one. The image still moves only by Dependabot's delayed update, or by
+hand for a flaw `natel-session` can be made to trigger.
+
+**Consequences.** A vulnerable standard library can sit on `main` for weeks
+with nothing red to show it, and the maintainer learns of it when preparing a
+release, which that flaw then blocks until the image moves.
