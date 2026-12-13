@@ -1666,22 +1666,16 @@ reloads.
 
 ## 073 — A flaw in the standard library blocks a release, not a pull request
 
-**Context.** `natel-session` is checked and built in a pinned Go image, and
-Dependabot moves that image only monthly and a week after it came out, so a
-compromised release is pulled first. A flaw announced in Go's standard library
-is fixed in a newer image the pin can't take yet. Checking for it on every
-pull request turns every one of them red until the image moves, with no
-regular way to clear it, and a red that nobody can act on teaches to ignore
-red.
+**Context.** `natel-session` is checked in a pinned Go image that Dependabot
+moves monthly, a week after the image comes out. A flaw fixed in a newer Go
+turns every pull request red until then, with no regular way to clear it.
 
 **Decision.** A flaw reported in the standard library of the pinned Go image
-blocks no pull request and no push to `main`. It blocks a release: the checks
-a release runs include that report, and a release is not published while it
-shows one. The image still moves only by the update that waits for its
-delay, or by hand for a flaw `natel-session` can be made to trigger.
+blocks no pull request and no push to `main`. It blocks a release: the
+release's checks include that report, and a release is not published while it
+shows one. The image still moves only by Dependabot's delayed update, or by
+hand for a flaw `natel-session` can be made to trigger.
 
 **Consequences.** A vulnerable standard library can sit on `main` for weeks
 with nothing red to show it, and the maintainer learns of it when preparing a
-release, which that flaw then blocks until the image moves. A change that
-brings new code under an existing flaw is caught at release, not when it is
-written.
+release, which that flaw then blocks until the image moves.
