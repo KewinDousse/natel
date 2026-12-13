@@ -95,6 +95,10 @@ test -n "$image" &&
   docker run --rm -v "$PWD":/src -w /src/session "$image" sh ../scripts/session-check.sh
 ```
 
+CI runs `govulncheck` only for a release, which a flaw fixed in a newer Go
+blocks until the Dockerfile's image moves (ADR 073). Set `GOVULNCHECK=false`
+to skip it locally.
+
 `pnpm dev` and the end-to-end suite don't need Go: Vite mirrors the session
 contract (`session/dev-session.ts`).
 
