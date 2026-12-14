@@ -277,6 +277,27 @@ func TestRunAppliesHTTPSOnlyCookieSetting(t *testing.T) {
 	}
 }
 
+func TestRunWarnsWithoutTheSSOProxySecret(t *testing.T) {
+	accounts := filepath.Join(t.TempDir(), "accounts.json")
+	if err := os.WriteFile(accounts, []byte(accountsJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NATEL_SESSION_ADDR", "127.0.0.1:0")
+	t.Setenv("NATEL_HTTPS_ONLY_COOKIE", "true")
+	t.Setenv("NATEL_AUTH_MODE", "sso")
+	t.Setenv("NATEL_SSO_HEADER", ssoHeaderName)
+	t.Setenv("NATEL_SSO_ACCOUNTS_FILE", accounts)
+	t.Setenv("NATEL_SSO_PROXIES", proxyAddr)
+	t.Setenv(allowNoSecretVariable, "true")
+	var logs bytes.Buffer
+	if code := run(newLogger(&logs), []string{"true"}); code != 0 {
+		t.Fatalf("exit code %d\n%s", code, logs.String())
+	}
+	if !bytes.Contains(logs.Bytes(), []byte(`"level":"warn","msg":"`+allowNoSecretVariable+" is true")) {
+		t.Fatalf("logs:\n%s", logs.String())
+	}
+}
+
 func TestRunRefusesInvalidHTTPSOnlyCookieSetting(t *testing.T) {
 	t.Setenv("NATEL_HTTPS_ONLY_COOKIE", "tru")
 	var logs bytes.Buffer

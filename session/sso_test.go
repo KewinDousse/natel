@@ -73,29 +73,32 @@ func TestNatelLoginRefusesSSOVariables(t *testing.T) {
 
 func TestLoadSSORefusesUnsafeConfigs(t *testing.T) {
 	for name, overrides := range map[string]map[string]string{
-		"unknown mode":          {"NATEL_AUTH_MODE": "header"},
-		"no header":             {"NATEL_SSO_HEADER": ""},
-		"no accounts file":      {"NATEL_SSO_ACCOUNTS_FILE": ""},
-		"no proxies":            {"NATEL_SSO_PROXIES": ""},
-		"only separators":       {"NATEL_SSO_PROXIES": " , "},
-		"no secret":             {"NATEL_SSO_PROXY_SECRET": ""},
-		"short secret":          {"NATEL_SSO_PROXY_SECRET": strings.Repeat("s", 31)},
-		"private_ranges":        {"NATEL_SSO_PROXIES": "172.20.0.5 private_ranges"},
-		"every IPv4 address":    {"NATEL_SSO_PROXIES": "0.0.0.0/0"},
-		"every IPv6 address":    {"NATEL_SSO_PROXIES": "::/0"},
-		"every mapped IPv4":     {"NATEL_SSO_PROXIES": "::ffff:0.0.0.0/96"},
-		"wider than mapped":     {"NATEL_SSO_PROXIES": "::ffff:0:0/80"},
-		"zoned address":         {"NATEL_SSO_PROXIES": "fe80::1%eth0"},
-		"not an address":        {"NATEL_SSO_PROXIES": "proxy.local"},
-		"cookie header":         {"NATEL_SSO_HEADER": "cookie"},
-		"authorization header":  {"NATEL_SSO_HEADER": "Authorization"},
-		"natel header":          {"NATEL_SSO_HEADER": "Natel-Session-Id"},
-		"forwarded header":      {"NATEL_SSO_HEADER": "X-Forwarded-User"},
-		"not a header name":     {"NATEL_SSO_HEADER": "X User"},
-		"Caddyfile quote":       {"NATEL_SSO_HEADER": "X-`User"},
-		"relative logout URL":   {"NATEL_SSO_LOGOUT_URL": "/logout"},
-		"javascript logout URL": {"NATEL_SSO_LOGOUT_URL": "javascript:alert(1)"},
-		"mistyped variable":     {"NATEL_SSO_LOGOUT": "https://sso.example/logout"},
+		"unknown mode":           {"NATEL_AUTH_MODE": "header"},
+		"no header":              {"NATEL_SSO_HEADER": ""},
+		"no accounts file":       {"NATEL_SSO_ACCOUNTS_FILE": ""},
+		"no proxies":             {"NATEL_SSO_PROXIES": ""},
+		"only separators":        {"NATEL_SSO_PROXIES": " , "},
+		"no secret":              {"NATEL_SSO_PROXY_SECRET": ""},
+		"no secret, not allowed": {"NATEL_SSO_PROXY_SECRET": "", allowNoSecretVariable: "false"},
+		"secret and allowed":     {allowNoSecretVariable: "true"},
+		"allowed not a bool":     {"NATEL_SSO_PROXY_SECRET": "", allowNoSecretVariable: "yes"},
+		"short secret":           {"NATEL_SSO_PROXY_SECRET": strings.Repeat("s", 31)},
+		"private_ranges":         {"NATEL_SSO_PROXIES": "172.20.0.5 private_ranges"},
+		"every IPv4 address":     {"NATEL_SSO_PROXIES": "0.0.0.0/0"},
+		"every IPv6 address":     {"NATEL_SSO_PROXIES": "::/0"},
+		"every mapped IPv4":      {"NATEL_SSO_PROXIES": "::ffff:0.0.0.0/96"},
+		"wider than mapped":      {"NATEL_SSO_PROXIES": "::ffff:0:0/80"},
+		"zoned address":          {"NATEL_SSO_PROXIES": "fe80::1%eth0"},
+		"not an address":         {"NATEL_SSO_PROXIES": "proxy.local"},
+		"cookie header":          {"NATEL_SSO_HEADER": "cookie"},
+		"authorization header":   {"NATEL_SSO_HEADER": "Authorization"},
+		"natel header":           {"NATEL_SSO_HEADER": "Natel-Session-Id"},
+		"forwarded header":       {"NATEL_SSO_HEADER": "X-Forwarded-User"},
+		"not a header name":      {"NATEL_SSO_HEADER": "X User"},
+		"Caddyfile quote":        {"NATEL_SSO_HEADER": "X-`User"},
+		"relative logout URL":    {"NATEL_SSO_LOGOUT_URL": "/logout"},
+		"javascript logout URL":  {"NATEL_SSO_LOGOUT_URL": "javascript:alert(1)"},
+		"mistyped variable":      {"NATEL_SSO_LOGOUT": "https://sso.example/logout"},
 	} {
 		getenv, environ := ssoEnv(overrides)
 		if _, err := loadSSO(getenv, environ, readAccounts(accountsJSON), true); err == nil {
@@ -105,6 +108,22 @@ func TestLoadSSORefusesUnsafeConfigs(t *testing.T) {
 	getenv, environ := ssoEnv(nil)
 	if _, err := loadSSO(getenv, environ, readAccounts(accountsJSON), false); err == nil {
 		t.Error("started without NATEL_HTTPS_ONLY_COOKIE=true")
+	}
+}
+
+func TestLoadSSOWithoutTheSecretNeedsTheSetting(t *testing.T) {
+	getenv, environ := ssoEnv(map[string]string{"NATEL_SSO_PROXY_SECRET": ""})
+	_, err := loadSSO(getenv, environ, readAccounts(accountsJSON), true)
+	if err == nil || !strings.Contains(err.Error(), allowNoSecretVariable+"=true") {
+		t.Fatalf("no secret: %v", err)
+	}
+	getenv, environ = ssoEnv(map[string]string{"NATEL_SSO_PROXY_SECRET": "", allowNoSecretVariable: "true"})
+	if config, err := loadSSO(getenv, environ, readAccounts(accountsJSON), true); err != nil || config.secret != "" {
+		t.Fatalf("allowed: %+v, %v", config, err)
+	}
+	getenv, environ = ssoEnv(map[string]string{allowNoSecretVariable: "false"})
+	if config, err := loadSSO(getenv, environ, readAccounts(accountsJSON), true); err != nil || config.secret != proxySecret {
+		t.Fatalf("secret, setting false: %+v, %v", config, err)
 	}
 }
 
@@ -139,7 +158,13 @@ func TestLoadSSORefusesABadAccountsFileWithoutQuotingIt(t *testing.T) {
 
 func newSSOServer(t *testing.T, mode string, logs io.Writer) (http.Handler, *store) {
 	t.Helper()
-	getenv, environ := ssoEnv(map[string]string{"NATEL_AUTH_MODE": mode, "NATEL_SSO_LOGOUT_URL": "https://auth.example.com/logout"})
+	return newSSOServerWith(t, map[string]string{"NATEL_AUTH_MODE": mode}, logs)
+}
+
+func newSSOServerWith(t *testing.T, overrides map[string]string, logs io.Writer) (http.Handler, *store) {
+	t.Helper()
+	overrides["NATEL_SSO_LOGOUT_URL"] = "https://auth.example.com/logout"
+	getenv, environ := ssoEnv(overrides)
 	config, err := loadSSO(getenv, environ, readAccounts(accountsJSON), true)
 	if err != nil {
 		t.Fatal(err)
@@ -232,6 +257,31 @@ func TestTheHeaderIsReadOnlyFromTheProxyWithItsSecret(t *testing.T) {
 	r.Header.Set(peerHeader, "10.1.2.3")
 	if w := serve(h, r); w.Code != http.StatusOK {
 		t.Errorf("address in a listed range: %d", w.Code)
+	}
+	if len(st.sessions) != 1 {
+		t.Fatalf("%d sessions opened", len(st.sessions))
+	}
+}
+
+func TestWithoutTheSecretTheHeaderIsReadOnlyFromTheProxy(t *testing.T) {
+	h, st := newSSOServerWith(t, map[string]string{"NATEL_SSO_PROXY_SECRET": "", allowNoSecretVariable: "true"}, io.Discard)
+	for name, strip := range map[string]func(*http.Request){
+		"another address": func(r *http.Request) { r.Header.Set(peerHeader, "172.20.0.6") },
+		"no address":      func(r *http.Request) { r.Header.Del(peerHeader) },
+		"not from Caddy":  func(r *http.Request) { r.Header.Del(secretHeader) },
+		"no header":       func(r *http.Request) { r.Header.Del(ssoHeaderName) },
+	} {
+		r := viaProxy(sessionRequest(), "ada@corp")
+		strip(r)
+		w := serve(h, r)
+		if w.Code != http.StatusUnauthorized || signInState(t, w) != signInProvider {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	r := viaProxy(sessionRequest(), "ada@corp")
+	r.Header.Del(proxySecretHeader)
+	if w := serve(h, r); w.Code != http.StatusOK {
+		t.Fatalf("from the proxy: %d %s", w.Code, w.Body)
 	}
 	if len(st.sessions) != 1 {
 		t.Fatalf("%d sessions opened", len(st.sessions))

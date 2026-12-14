@@ -233,12 +233,14 @@ instead of asking for a password (ADR 071). `NATEL_AUTH_MODE` chooses:
 | `NATEL_SSO_ACCOUNTS_FILE` | A JSON file mapping each SSO user name, matched exactly, to a CardDAV account. |
 | `NATEL_SSO_PROXIES` | The proxies' own addresses, or ranges only they use, separated by spaces. `private_ranges` and catch-all ranges are refused. |
 | `NATEL_SSO_PROXY_SECRET` | At least 32 random characters (`openssl rand -hex 32`), which the proxy sends as `Natel-Sso-Proxy-Secret` on every request. |
+| `NATEL_SSO_ALLOW_PROXY_WITHOUT_SECRET` | `true` to run without the secret: see [Without the proxy's secret](#without-the-proxys-secret). |
 | `NATEL_SSO_LOGOUT_URL` | The provider's sign-out page. Without it, a user the proxy signed in has no sign-out button, since the proxy would sign them straight back in. |
 
-Natel reads the header only from a request carrying the secret, from an
-address in `NATEL_SSO_PROXIES`, and removes both before the CardDAV
-server. Every one of those variables is required except the last, along
-with `NATEL_HTTPS_ONLY_COOKIE=true`. Natel refuses to start on any other
+Natel reads the header only from a request carrying the secret, when one is
+set, from an address in `NATEL_SSO_PROXIES`, and removes both before the
+CardDAV server. Every one of those variables is required except the last
+two, and the secret when the setting is true, along with
+`NATEL_HTTPS_ONLY_COOKIE=true`. Natel refuses to start on any other
 `NATEL_SSO_*` variable set to a value. The proxy must replace any header of
 that name a client sends, or a client picks its user.
 
@@ -287,6 +289,17 @@ networks:
 
 Authentik's forward-auth middleware lists `X-authentik-username` in its
 `authResponseHeaders`, which replaces the client's.
+
+#### Without the proxy's secret
+
+The secret is the recommended setup. Where the proxy can't add it,
+`NATEL_SSO_ALLOW_PROXY_WITHOUT_SECRET=true` lets Natel start without
+`NATEL_SSO_PROXY_SECRET` and read the header on the proxy's address alone
+(ADR 073). Use it only when both hold, or a client picks its user:
+
+- only the proxy connects to Natel from an address in `NATEL_SSO_PROXIES`;
+- the proxy replaces the client's SSO header on every route, including any
+  that skips authentication.
 
 ### Host network, sidecars and pods
 

@@ -10,6 +10,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -27,12 +28,15 @@ const (
 	authModeSSO       = "sso"
 	authModeMixed     = "mixed"
 	ssoVariablePrefix = "NATEL_SSO_"
+	// allowNoSecretVariable lets sso and mixed run without the proxy's
+	// secret (ADR 073).
+	allowNoSecretVariable = "NATEL_SSO_ALLOW_PROXY_WITHOUT_SECRET"
 )
 
 var (
-	requiredSSOVariables = []string{"NATEL_SSO_HEADER", "NATEL_SSO_ACCOUNTS_FILE", "NATEL_SSO_PROXIES", "NATEL_SSO_PROXY_SECRET"}
+	requiredSSOVariables = []string{"NATEL_SSO_HEADER", "NATEL_SSO_ACCOUNTS_FILE", "NATEL_SSO_PROXIES"}
 	// ssoVariables are the NATEL_SSO_* variables Natel reads.
-	ssoVariables = append(slices.Clone(requiredSSOVariables), "NATEL_SSO_LOGOUT_URL")
+	ssoVariables = append(slices.Clone(requiredSSOVariables), "NATEL_SSO_PROXY_SECRET", allowNoSecretVariable, "NATEL_SSO_LOGOUT_URL")
 )
 
 type account struct {
@@ -49,7 +53,8 @@ type ssoConfig struct {
 	header   string
 	accounts map[string]account
 	proxies  []netip.Prefix
-	secret   string
+	// secret is "" when the header is read on the proxy's address alone.
+	secret string
 	// logoutURL is the provider's sign-out page, "" for none.
 	logoutURL string
 }
@@ -105,7 +110,18 @@ func loadSSO(getenv func(string) string, environ []string, readFile func(string)
 			return nil, err
 		}
 		config.secret = getenv("NATEL_SSO_PROXY_SECRET")
-		if len(config.secret) < minProxySecret {
+		withoutSecret := false
+		if raw := getenv(allowNoSecretVariable); raw != "" {
+			if withoutSecret, err = strconv.ParseBool(raw); err != nil {
+				return nil, errors.New(allowNoSecretVariable + " must be true or false")
+			}
+		}
+		switch {
+		case config.secret == "" && !withoutSecret:
+			return nil, errors.New("NATEL_SSO_PROXY_SECRET is not set: set it, or set " + allowNoSecretVariable + "=true to sign in on the proxy's address alone")
+		case config.secret != "" && withoutSecret:
+			return nil, errors.New("NATEL_SSO_PROXY_SECRET is set, but " + allowNoSecretVariable + " is true: unset one of them")
+		case config.secret != "" && len(config.secret) < minProxySecret:
 			return nil, errors.New("NATEL_SSO_PROXY_SECRET is shorter than 32 characters")
 		}
 		if config.accounts, err = ssoAccounts(getenv("NATEL_SSO_ACCOUNTS_FILE"), readFile); err != nil {
@@ -238,14 +254,12 @@ func (s *server) refuseAmbiguous(next http.Handler) http.Handler {
 
 // ssoUser is the request's SSO user name, "" for none: the header is read
 // only on a request Caddy forwarded from a connection of a listed proxy,
-// carrying the proxy's secret.
+// carrying the proxy's secret when there is one.
 func (s *server) ssoUser(r *http.Request) string {
-	if s.sso == nil {
+	if s.sso == nil || !s.fromCaddy(r) || !s.sso.fromProxy(r) {
 		return ""
 	}
-	secret := r.Header.Get(proxySecretHeader)
-	if secret == "" || !s.fromCaddy(r) || !s.sso.fromProxy(r) ||
-		subtle.ConstantTimeCompare([]byte(secret), []byte(s.sso.secret)) != 1 {
+	if s.sso.secret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get(proxySecretHeader)), []byte(s.sso.secret)) != 1 {
 		return ""
 	}
 	return r.Header.Get(s.sso.header)

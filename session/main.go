@@ -55,6 +55,9 @@ func run(log *slog.Logger, command []string) int {
 		log.Error(err.Error())
 		return 1
 	}
+	if sso != nil && sso.secret == "" {
+		log.Warn(allowNoSecretVariable + " is true: any request from an address in NATEL_SSO_PROXIES picks its SSO user")
+	}
 	addr := os.Getenv("NATEL_SESSION_ADDR")
 	if addr == "" {
 		addr = defaultAddr
