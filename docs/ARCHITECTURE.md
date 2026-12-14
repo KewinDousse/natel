@@ -224,7 +224,7 @@ In `sso` and `mixed` (ADR 071), `GET /session` with no live session opens
 one from the SSO proxy's header, with the account the accounts file maps
 the user to. `session/sso.go` reads the configuration and the header: only
 from an address of `NATEL_SSO_PROXIES`, which Caddy passes as `Natel-Peer`,
-carrying the proxy's secret when one is set (ADR 073). Each session keeps
+carrying the proxy's secret when one is set (ADR 074). Each session keeps
 its SSO user name and ends on a request carrying another, which the app
 handles as another user signing in. Without a session, `GET /session`
 answers `signIn` (`form`, `provider`, `unmapped` or `unavailable`), and

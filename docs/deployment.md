@@ -295,7 +295,7 @@ Authentik's forward-auth middleware lists `X-authentik-username` in its
 The secret is the recommended setup. Where the proxy can't add it,
 `NATEL_SSO_ALLOW_PROXY_WITHOUT_SECRET=true` lets Natel start without
 `NATEL_SSO_PROXY_SECRET` and read the header on the proxy's address alone
-(ADR 073). Use it only when both hold, or a client picks its user:
+(ADR 074). Use it only when both hold, or a client picks its user:
 
 - only the proxy connects to Natel from an address in `NATEL_SSO_PROXIES`;
 - the proxy replaces the client's SSO header on every route, including any

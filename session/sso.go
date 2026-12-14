@@ -29,7 +29,7 @@ const (
 	authModeMixed     = "mixed"
 	ssoVariablePrefix = "NATEL_SSO_"
 	// allowNoSecretVariable lets sso and mixed run without the proxy's
-	// secret (ADR 073).
+	// secret (ADR 074).
 	allowNoSecretVariable = "NATEL_SSO_ALLOW_PROXY_WITHOUT_SECRET"
 )
 
