@@ -31,17 +31,17 @@ RUN setcap -r /usr/bin/caddy
 # libcap, which nothing here runs.
 FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 # Caddy runs as an unprivileged user, owning what it writes: certificates in
-# /data, the autosaved config in /config.
+# /data.
 RUN apk add --no-cache ca-certificates mailcap zlib=1.3.2-r1 \
   && addgroup -S -g 10001 natel && adduser -S -D -H -u 10001 -G natel -s /sbin/nologin natel \
-  && mkdir -p /config/caddy /data/caddy /etc/caddy /usr/share/caddy \
-  && chmod 1777 /config/caddy /data/caddy \
-  && chown -R natel:natel /data /config
+  && mkdir -p /data/caddy /etc/caddy /usr/share/caddy \
+  && chmod 1777 /data/caddy \
+  && chown -R natel:natel /data
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=builder /app/dist /usr/share/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=session /natel-session /usr/bin/natel-session
-ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data \
+ENV XDG_DATA_HOME=/data \
   NATEL_HTTP_PORT=8080 NATEL_HTTPS_PORT=8443 \
   NATEL_SESSION_ADDR=127.0.0.1:2020 NATEL_HEALTH_PORT=2021
 WORKDIR /srv

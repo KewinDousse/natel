@@ -89,6 +89,14 @@ connection on that 408 so it goes out at once. Keep its `@rejected`
 `handle_response` block in the CardDAV proxy when integrating Natel into an
 existing configuration.
 
+### The session secret stays off the disk
+
+Caddy saves each config it loads to `caddy/autosave.json` in its user's config
+folder. Natel's config holds a secret that, with a session cookie, gets the
+CardDAV password from `natel-session`. The Caddyfile's `persist_config off`
+turns that copy off. Add it to your global options when integrating Natel into
+an existing configuration, then delete the `autosave.json` left from before.
+
 ## Install
 
 Copy `dist/` alone into a folder of its own. Caddy serves every file in that
@@ -105,9 +113,10 @@ sudo install -m 755 natel-session /usr/local/bin/natel-session
 If this Caddy already serves other sites, copy the `(security_headers)`
 snippet and the site block into your own Caddyfile instead, and keep your
 global options. The admin API then follows them: Caddy turns it on by
-default, so add `admin off` there unless you need it. Run that Caddy under
-`natel-session` too, as below, and restart it rather than reload it: a
-`caddy reload` (`systemctl reload caddy`) drops the secret Caddy gets from
+default, so add `admin off` there unless you need it. Add `persist_config off`
+there too, as [above](#the-session-secret-stays-off-the-disk) says. Run that
+Caddy under `natel-session` too, as below, and restart it rather than reload
+it: a `caddy reload` (`systemctl reload caddy`) drops the secret Caddy gets from
 `natel-session`, and every request to the address book fails until the next
 restart.
 

@@ -333,7 +333,7 @@ jobs:
       # privileges, a read-only filesystem.
       - run: >
           docker run -d --name natel --network host
-          --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /config
+          --cap-drop ALL --security-opt no-new-privileges --read-only
           -e CARDDAV_URL=http://127.0.0.1:5299 -e SITE_ADDRESS=:4299
           -e NATEL_UPDATE_CHECKS=false natel:ci
       - run: curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:4299/
@@ -349,6 +349,7 @@ jobs:
           import { readFileSync } from "node:fs";
           const config = JSON.parse(readFileSync("caddy.json", "utf8"));
           assert.equal(config.admin.disabled, true);
+          assert.equal(config.admin.config.persist, false);
           const listeners = Object.values(config.apps.http.servers).flatMap((server) => server.listen);
           assert.ok(listeners.includes("127.0.0.1:2021"));
           assert.ok(listeners.filter((address) => address.endsWith(":2021")).every((address) => address === "127.0.0.1:2021"));

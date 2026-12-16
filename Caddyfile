@@ -20,6 +20,9 @@
   # since the `:off` fallback below covers only an unset variable. The image
   # leaves it off too: its healthcheck reads the site below instead.
   admin {$NATEL_ADMIN:off}
+  # The loaded config holds the secret natel-session gives Caddy: it is
+  # never saved to disk.
+  persist_config off
   # The image runs without root, so it listens on 8080 and 8443.
   http_port {$NATEL_HTTP_PORT:80}
   https_port {$NATEL_HTTPS_PORT:443}
