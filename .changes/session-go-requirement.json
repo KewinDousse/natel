@@ -1,0 +1,4 @@
+{
+  "type": "Upgrade notes",
+  "text": "Building `natel-session` from source now needs Go 1.27.5 or later; installations that run the Docker image have nothing to do."
+}

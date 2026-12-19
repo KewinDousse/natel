@@ -1,9 +1,10 @@
-# Monthly updates in two pull requests: the tooling (actions, base images and
-# e2e servers), whose updates rarely break, and npm, whose updates sometimes
-# do, so one doesn't hold up the other; a major npm version gets its own.
+# The monthly updates come in two pull requests: the tooling (actions and e2e
+# servers), whose updates rarely break, and npm, whose updates sometimes do,
+# so one doesn't hold up the other; a major npm version gets its own.
 # Actions and base images are pinned by digest, which Dependabot moves along
 # with their version comments. A release is proposed a week after it came out:
-# a compromised one is usually pulled by then. Security updates don't wait.
+# a compromised one is usually pulled by then. Security updates don't wait,
+# nor do the Alpine packages the Dockerfile upgrades at build time.
 version: 2
 multi-ecosystem-groups:
   tooling:
@@ -20,14 +21,18 @@ updates:
     multi-ecosystem-group: tooling
     patterns: ["*"]
 
+  # The image's bases are checked weekly, in a pull request of their own:
+  # their fixes, Go's and Alpine's included, reach the image without waiting
+  # a month.
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
     cooldown:
       default-days: 7
-    multi-ecosystem-group: tooling
-    patterns: ["*"]
+    groups:
+      base-images:
+        patterns: ["*"]
     # A new Node major is a deliberate move, made by hand once it is LTS:
     # Node 25+ drops corepack, which the Dockerfile enables. It goes in both
     # the Dockerfile and `.node-version`.

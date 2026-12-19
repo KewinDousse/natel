@@ -1,0 +1,4 @@
+{
+  "type": "Security",
+  "text": "`natel-session` is built with Go 1.27.5, which fixes four Go flaws in code it uses; the one with a practical effect concerns release checks, on by default, behind an HTTPS proxy, where an HTTP/2 connection could be reused for another host."
+}
