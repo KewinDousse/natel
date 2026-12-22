@@ -13,9 +13,6 @@ import { chooseTheme, storedTheme, type Theme } from "@/lib/theme";
 
 const SORTS = ["family", "given"] as const satisfies readonly SortBy[];
 
-export type LabelPosition = "auto" | "left" | "above";
-const LABEL_POSITIONS = ["left", "above"] as const;
-
 export type AvatarShape = "round" | "square";
 const AVATAR_SHAPES = ["round", "square"] as const;
 
@@ -28,8 +25,6 @@ type PreferencesState = {
   /** Whether a contact page shows when its card was created and modified. */
   showCardDates: boolean;
   setShowCardDates: (show: boolean) => void;
-  labelPosition: LabelPosition;
-  setLabelPosition: (position: LabelPosition) => void;
   phoneFormat: PhoneFormat;
   setPhoneFormat: (format: PhoneFormat) => void;
   sortBy: SortBy;
@@ -52,11 +47,6 @@ export const usePreferences = create<PreferencesState>()((set) => ({
   setShowCardDates: (showCardDates) => {
     storeChoice("cardDates", showCardDates ? "shown" : null);
     set({ showCardDates });
-  },
-  labelPosition: storedChoice("labelPosition", LABEL_POSITIONS) ?? "auto",
-  setLabelPosition: (labelPosition) => {
-    storeChoice("labelPosition", labelPosition === "auto" ? null : labelPosition);
-    set({ labelPosition });
   },
   phoneFormat: storedChoice("phoneFormat", PHONE_FORMATS) ?? "local",
   setPhoneFormat: (phoneFormat) => {

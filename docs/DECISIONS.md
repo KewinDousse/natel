@@ -864,7 +864,8 @@ contact's address, `/contacts/<id>`, names a card only within a book.
   a new contact at `/contacts/<book>/new`. The address decides the book
   shown, and switching books is a navigation.
 - The settings and the user guide belong to no book and sit at `/settings`
-  and `/settings/help`, so no book's name can clash with a page.
+  and `/settings/help`, so no book's name can clash with a page. ADR 076
+  moves the guide out of the app.
 - `/contacts`, or a book the server doesn't have, opens the selected book,
   else the first. `/contacts/<id>`, a contact's address from before this
   entry, opens that contact in the selected book, else the first, which is
@@ -894,6 +895,7 @@ display choices.
 **Consequences.** Both layouts must work at every supported width and preserve
 the same information and actions. A forced left layout leaves less room for long
 values on phones. The preference affects reading contacts, not editing them.
+ADR 075 removes the choice.
 
 ## 045 — The image's healthcheck reads a loopback site, not the admin API
 
@@ -1702,3 +1704,31 @@ recommended setup.
 weakening it, at the cost of one more variable. Without the secret,
 anything that connects from a listed address, or through a proxy route
 that skips authentication, picks its user.
+
+## 075 — The label position follows the screen width, without a setting
+
+**Context.** ADR 044 offers three positions for row labels. The choice
+takes a select, a hint and a preview in the settings for a layout detail,
+and every change to the contact page must hold in three layouts.
+
+**Decision.** Row labels sit above values on small screens and to their left
+on large ones, as Auto did, with no setting. This replaces ADR 044. Natel
+ignores a stored label position.
+
+**Consequences.** Readers who had chosen Left or Above get the automatic
+layout and can't change it.
+
+## 076 — The user guide is read on GitHub, not in the app
+
+**Context.** The app bundles the English guide as a page of its own, which
+needs its own Markdown renderer and gives the guide a second presentation to
+maintain.
+
+**Decision.** The settings link to `docs/user-guide.md` in the public
+repository, in another tab. The app has no page for the guide. This amends
+ADR 043.
+
+**Consequences.** Reading the guide needs access to GitHub, which a private
+network may block. The link opens the guide of the main branch, which can
+describe changes the installed version doesn't have. A bookmark to
+`/settings/help` finds no page.

@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { useListLink } from "@/hooks/use-list-link";
 import { useI18n } from "@/i18n/react";
 import { bookName } from "@/lib/vcf-file";
-import { useBookParam, useSelectedBook } from "@/store/session";
+import { useSelectedBook } from "@/store/session";
 import { DemoMark } from "./demo-notice";
 import { buttonClass } from "./ui/button";
 import { ArrowLeftIcon } from "./ui/icons";
@@ -25,13 +26,13 @@ export function MobileTopBar({
   label?: string;
 }) {
   const { t } = useI18n();
-  const book = useBookParam();
+  const list = useListLink();
   const selected = useSelectedBook();
   const name = selected ? bookName(selected) : null;
   return (
     <div className="sticky top-0 z-20 flex h-14 items-center border-b bg-pane/95 px-2 backdrop-blur lg:hidden">
       <Link
-        {...(book ? { to: "/contacts/$book", params: { book } } : { to: "/contacts" })}
+        {...list}
         activeOptions={{ exact: true }}
         aria-label={name === null ? t("back_to_list") : t("back_to_book", { name })}
         className={buttonClass(

@@ -47,13 +47,13 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      # The app bundles the English guide, and the demo build reads its link
-      # preview image from docs/brand. A move counts its old path too.
+      # The demo build reads its link preview image from docs/brand. A move
+      # counts its old path too.
       - id: diff
         run: |
           files=$(git diff --name-only --no-renames HEAD^1 HEAD)
           if printf '%s\n' "$files" | grep -qvE '^(docs|\.changes)/|\.md$' ||
-            printf '%s\n' "$files" | grep -qE '^docs/(user-guide\.md$|brand/)'; then
+            printf '%s\n' "$files" | grep -qE '^docs/brand/'; then
             echo code=true >> "$GITHUB_OUTPUT"
           else
             echo code=false >> "$GITHUB_OUTPUT"

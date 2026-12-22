@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { demoPages } from "../../vite.config";
 
 async function signIn(page: Page): Promise<void> {
@@ -183,26 +183,15 @@ test("keeps a contact's phone number whole until the title column fits", async (
 }) => {
   test.skip(isMobile, "phones show one pane at a time");
   await page.setViewportSize({ width: 1024, height: 800 });
-  for (const position of ["auto", "left"]) {
-    await page.goto("./settings");
-    await page.getByRole("combobox", { name: "Label position" }).selectOption(position);
-    await page.goto("./contacts/runeterra/p03");
-    const section = page.locator("#sec-tel");
-    const phone = section.locator("[data-contact-value] a").first();
-    await expect(phone).toBeVisible();
-    expect(await phone.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
-    const label = await section.locator("[data-contact-label]").first().boundingBox();
-    const value = await section.locator("[data-contact-value]").first().boundingBox();
-    if (!label || !value) throw new Error("Missing row label or value bounds");
-    if (position === "auto") expect(label.y + label.height).toBeLessThanOrEqual(value.y);
-    else expect(label.x + label.width).toBeLessThanOrEqual(value.x);
-  }
+  await page.goto("./contacts/runeterra/p03");
+  const phone = page.locator("#sec-tel [data-contact-value] a").first();
+  await expect(phone).toBeVisible();
+  expect(await phone.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
   const section = page.locator("#sec-tel");
   await page.setViewportSize({ width: 1279, height: 800 });
   await expect(section).toHaveCSS("display", "block");
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(section).toHaveCSS("display", "grid");
-  const phone = section.locator("[data-contact-value] a").first();
   expect(await phone.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(section).toHaveCSS("display", "block");
@@ -211,44 +200,33 @@ test("keeps a contact's phone number whole until the title column fits", async (
   await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
 });
 
-test("previews and remembers the position of row labels independently of section titles", async ({
+test("puts row labels above values, then to their left once the title column fits", async ({
   page,
   isMobile,
 }) => {
-  async function expectLabelPosition(container: Locator, above: boolean) {
-    const label = await container.locator("[data-contact-label]").first().boundingBox();
-    const value = await container.locator("[data-contact-value]").first().boundingBox();
+  await page.goto("./contacts/runeterra/p03");
+  const section = page.locator("#sec-tel");
+  for (const width of isMobile ? [390] : [1024, 1279, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const wide = width >= 1280;
+    await expect(section).toHaveCSS("display", wide ? "grid" : "block");
+    const label = await section.locator("[data-contact-label]").first().boundingBox();
+    const value = await section.locator("[data-contact-value]").first().boundingBox();
     if (!label || !value) throw new Error("Missing row label or value bounds");
-    if (above) {
-      expect(label.y + label.height).toBeLessThanOrEqual(value.y);
-      expect(Math.abs(label.x - value.x)).toBeLessThan(1);
-    } else {
+    if (wide) {
       expect(label.x + label.width).toBeLessThanOrEqual(value.x);
       expect(Math.abs(label.y - value.y)).toBeLessThan(10);
+    } else {
+      expect(label.y + label.height).toBeLessThanOrEqual(value.y);
+      expect(Math.abs(label.x - value.x)).toBeLessThan(1);
     }
   }
-  for (const position of ["left", "above", "auto"]) {
-    await page.goto("./settings");
-    const select = page.getByRole("combobox", { name: "Label position" });
-    await select.selectOption(position);
-    const above = position === "above" || (position === "auto" && isMobile);
-    await expectLabelPosition(page.getByRole("figure", { name: "Preview" }), above);
-    await page.reload();
-    await expect(page.getByRole("combobox", { name: "Label position" })).toHaveValue(position);
-    await expectLabelPosition(page.getByRole("figure", { name: "Preview" }), above);
-    await page.goto("./contacts/runeterra/p03");
-    const section = page.locator("#sec-tel");
-    await expectLabelPosition(section, above);
-    await expect(section).toHaveCSS("display", isMobile ? "block" : "grid");
-    await section.hover();
-    if (!isMobile) {
-      const edit = await section.getByRole("button", { name: /^Edit/ }).boundingBox();
-      const copy = await section.getByRole("button", { name: /^Copy/ }).boundingBox();
-      if (!copy || !edit) throw new Error("Missing control bounds");
-      expect(Math.abs(copy.y + copy.height / 2 - edit.y - edit.height / 2)).toBeLessThan(1);
-    }
-  }
-  expect(await page.evaluate(() => localStorage.getItem("natel.preferences"))).toBeNull();
+  if (isMobile) return;
+  await section.hover();
+  const edit = await section.getByRole("button", { name: /^Edit/ }).boundingBox();
+  const copy = await section.getByRole("button", { name: /^Copy/ }).boundingBox();
+  if (!copy || !edit) throw new Error("Missing control bounds");
+  expect(Math.abs(copy.y + copy.height / 2 - edit.y - edit.height / 2)).toBeLessThan(1);
 });
 
 test("sizes initials like photos and centres the photo buttons", async ({ page, isMobile }) => {

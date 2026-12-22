@@ -140,8 +140,8 @@ The checks above pass before you ask for a review; Baïkal can be left to CI,
 and so can the other servers that need Docker when you don't have it. A draft
 runs no CI: marking the pull request ready starts it. When it only changes
 Markdown, `docs/` or change notes, CI runs only the lint and the decisions
-check. Its other checks then pass without testing. The user guide and
-`docs/brand/`, which the build reads, still run everything. The maintainer
+check. Its other checks then pass without testing. `docs/brand/`,
+which the build reads, still runs everything. The maintainer
 reviews the proposal before publication; changes under `src/vcard/`,
 `src/dav/` and photo encoding need particular care because they handle your
 data. Do not include credentials or personal contacts in issues, logs or

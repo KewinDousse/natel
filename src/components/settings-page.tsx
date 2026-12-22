@@ -2,46 +2,53 @@
  * SettingsPage — the account, display preferences (ADR 019), each book's
  * group format (ADR 052), shortcuts and app information, in the detail pane
  * on desktop and as its own screen on phones. One labelled select or
- * checkbox per preference; a change applies at once, with no save button.
- * Back, or Esc on desktop, returns to the list.
+ * switch per preference; a change applies at once, with no save button.
+ * Back on phones, or the cross, the gear or Esc on desktop, returns to the list.
  */
 
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
+import { useListLink } from "@/hooks/use-list-link";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useI18n } from "@/i18n/react";
 import { APP_REVISION, APP_VERSION } from "@/lib/app-info";
 import type { SortBy } from "@/lib/contact-list";
 import { IS_DEMO } from "@/lib/demo";
-import { formatPhone, type PhoneFormat } from "@/lib/format-phone";
+import type { PhoneFormat } from "@/lib/format-phone";
 import type { GroupFormat } from "@/lib/group-format";
 import { MAP_APPS, type MapApp } from "@/lib/map-link";
 import type { Theme } from "@/lib/theme";
 import { bookName } from "@/lib/vcf-file";
 import { useAddressBooks } from "@/queries";
 import { bookFormatKey, useGroupFormats } from "@/store/group-formats";
-import { type AvatarShape, type LabelPosition, usePreferences } from "@/store/preferences";
-import { useAuth, useBookParam } from "@/store/session";
-import { ReadingRow, ReadingSection } from "./contact-reading-fields";
+import { type AvatarShape, usePreferences } from "@/store/preferences";
+import { useAuth } from "@/store/session";
+import { SETTINGS_LINK_ID } from "./app-header";
 import { GroupFormatDialog } from "./group-format-dialog";
 import { InstallApp } from "./install-app";
 import { openShortcuts } from "./keyboard-shortcuts";
 import { LanguageSelect } from "./language-select";
 import { MobileTopBar } from "./mobile-top-bar";
 import { buttonClass, FOCUS_RING, fieldClass } from "./ui/button";
-import { LogoutIcon } from "./ui/icons";
+import { LogoutIcon, XIcon } from "./ui/icons";
 import { NativeSelect } from "./ui/native-select";
+import { Switch } from "./ui/switch";
 import { UpdateStatus } from "./update-notice";
 
 const SYSTEM = "system";
 const AUTO = "auto";
-const PREVIEW_PHONE = "+41 79 000 00 01";
+const GUIDE_URL = "https://github.com/KewinDousse/natel/blob/main/docs/user-guide.md";
 const BUG_REPORT_URL = "https://github.com/KewinDousse/natel/issues/new/choose";
+
+/** Controls go away with the page: the gear that opened it takes the focus. */
+function focusGear() {
+  document.getElementById(SETTINGS_LINK_ID)?.focus();
+}
 
 export function SettingsPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const book = useBookParam();
+  const list = useListLink();
   const signOut = useSignOut();
   const auth = useAuth();
   const {
@@ -51,8 +58,6 @@ export function SettingsPage() {
     setTheme,
     mapApp,
     setMapApp,
-    labelPosition,
-    setLabelPosition,
     avatarShape,
     setAvatarShape,
     showCardDates,
@@ -69,20 +74,39 @@ export function SettingsPage() {
     function onKeyDown(event: KeyboardEvent) {
       const desktop = window.matchMedia?.("(min-width: 64rem)").matches ?? false;
       if (event.key === "Escape" && desktop && !event.defaultPrevented) {
-        void navigate(book ? { to: "/contacts/$book", params: { book } } : { to: "/contacts" });
+        focusGear();
+        void navigate(list);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate, book]);
+  }, [navigate, list]);
 
   return (
     <>
       <MobileTopBar label={t("settings")} />
       <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
-        <h1 className="font-display text-title-sm font-bold leading-none sm:text-page">
-          {t("settings")}
-        </h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="font-display text-title-sm font-bold leading-none sm:text-page">
+            {t("settings")}
+          </h1>
+          {/* Phones have the top bar's back link. */}
+          <Link
+            {...list}
+            onClick={(event) => {
+              const newTab = event.metaKey || event.ctrlKey || event.shiftKey;
+              if (!newTab) focusGear();
+            }}
+            aria-label={t("settings_close")}
+            title={t("settings_close")}
+            className={buttonClass(
+              { variant: "ghost", size: "icon" },
+              "-mr-2.5 hidden lg:inline-flex",
+            )}
+          >
+            <XIcon className="size-5" />
+          </Link>
+        </div>
 
         <SettingsSection title={t("settings_account")}>
           {auth && (
@@ -148,10 +172,10 @@ export function SettingsPage() {
           </Field>
         </SettingsSection>
         <SettingsSection title={t("settings_contact_details")}>
-          <Field id="setting-phone-format" label={t("phone_format")}>
+          <Field id="setting-phone-format" label={t("phone_format")} hint={t("phone_format_hint")}>
             <NativeSelect
               id="setting-phone-format"
-              aria-describedby="phone-format-hint"
+              aria-describedby="setting-phone-format-hint"
               value={phoneFormat}
               onChange={(event) => setPhoneFormat(event.target.value as PhoneFormat)}
               className={fieldClass("h-12 lg:h-11")}
@@ -159,41 +183,7 @@ export function SettingsPage() {
               <option value="local">{t("phone_format_local")}</option>
               <option value="international">{t("phone_format_international")}</option>
             </NativeSelect>
-            <p id="phone-format-hint" className="text-sm text-muted-foreground">
-              {t("phone_format_hint")}
-            </p>
           </Field>
-          <Field id="setting-label-position" label={t("label_position")}>
-            <NativeSelect
-              id="setting-label-position"
-              aria-describedby="label-position-hint"
-              value={labelPosition}
-              onChange={(event) => setLabelPosition(event.target.value as LabelPosition)}
-              className={fieldClass("h-12 lg:h-11")}
-            >
-              <option value="auto">{t("label_position_auto")}</option>
-              <option value="left">{t("label_position_left")}</option>
-              <option value="above">{t("label_position_above")}</option>
-            </NativeSelect>
-            <p id="label-position-hint" className="text-sm text-muted-foreground">
-              {t("label_position_hint")}
-            </p>
-          </Field>
-          <figure
-            aria-label={t("settings_preview")}
-            className="rounded-lg border bg-background p-4"
-          >
-            <figcaption className="mb-3 text-sm text-muted-foreground">
-              {t("settings_preview")}
-            </figcaption>
-            <ReadingSection title={t("s_phones_1")} heading="h3">
-              <ReadingRow label={t("t_cell")}>
-                <span className="tabular font-semibold">
-                  {formatPhone(PREVIEW_PHONE, phoneFormat)}
-                </span>
-              </ReadingRow>
-            </ReadingSection>
-          </figure>
           <Field id="setting-map" label={t("map_label")}>
             <NativeSelect
               id="setting-map"
@@ -212,15 +202,15 @@ export function SettingsPage() {
               ))}
             </NativeSelect>
           </Field>
-          <label className="flex min-h-12 cursor-pointer items-center gap-3 text-sm font-semibold lg:min-h-11">
-            <input
-              type="checkbox"
-              checked={showCardDates}
-              onChange={(event) => setShowCardDates(event.target.checked)}
-              className={`size-4 shrink-0 accent-primary ${FOCUS_RING}`}
-            />
-            {t("card_dates_setting")}
-          </label>
+          <div className="flex items-center">
+            <label
+              htmlFor="setting-card-dates"
+              className="flex min-h-12 flex-1 cursor-pointer items-center pr-6 text-sm font-semibold lg:min-h-11"
+            >
+              {t("card_dates_setting")}
+            </label>
+            <Switch id="setting-card-dates" checked={showCardDates} onChange={setShowCardDates} />
+          </div>
         </SettingsSection>
 
         <BookFormats />
@@ -249,12 +239,15 @@ export function SettingsPage() {
           {!IS_DEMO && <UpdateStatus />}
           <ul className="space-y-3 text-sm">
             <li>
-              <Link
-                to="/settings/help"
+              <a
+                href={GUIDE_URL}
+                hrefLang="en"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`inline-flex min-h-10 items-center rounded-sm font-semibold underline decoration-input underline-offset-2 hover:decoration-foreground ${FOCUS_RING}`}
               >
                 {t("help_guide")}
-              </Link>
+              </a>
             </li>
             <li>
               <a
@@ -285,8 +278,8 @@ function BookFormats() {
   if (auth === null || books.length === 0) return null;
   const book = books.find((one) => one.href === editing);
   return (
-    <SettingsSection title={t("settings_books")}>
-      <p className="text-sm text-muted-foreground">{t("settings_books_hint")}</p>
+    <SettingsSection title={t("settings_group_format")}>
+      <p className="text-sm text-muted-foreground">{t("settings_group_format_hint")}</p>
       {books.map((one) => {
         const name = bookName(one);
         return (
@@ -299,11 +292,11 @@ function BookFormats() {
             </span>
             <button
               type="button"
-              aria-label={t("settings_books_edit", { book: name })}
+              aria-label={t("settings_group_format_change_label", { book: name })}
               onClick={() => setEditing(one.href)}
               className={buttonClass({ variant: "secondary" })}
             >
-              {t("edit")}
+              {t("settings_group_format_change")}
             </button>
           </div>
         );
@@ -342,13 +335,34 @@ function SettingsSection({
   );
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+/** A narrow pane beside the list stacks it like a phone: the column's width decides, not the screen's. */
+function Field({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  id: string;
+  label: string;
+  /** Rendered as `<id>-hint`, for the control's `aria-describedby`. */
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="space-y-1.5 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] sm:items-center sm:gap-x-6 sm:space-y-0 [&>p]:sm:col-start-2">
-      <label htmlFor={id} className="block text-sm font-semibold">
-        {label}
-      </label>
-      {children}
+    <div className="@container">
+      <div className="space-y-1.5 @lg:grid @lg:grid-cols-[minmax(0,1fr)_18rem] @lg:items-start @lg:gap-x-6 @lg:space-y-0">
+        <div className="@lg:pt-3">
+          <label htmlFor={id} className="block text-sm font-semibold">
+            {label}
+          </label>
+          {hint && (
+            <p id={`${id}-hint`} className="mt-1 text-sm text-muted-foreground">
+              {hint}
+            </p>
+          )}
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

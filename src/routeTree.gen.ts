@@ -16,7 +16,6 @@ import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as DirectorySettingsRouteImport } from './routes/_directory/settings'
 import { Route as DirectoryContactsIndexRouteImport } from './routes/_directory/contacts/index'
 import { Route as DirectoryContactsBookRouteImport } from './routes/_directory/contacts/$book'
-import { Route as DirectorySettingsHelpRouteImport } from './routes/_directory/settings_.help'
 import { Route as DirectoryContactsBookIdRouteImport } from './routes/_directory/contacts/$book/$id'
 import { Route as DirectoryContactsBookNewRouteImport } from './routes/_directory/contacts/$book/new'
 
@@ -54,11 +53,6 @@ const DirectoryContactsBookRoute = DirectoryContactsBookRouteImport.update({
   path: '/contacts/$book',
   getParentRoute: () => DirectoryRoute,
 } as any)
-const DirectorySettingsHelpRoute = DirectorySettingsHelpRouteImport.update({
-  id: '/settings_/help',
-  path: '/settings/help',
-  getParentRoute: () => DirectoryRoute,
-} as any)
 const DirectoryContactsBookIdRoute = DirectoryContactsBookIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -77,7 +71,6 @@ export interface FileRoutesByFullPath {
   '/logout': typeof LogoutRoute
   '/settings': typeof DirectorySettingsRoute
   '/contacts/$book': typeof DirectoryContactsBookRouteWithChildren
-  '/settings/help': typeof DirectorySettingsHelpRoute
   '/contacts/': typeof DirectoryContactsIndexRoute
   '/contacts/$book/$id': typeof DirectoryContactsBookIdRoute
   '/contacts/$book/new': typeof DirectoryContactsBookNewRoute
@@ -88,7 +81,6 @@ export interface FileRoutesByTo {
   '/logout': typeof LogoutRoute
   '/settings': typeof DirectorySettingsRoute
   '/contacts/$book': typeof DirectoryContactsBookRouteWithChildren
-  '/settings/help': typeof DirectorySettingsHelpRoute
   '/contacts': typeof DirectoryContactsIndexRoute
   '/contacts/$book/$id': typeof DirectoryContactsBookIdRoute
   '/contacts/$book/new': typeof DirectoryContactsBookNewRoute
@@ -101,7 +93,6 @@ export interface FileRoutesById {
   '/logout': typeof LogoutRoute
   '/_directory/settings': typeof DirectorySettingsRoute
   '/_directory/contacts/$book': typeof DirectoryContactsBookRouteWithChildren
-  '/_directory/settings_/help': typeof DirectorySettingsHelpRoute
   '/_directory/contacts/': typeof DirectoryContactsIndexRoute
   '/_directory/contacts/$book/$id': typeof DirectoryContactsBookIdRoute
   '/_directory/contacts/$book/new': typeof DirectoryContactsBookNewRoute
@@ -114,7 +105,6 @@ export interface FileRouteTypes {
     | '/logout'
     | '/settings'
     | '/contacts/$book'
-    | '/settings/help'
     | '/contacts/'
     | '/contacts/$book/$id'
     | '/contacts/$book/new'
@@ -125,7 +115,6 @@ export interface FileRouteTypes {
     | '/logout'
     | '/settings'
     | '/contacts/$book'
-    | '/settings/help'
     | '/contacts'
     | '/contacts/$book/$id'
     | '/contacts/$book/new'
@@ -137,7 +126,6 @@ export interface FileRouteTypes {
     | '/logout'
     | '/_directory/settings'
     | '/_directory/contacts/$book'
-    | '/_directory/settings_/help'
     | '/_directory/contacts/'
     | '/_directory/contacts/$book/$id'
     | '/_directory/contacts/$book/new'
@@ -201,13 +189,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DirectoryContactsBookRouteImport
       parentRoute: typeof DirectoryRoute
     }
-    '/_directory/settings_/help': {
-      id: '/_directory/settings_/help'
-      path: '/settings/help'
-      fullPath: '/settings/help'
-      preLoaderRoute: typeof DirectorySettingsHelpRouteImport
-      parentRoute: typeof DirectoryRoute
-    }
     '/_directory/contacts/$book/$id': {
       id: '/_directory/contacts/$book/$id'
       path: '/$id'
@@ -243,14 +224,12 @@ const DirectoryContactsBookRouteWithChildren =
 interface DirectoryRouteChildren {
   DirectorySettingsRoute: typeof DirectorySettingsRoute
   DirectoryContactsBookRoute: typeof DirectoryContactsBookRouteWithChildren
-  DirectorySettingsHelpRoute: typeof DirectorySettingsHelpRoute
   DirectoryContactsIndexRoute: typeof DirectoryContactsIndexRoute
 }
 
 const DirectoryRouteChildren: DirectoryRouteChildren = {
   DirectorySettingsRoute: DirectorySettingsRoute,
   DirectoryContactsBookRoute: DirectoryContactsBookRouteWithChildren,
-  DirectorySettingsHelpRoute: DirectorySettingsHelpRoute,
   DirectoryContactsIndexRoute: DirectoryContactsIndexRoute,
 }
 

@@ -418,13 +418,28 @@ describe("address books", () => {
     expect(back.textContent).toBe("Contacts");
   });
 
+  it.each([
+    ["gear", "banner"],
+    ["cross", "complementary"],
+  ])("closes the settings from the %s when the server has no book", async (_, landmark) => {
+    useSessionStore.setState({ auth: AUTH, selectedBook: null });
+    mockDiscoverAddressBooks.mockResolvedValue([]);
+    const router = renderApp("/settings");
+    const user = userEvent.setup();
+
+    const area = await screen.findByRole(landmark);
+    await user.click(await within(area).findByRole("link", { name: "Fermer les paramètres" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/contacts"));
+  });
+
   it("changes a book's group format in settings through the format dialog", async () => {
     useGroupFormats.setState({ formats: {} });
     await renderLoggedIn("/settings");
     const user = userEvent.setup();
 
     const edit = await screen.findByRole("button", {
-      name: "Modifier le format des groupes de «\u00a0Pro\u00a0»",
+      name: "Changer le format des groupes de «\u00a0Pro\u00a0»",
     });
     expect(edit.closest("div")?.textContent).toContain("Automatique");
     await user.click(edit);
@@ -445,7 +460,7 @@ describe("address books", () => {
     const user = userEvent.setup();
 
     const edit = await screen.findByRole("button", {
-      name: "Modifier le format des groupes de « Pro »",
+      name: "Changer le format des groupes de « Pro »",
     });
     await user.click(edit);
     await user.click(screen.getByRole("radio", { name: /^Catégories sur chaque contact/ }));

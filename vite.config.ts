@@ -60,7 +60,6 @@ export function demoPages(): string[] {
     "login",
     "logout",
     "settings",
-    "settings/help",
     ...DEMO_BOOKS.flatMap(({ slug, cards }) => [
       `contacts/${slug}`,
       `contacts/${slug}/new`,

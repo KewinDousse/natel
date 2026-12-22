@@ -11,11 +11,8 @@ test("shows numbers in local or international format without changing the card",
 
   await page.goto("./settings");
   const format = page.getByRole("combobox", { name: "Phone format" });
-  const preview = page.getByRole("figure", { name: "Preview" });
   await expect(format).toHaveValue("local");
-  await expect(preview).toContainText("079 000 00 01");
   await format.selectOption("international");
-  await expect(preview).toContainText("+41 79 000 00 01");
   await page.reload();
   await expect(format).toHaveValue("international");
 
@@ -33,9 +30,7 @@ test("shows numbers in local or international format without changing the card",
     .toBeNull();
 });
 
-test("puts the phone format among the contact details settings, above the label position", async ({
-  page,
-}) => {
+test("puts the phone format among the contact details settings", async ({ page }) => {
   await page.goto("./settings");
   function labelsUnder(heading: string) {
     return page
@@ -46,7 +41,6 @@ test("puts the phone format among the contact details settings, above the label 
   await expect(labelsUnder("Contact")).toHaveText(["Show first", "Contact image shape"]);
   await expect(labelsUnder("Contact details")).toHaveText([
     "Phone format",
-    "Label position",
     "Open addresses in",
     "Show creation and modification dates",
   ]);

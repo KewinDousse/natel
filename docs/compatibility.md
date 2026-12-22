@@ -148,7 +148,7 @@ Clients store groups in two ways:
 Natel reads both forms. When it adds a contact to a group (ADR 052):
 
 1. A group that exists in one form only keeps it.
-2. Otherwise the book's format applies, as chosen in Settings → Address books
+2. Otherwise the book's format applies, as chosen in Settings → Group format
    or in the question below.
 3. With none chosen, a fully read book that has group cards and no
    `CATEGORIES` gets a group card: categories alone may be tags.
@@ -225,7 +225,7 @@ DAVx⁵, see [Groups edited on Android](#groups-edited-on-android).
 >   contacts remained. Other edits were not checked.
 
 For a book synced with DAVx⁵, choose its format in Natel's Settings →
-Address books: group cards for "groups are separate vCards", categories for
+Group format: group cards for "groups are separate vCards", categories for
 "groups are per-contact categories"; see [Groups](#groups). Groups already
 stored in the other form stay in it, and Natel adds new members to them in
 that form, so they remain exposed to the loss above. Categories with

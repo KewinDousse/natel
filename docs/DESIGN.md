@@ -42,7 +42,7 @@ Sizes are tokens in `src/index.css` (`--text-*`), used as `text-<name>`; `cn` kn
 | `wordmark` | 32px / 1 | "Natel" in the header |
 | `letter` | 30px / 1 | Group letters |
 | `title-sm` | 36px / 1 | Screen titles on phones |
-| `page` | 40px / 0.95 | Settings and guide titles from `sm` |
+| `page` | 40px / 0.95 | Settings title from `sm` |
 | `title` | 44px / 0.95 | Sign-in titles from `sm` |
 
 Tailwind's own sizes, `text-sm` (14px) to `text-5xl`, cover the rest, apart from the sign-in's giant wordmark.
@@ -69,7 +69,7 @@ From 1440px the reading pane keeps the `56rem` it has there and the list takes t
 - Book menu, below the books (ADR 020): export the selected book as `<name>.vcf` (disabled, still focusable, while the book shows no contact) and import a `.vcf` file.
 - Import dialog: first what the import will do (ADR 042): the cards to import, those already in the book, and those that can't be imported, each with its reason. Cards that look like a contact of the book are listed with that contact's name, above an unticked box that leaves them out. Cancel, or the primary "Import N contacts", which has the focus; with nothing to import, or every card left out, only Close, and nothing is sent. Then progress while cards are sent, which can't be dismissed meanwhile; then the counts (imported, already in the book, left out as look-alikes when any, failed) and each failed card with its reason. The list behind fills in as contacts are created.
 - Search: `/` focuses it, `Esc` clears it; a `/` hint on desktop while empty, a clear button while not.
-- Settings: a gear link, always present, even with no address book. Signing out lives in the settings, so the bar keeps its room for the book's name. Being a link, it gets the discard dialog first when an edit is unsaved. It carries the dot of Update notifications.
+- Settings: a gear link, always present, even with no address book. Signing out lives in the settings, so the bar keeps its room for the book's name. Being a link, it gets the discard dialog first when an edit is unsaved. In the settings, it closes them. It carries the dot of Update notifications.
 - Sync warning, only when the contacts shown couldn't be reloaded: an alert button before the settings link, in `text-warning`, its label from `xl`. Its panel says when the last sync worked and offers to retry, or, when the server refused the session, to sign in again. A reload that works closes it and confirms in a toast. Nothing shows while sync works; a book that never loaded shows the list's failed state instead.
 - New contact: a round ink "+" link, a labelled pill from `lg`, once the server has an address book.
 
@@ -155,6 +155,9 @@ The password's show button and the search's clear button are ghost buttons 32px 
 ### Selects
 A select keeps the platform's control, with its list, keyboard and touch behaviour, and draws the chevron of the book switcher and the group filter at its right, in its own text colour.
 
+### Switches
+A setting that is on or off and applies at once is a switch: 44 × 24px, its track in `input` when off and in `primary` when on, so it reads without colour from the knob's side. A choice sent later with a form, as in the import dialog, stays a checkbox.
+
 ### Sign-in screen
 Desktop: a full-height red panel on the left, the form on the right. On the panel's right edge, a full-height column of thumb-index tabs as on a paper phone book (A–B … W–Z), decorative and desktop only; N–P, for Natel, is the white tab. Their labels stay fully opaque: lighter, they fall under 4.5:1 on the red. At the bottom, the tagline and a giant wordmark. A compact language select sits top right and writes the same preference as the settings (ADR 019); on the red panel it is restyled by overriding colour variables locally, never with new colours. Mobile: a red band on top with the wordmark and the language select, on one row from 375px wide, and the form below, so the sign-in button stays in view on a 320 × 568 screen outside the demo. The tagline shows from `lg` only. Below `sm`, the select's label is for screen readers only. Below `lg`, the select is 44px high for touch.
 
@@ -184,17 +187,19 @@ The page root is `<article data-mode="view|edit">` with a visually hidden `<h1>`
 - Account: who is signed in, and sign-out. When the server doesn't confirm the sign-out, the user stays signed in and a toast says so.
 - Display: language and appearance (system, light, dark). A change applies at once; there is no save button.
 - Contact: which name comes first, and the contact image shape.
-- Contact details: the phone number format, the label position, and the map addresses open in (automatic, OpenStreetMap, the device's maps app, Apple Maps, Google Maps).
-- Address books: each book's group format (see Group format setting).
+- Contact details: the phone number format and the map addresses open in (automatic, OpenStreetMap, the device's maps app, Apple Maps, Google Maps).
+- Group format: each book's (see Group format setting).
 - Keyboard shortcuts, desktop only.
 - About and help, last (see below).
 
-Back, or `Esc` on desktop, returns to the selected book's list.
+On phones, the top bar's back link returns to the selected book's list. On desktop, a
+cross at the title's right, the header's gear or `Esc` does.
 
 ### App information and help
 In settings, an "About and help" section shows the version, and the source
-revision when the build has one. The user guide opens inside the app, at `/settings/help`;
-the bug form stays external, with `noopener noreferrer`.
+revision when the build has one. The user guide (ADR 076) and the bug form open on
+GitHub in another tab, with `noopener noreferrer`. In French, the guide's link says it is
+in English.
 
 ### Installing the app
 
@@ -226,16 +231,6 @@ A secondary "Check for updates" button follows the release status in About and
 help, hidden when checks are disabled and in the demo. It keeps focus while
 checking, with `aria-disabled`; a polite status region announces the result or error.
 
-### Embedded user guide
-`/settings/help` uses the contact page's column and top bar. The
-content is `docs/user-guide.md`, imported at build time, English only and
-marked `lang="en"`; only the surrounding navigation is translated. Its
-renderer turns headings, paragraphs, bold, inline code and links into
-React elements, so no HTML sink or new dependency is needed; unsupported
-syntax fails the checks. Relative links resolve to the public documentation on GitHub. The
-heading takes focus on arrival. Arrow keys scroll natively here, and `Esc`
-doesn't navigate.
-
 ### New contact
 `/contacts/<book>/new` is the form on a blank vCard 3.0 card, with no reading view to go back to. Save creates the card in the selected book (`If-None-Match: *`) and lands on its page, read; cancel goes back to the list. A 412 on create is an error, not an edit conflict.
 
@@ -257,19 +252,8 @@ leaves the pane too narrow for a title column and a whole phone number. From
 `xl`, section titles sit in a left column, on the baseline of their first line
 (the row label when labels sit above), copy and edit share a vertical centre, and
 a section's edit action accompanies its first value. Birthday, groups and note
-form a separate area. Section layout follows screen width and is independent of
-the row label preference.
-
-### Label position preference
-
-Settings offers Auto, Left and Above for row labels such as Mobile and Work.
-Auto places labels above values below `xl`, and to their left from `xl`.
-Either explicit choice applies at every width. The choice applies immediately
-and persists in the browser; Auto is the default. It changes only row labels in
-the reading view, preserving section titles, information order and the form.
-A preview under the select shows a fictitious phone section using the same
-reading components as contact pages and updates when this choice or the phone
-number format changes.
+form a separate area. Row labels such as Mobile and Work sit above their value
+below `xl` and to its left from `xl` (ADR 075).
 
 ### Contact image shape preference
 
@@ -280,35 +264,34 @@ display: the crop frame and saved photo stay square.
 
 ### Phone number format preference
 
-Settings offers Local (the default) and International under Contact details,
-above the label position. Local shows each valid number in its own country's
-national format (079 000 00 01, (212) 555-0166); International adds the
-country code (+41 79 000 00 01). A leading 00 counts as a country code, and a
-number stored without one reads as Swiss. A number of no country (+800) keeps
-its country code either way, and one that doesn't parse shows as stored.
+Settings offers Local (the default) and International under Contact details.
+Local shows each valid number in its own country's national format (079 000 00
+01, (212) 555-0166); International adds the country code (+41 79 000 00 01). A
+leading 00 counts as a country code, and a number stored without one reads as
+Swiss. A number of no country (+800) keeps its country code either way, and one
+that doesn't parse shows as stored.
 
-A hint under the select says that only the display changes, and the label
-position preview shows its number in the chosen format. The choice applies at
+A hint with the label says that only the display changes. The choice applies at
 once to the list and the reading view, and persists in the browser; the form,
 copy and `tel:` links keep the stored value. Search finds a number by its
 stored digits and by those of both formats, whichever the setting shows.
 
 ### Card dates preference
 
-Settings offers a checkbox at the end of Contact details, "Show creation and
+Settings offers a switch at the end of Contact details, "Show creation and
 modification dates", off by default. It shows or hides the dates line at the
 foot of the reading view (see Reading view, item 8) at once, and persists in
-the browser. Being a yes or no, it is a checkbox rather than a select: the box
-comes before its label on one row at every width, the whole row toggles it,
-and it is as tall as a select.
+the browser. Being a yes or no, it is a switch rather than a select: label on the
+left and switch on the right, on one row at every width. The whole row toggles
+it, and it is as tall as a select.
 
 ### Group format setting
 
-An "Address books" section (ADR 052) opens with a one-line hint: the
+A "Group format" section (ADR 052) opens with a one-line hint: the
 format Natel stores new groups in, to match the apps used with each book.
 Each book follows, its name in bold over its format in muted text:
 Automatic (the default, nothing stored), Group cards, or Categories on
-each contact. Its "Edit" button, named with the book for screen readers,
+each contact. Its "Change" button, named with the book for screen readers,
 opens the group format dialog (see Group format question) in its settings
 form: the title names the book, the intro is the question's, and an
 Automatic option comes first, saying Natel
@@ -317,21 +300,21 @@ options describe their format in general terms and the drawings show the
 sample name. The last line says a change applies to memberships added
 afterwards and converts nothing, since an existing group keeps its format.
 "Save" stores the choice, kept in this browser; Cancel, `Esc` or a click
-outside change nothing, and the focus goes back to the book's "Edit"
+outside change nothing, and the focus goes back to the book's "Change"
 button. Without a book, the section is absent.
 
 ### Settings sections
 
-Account, Display, Contact, Contact details, Address books, Keyboard shortcuts
+Account, Display, Contact, Contact details, Group format, Keyboard shortcuts
 and About and help are separate sections. Display holds language and
 appearance. Contact holds which name comes first ("Show first": first name or
 last name, the same preference as the list's sort toggle, which also orders
 the list) and the contact image shape. Contact details holds the phone number
-format, the label position and its preview, the map preference and the card
-dates preference.
-Preference labels sit above controls on phones and beside them from `sm`;
-changes apply without a save button, except Address books, saved from the
-group format dialog.
+format, the map preference and the card dates preference.
+Preference labels sit beside their control, 18rem wide, where the settings
+column has 32rem, and above it in a narrower one: on phones and in the detail
+pane of a small desktop window. A hint sits under its label. Changes apply
+without a save button, except the group format, saved from its dialog.
 
 ### Reading view, top to bottom
 1. Mobile only: a top bar, back left, "Edit" and "Manage" right. The back link names the selected book, so the page says which book it belongs to; with no book, it reads "Contacts".
@@ -340,7 +323,7 @@ group format dialog.
 4. Under it, muted: job title · organisation (the organisation is left out on an organisation's own card), then the nickname.
 5. Call (primary), Text and Email (secondary), for the first number and the first e-mail; absent when the card has neither.
 6. The sections the card has, and only those. A section's pencil opens the form on that section; on devices that hover, it shows on hover or focus, on touch it always shows.
-7. Rows show a type label, a value and its copy button. The label sits to the left or above according to the row preference. A birthday, and a website without a label, have no type. Long type labels wrap within their column. No copy button on a phone's touch screen: a long press on a link already offers to copy.
+7. Rows show a type label, a value and its copy button. The label sits to the left or above (see Reading view sections). A birthday, and a website without a label, have no type. Long type labels wrap within their column. No copy button on a phone's touch screen: a long press on a link already offers to copy.
    - Phones and e-mails are `tel:` and `mailto:` links. The primary number (first `TYPE=cell`, else the first number) is larger and bold.
    - Each address is one block, as on an envelope, each line only when the card has it; copying joins the lines with commas.
    - Each address links to a map search on its street, postal code and locality, region and country: a post office box or an extended line would only blur the search. A post office box alone has no link. The map is the one the settings choose (ADR 037); a web map opens in a new tab, the device's maps app (`geo:`) in place.
@@ -547,7 +530,7 @@ carry it. The one exception is the dialog overlay, which dims more in dark
 A book's pages sit under its own path, the last segment of its href (ADR 043): the list at `/contacts/<book>`, a contact at `/contacts/<book>/<id>`, a new contact at `/contacts/<book>/new`. A reload or a shared link opens the same book. Switching books opens the other book's list as a navigation of its own, so Back returns to the book before. `/contacts`, or a book the server no longer has, opens the selected book, else the first one.
 
 ### Pages outside a book
-The settings and the user guide, at `/settings` and `/settings/help`, belong to no book: beside them, the list shows the selected book, and switching books there changes the list and leaves the page open.
+The settings, at `/settings`, belong to no book: beside them, the list shows the selected book, and switching books there changes the list and leaves the page open.
 
 ### Signing in to a page
 Opening a page under `/contacts` or `/settings` while signed out goes to `/login?redirect=<that page>`, and signing in opens it. "Sign in again", after the session expired, does the same for the page it was on. Only a path under `/contacts` or `/settings` is followed; anything else opens the list.
@@ -556,7 +539,7 @@ Opening a page under `/contacts` or `/settings` while signed out goes to `/login
 
 Only in the demo build (ADR 025), so a visitor always knows nothing is saved. It has two books (ADR 027), so the book switcher and moving a contact have something to show.
 - Sign-in: a line above the form says any username and password work and nothing is saved; the privacy note under it says nothing typed leaves the browser.
-- Signed in: one reminder per screen. Under the header bar, a line on a grey band starts with the "Demo" mark and says nothing is saved. On phones, where a contact, a new contact, the settings or the user guide replace the header, the mark sits alone in the top bar instead.
+- Signed in: one reminder per screen. Under the header bar, a line on a grey band starts with the "Demo" mark and says nothing is saved. On phones, where a contact, a new contact or the settings replace the header, the mark sits alone in the top bar instead.
 
 ### Demo mark
 

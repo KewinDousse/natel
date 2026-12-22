@@ -59,8 +59,7 @@ function classify(
     writeFileSync(join(cwd, path), `${path}\n${edits}\n`);
   };
   git("init", "-q", "-b", "main");
-  for (const path of ["src/app.ts", "docs/user-guide.md", "docs/brand/mark.svg", "README.md"])
-    write(path);
+  for (const path of ["src/app.ts", "docs/brand/mark.svg", "README.md"]) write(path);
   git("add", ".");
   git("commit", "-qm", "Base");
   git("switch", "-qc", "topic");
@@ -85,7 +84,7 @@ describe("the documentation-only diff", () => {
     expect(
       classify((write) => {
         write("README.md");
-        write("docs/releasing.md");
+        write("docs/user-guide.md");
         write("docs/screenshots/list.png");
         write(".changes/note.json");
       }),
@@ -101,9 +100,8 @@ describe("the documentation-only diff", () => {
     ).toBe("code=true");
   });
 
-  // The app bundles the guide, and the demo build reads its preview image.
+  // The demo build reads its preview image.
   it("tests a change to a file under docs that the build reads", () => {
-    expect(classify((write) => write("docs/user-guide.md"))).toBe("code=true");
     expect(classify((write) => write("docs/brand/mark.svg"))).toBe("code=true");
   });
 
