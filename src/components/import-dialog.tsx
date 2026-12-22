@@ -124,11 +124,11 @@ export function ImportDialog({
       </div>
       {state.phase === "preview" && state.similar.length > 0 && (
         <div className="mt-4">
-          <h3 className="text-sm font-bold">{t("import_similar_title")}</h3>
+          <h3 className="text-sm font-semibold">{t("import_similar_title")}</h3>
           <ul className="mt-1 max-h-48 space-y-1 overflow-y-auto text-sm leading-snug">
             {state.similar.map(({ card, match }) => (
               <li key={card.position}>
-                <span className="font-bold">
+                <span className="font-semibold">
                   {card.name || t("import_card_n", { n: String(card.position) })}
                 </span>
                 <span className="text-muted-foreground">
@@ -138,7 +138,7 @@ export function ImportDialog({
               </li>
             ))}
           </ul>
-          <label className="mt-2 flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-bold hover:bg-muted">
+          <label className="mt-2 flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-semibold hover:bg-muted">
             <input
               type="checkbox"
               checked={skipSimilar}
@@ -165,7 +165,7 @@ export function ImportDialog({
             <button
               type="button"
               onClick={onCancel}
-              className={buttonClass({ variant: "outline" })}
+              className={buttonClass({ variant: "secondary" })}
             >
               {t("cancel")}
             </button>
@@ -195,11 +195,11 @@ function FailureList({ title, failures }: { title: string; failures: ImportFailu
   const { t } = useI18n();
   return (
     <div className="mt-4">
-      <h3 className="text-sm font-bold">{title}</h3>
+      <h3 className="text-sm font-semibold">{title}</h3>
       <ul className="mt-1 max-h-48 space-y-1 overflow-y-auto text-sm leading-snug">
         {failures.map((failure) => (
           <li key={failure.position}>
-            <span className="font-bold">
+            <span className="font-semibold">
               {failure.name || t("import_card_n", { n: String(failure.position) })}
             </span>
             <span className="text-muted-foreground"> · {t(REASON_KEYS[failure.reason])}</span>

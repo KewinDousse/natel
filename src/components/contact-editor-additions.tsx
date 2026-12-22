@@ -160,7 +160,7 @@ export function ContactEditorAdditions({ options }: { options: InformationOption
                   setOpen(false);
                   option.onClick();
                 }}
-                className="flex min-h-11 w-full items-center rounded-sm px-3 py-2 text-left text-sm font-bold hover:bg-muted focus:bg-muted focus:outline-none"
+                className="flex min-h-11 w-full items-center rounded-sm px-3 py-2 text-left text-sm font-semibold hover:bg-muted focus:bg-muted focus:outline-none"
               >
                 {t(option.label)}
               </button>

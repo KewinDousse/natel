@@ -63,7 +63,7 @@ export function ContactEditorPhoto({
                     input.value = "";
                     input.click();
                   }}
-                  className={buttonClass({ variant: "outline", size: "sm" }, "pl-2.5")}
+                  className={buttonClass({ variant: "secondary", size: "sm" }, "pl-2.5")}
                 >
                   <ImageIcon />
                   {t(photo.shown ? "photo_change" : "photo_add")}
@@ -84,7 +84,7 @@ export function ContactEditorPhoto({
               <button
                 type="button"
                 onClick={() => dispatch({ type: "SET_PHOTO", value: { kind: "removed" } })}
-                className={buttonClass({ variant: "outline", size: "sm" }, "pl-2.5")}
+                className={buttonClass({ variant: "secondary", size: "sm" }, "pl-2.5")}
               >
                 <TrashIcon className="size-4" />
                 {t("photo_remove")}
@@ -93,7 +93,7 @@ export function ContactEditorPhoto({
           </div>
         )}
       </div>
-      <span className="hidden h-10 items-center text-sm font-bold text-muted-foreground lg:inline-flex">
+      <span className="hidden h-10 items-center text-sm font-semibold text-muted-foreground lg:inline-flex">
         {isNew ? t("new_contact") : t("edit_label")}
       </span>
     </div>

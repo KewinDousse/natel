@@ -162,7 +162,7 @@ export function ConflictDialog({
                 onChange={() => setChosen(outcome)}
                 className="mt-[3px] size-[18px] accent-primary focus:outline-none"
               />
-              <span className="font-bold">{t(`conflict_${outcome}`)}</span>
+              <span className="font-semibold">{t(`conflict_${outcome}`)}</span>
               <span className="col-start-2 text-sm text-muted-foreground">
                 {offered ? t(`conflict_${outcome}_hint`) : refusal[outcome]}
               </span>
@@ -262,7 +262,7 @@ function ConflictValue({ side, lines, kept }: { side: string; lines: Line[]; kep
   return (
     <dd
       className={`flex min-w-0 gap-1 break-words ${
-        kept ? "font-bold text-foreground" : "pl-5 text-muted-foreground line-through"
+        kept ? "font-semibold text-foreground" : "pl-5 text-muted-foreground line-through"
       }`}
     >
       {kept && <CheckIcon className="mt-0.5 size-4 shrink-0" />}

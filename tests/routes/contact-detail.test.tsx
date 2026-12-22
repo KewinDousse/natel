@@ -341,12 +341,12 @@ describe("phones and action row", () => {
     expect(hrefs.filter((href) => /^(tel|sms|mailto):.*[?#]/.test(href ?? ""))).toEqual([]);
   });
 
-  it("marks the primary number (first TYPE=cell) text-xl font-bold, others not", async () => {
+  it("marks the primary number (first TYPE=cell) text-xl font-semibold, others not", async () => {
     await renderLoggedIn("/contacts/a/full");
 
     const primary = await screen.findByRole("link", { name: "079 000 00 01" });
     expect(primary.className).toContain("text-xl");
-    expect(primary.className).toContain("font-bold");
+    expect(primary.className).toContain("font-semibold");
     // The body text's step-down at lg would override text-xl and shrink it.
     expect(primary.className).not.toContain("lg:text-body");
 

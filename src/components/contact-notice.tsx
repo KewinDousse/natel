@@ -19,7 +19,7 @@ export function Notice({
         className,
       )}
     >
-      <p className="text-sm font-bold text-destructive">{title}</p>
+      <p className="text-sm font-semibold text-destructive">{title}</p>
       {children}
     </div>
   );

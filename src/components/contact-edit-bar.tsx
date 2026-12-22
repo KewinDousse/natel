@@ -79,7 +79,7 @@ export function ContactEditBar({
                   type="button"
                   onClick={onGroupOverwrite}
                   disabled={busy}
-                  className={buttonClass({ variant: "outline", size: "sm" })}
+                  className={buttonClass({ variant: "secondary", size: "sm" })}
                 >
                   {t("conflict_overwrite")}
                 </button>
@@ -109,7 +109,7 @@ export function ContactEditBar({
             onClick={onCancel}
             disabled={deleting}
             data-leaves-form
-            className={buttonClass({ variant: "outline" })}
+            className={buttonClass({ variant: "secondary" })}
           >
             {t("cancel")}
           </button>

@@ -275,7 +275,7 @@ function IncompleteBookWarning({
           aria-label={t("book_incomplete")}
           className="mx-2 mt-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm"
         >
-          <p className="tabular flex gap-2 font-bold">
+          <p className="tabular flex gap-2 font-semibold">
             <AlertIcon className="mt-0.5 size-4 text-warning" />
             {t(count === 1 ? "book_skipped_1" : "book_skipped_n", { n: String(count) })}
           </p>
@@ -292,7 +292,7 @@ function IncompleteBookWarning({
             onClick={() => {
               if (!retrying) onRetry();
             }}
-            className={buttonClass({ variant: "outline", size: "sm" }, "mt-2")}
+            className={buttonClass({ variant: "secondary", size: "sm" }, "mt-2")}
           >
             <RefreshIcon />
             {t(retrying ? "syncing" : "retry")}
@@ -332,6 +332,6 @@ function ListShell({
 
 /** The sort toggle's pills: small to look at, a full row high to tap. */
 const SORT_PILL = cn(
-  "relative rounded-full px-2 py-0.5 font-bold text-muted-foreground transition-colors after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] aria-pressed:bg-secondary aria-pressed:text-foreground",
+  "relative rounded-full px-2 py-0.5 font-medium text-muted-foreground transition-colors after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] aria-pressed:bg-secondary aria-pressed:text-foreground",
   FOCUS_RING,
 );

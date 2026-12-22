@@ -220,7 +220,7 @@ export function ContactEditor({
             <button
               type="button"
               onClick={onShowUnknown}
-              className="rounded-sm underline decoration-leader underline-offset-2 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-sm underline decoration-input underline-offset-2 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {unknownCount === 1
                 ? t("preserved_fields_1")

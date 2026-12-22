@@ -122,7 +122,7 @@ export function GroupFilter({ groups, noGroupCount, selected, onSelect }: GroupF
           tabIndex={index === focusedIndex ? 0 : -1}
           onMouseEnter={() => setFocusedIndex(index)}
           onClick={() => choose(choice)}
-          className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+          className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
         >
           <span className="truncate">{nameOf(choice)}</span>
           {checked ? (
@@ -165,7 +165,7 @@ export function GroupFilter({ groups, noGroupCount, selected, onSelect }: GroupF
             }
           }}
           className={cn(
-            "inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 text-sm font-bold transition-colors",
+            "inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors",
             FOCUS_RING,
             selected === null
               ? "text-muted-foreground hover:bg-muted hover:text-foreground"

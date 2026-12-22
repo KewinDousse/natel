@@ -225,7 +225,7 @@ export function PhotoCropDialog({
           <p id={hintId} className="mt-2 text-caption text-muted-foreground">
             {t("photo_frame_hint")}
           </p>
-          <label htmlFor={zoomId} className="mt-3 block text-sm font-bold">
+          <label htmlFor={zoomId} className="mt-3 block text-sm font-semibold">
             {t("photo_zoom")}
           </label>
           <input
@@ -254,7 +254,7 @@ export function PhotoCropDialog({
           type="button"
           onClick={onCancel}
           disabled={working}
-          className={buttonClass({ variant: "outline" })}
+          className={buttonClass({ variant: "secondary" })}
         >
           {t("cancel")}
         </button>

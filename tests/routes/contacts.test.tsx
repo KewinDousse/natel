@@ -736,7 +736,7 @@ describe("layout", () => {
     expect(main?.className).toContain(
       "lg:grid-cols-[minmax(26rem,clamp(34rem,100%_-_56rem,44rem))_1fr]",
     );
-    expect(document.querySelector("aside")?.className).toContain("lg:bg-muted");
+    expect(document.querySelector("aside")?.className).toContain("lg:bg-pane");
     expect(document.getElementById("app-header")?.className).toContain("lg:static");
 
     await user.click(row);

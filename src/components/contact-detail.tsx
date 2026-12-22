@@ -22,7 +22,7 @@ type ContactDetailPaneProps = {
 export function ContactDetailPane({ hasContact, children }: ContactDetailPaneProps) {
   return (
     <aside
-      className={cn("lg:min-h-0 lg:overflow-y-auto lg:bg-muted", !hasContact && "max-lg:hidden")}
+      className={cn("lg:min-h-0 lg:overflow-y-auto lg:bg-pane", !hasContact && "max-lg:hidden")}
     >
       {hasContact ? (
         children

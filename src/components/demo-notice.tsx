@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 // The one coloured sign of the demo, in the line and in the top bar alike.
 const MARK =
-  "shrink-0 rounded-full bg-brand-surface px-2 py-0.5 text-caption font-bold text-brand-surface-foreground";
+  "shrink-0 rounded-full bg-brand-surface px-2 py-0.5 text-caption font-semibold text-brand-surface-foreground";
 
 export function DemoMark({ className }: { className?: string }) {
   const { t } = useI18n();

@@ -80,14 +80,14 @@ export function SettingsPage() {
     <>
       <MobileTopBar label={t("settings")} />
       <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
-        <h1 className="font-display text-title-sm font-bold leading-none sm:text-title lg:text-person">
+        <h1 className="font-display text-title-sm font-bold leading-none sm:text-page">
           {t("settings")}
         </h1>
 
         <SettingsSection title={t("settings_account")}>
           {auth && (
             <p className="text-base lg:text-body">
-              {t("signed_in_as")} <b className="font-bold">{auth.username}</b>
+              {t("signed_in_as")} <b className="font-semibold">{auth.username}</b>
             </p>
           )}
           {/* Without the provider's sign-out page, the SSO proxy would sign the user straight back in. */}
@@ -95,7 +95,7 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className={buttonClass({ variant: "outline" }, "pl-3")}
+              className={buttonClass({ variant: "secondary" }, "pl-3")}
             >
               <LogoutIcon className="size-4" />
               {t("logout")}
@@ -188,7 +188,9 @@ export function SettingsPage() {
             </figcaption>
             <ReadingSection title={t("s_phones_1")} heading="h3">
               <ReadingRow label={t("t_cell")}>
-                <span className="tabular font-bold">{formatPhone(PREVIEW_PHONE, phoneFormat)}</span>
+                <span className="tabular font-semibold">
+                  {formatPhone(PREVIEW_PHONE, phoneFormat)}
+                </span>
               </ReadingRow>
             </ReadingSection>
           </figure>
@@ -210,7 +212,7 @@ export function SettingsPage() {
               ))}
             </NativeSelect>
           </Field>
-          <label className="flex min-h-12 cursor-pointer items-center gap-3 text-sm font-bold lg:min-h-11">
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 text-sm font-semibold lg:min-h-11">
             <input
               type="checkbox"
               checked={showCardDates}
@@ -228,7 +230,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={openShortcuts}
-            className={buttonClass({ variant: "outline" })}
+            className={buttonClass({ variant: "secondary" })}
           >
             {t("shortcuts_show")}
           </button>
@@ -249,7 +251,7 @@ export function SettingsPage() {
             <li>
               <Link
                 to="/settings/help"
-                className={`inline-flex min-h-10 items-center rounded-sm font-bold underline decoration-leader underline-offset-2 hover:decoration-foreground ${FOCUS_RING}`}
+                className={`inline-flex min-h-10 items-center rounded-sm font-semibold underline decoration-input underline-offset-2 hover:decoration-foreground ${FOCUS_RING}`}
               >
                 {t("help_guide")}
               </Link>
@@ -259,7 +261,7 @@ export function SettingsPage() {
                 href={BUG_REPORT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`inline-flex min-h-10 items-center rounded-sm font-bold underline decoration-leader underline-offset-2 hover:decoration-foreground ${FOCUS_RING}`}
+                className={`inline-flex min-h-10 items-center rounded-sm font-semibold underline decoration-input underline-offset-2 hover:decoration-foreground ${FOCUS_RING}`}
               >
                 {t("help_bug")}
               </a>
@@ -290,7 +292,7 @@ function BookFormats() {
         return (
           <div key={one.href} className="flex items-center justify-between gap-4">
             <span className="min-w-0">
-              <span className="block text-sm font-bold">{name}</span>
+              <span className="block text-sm font-semibold">{name}</span>
               <span className="block text-sm text-muted-foreground">
                 {t(`group_format_${formats[bookFormatKey(auth.username, one.href)] ?? "auto"}`)}
               </span>
@@ -299,7 +301,7 @@ function BookFormats() {
               type="button"
               aria-label={t("settings_books_edit", { book: name })}
               onClick={() => setEditing(one.href)}
-              className={buttonClass({ variant: "outline" })}
+              className={buttonClass({ variant: "secondary" })}
             >
               {t("edit")}
             </button>
@@ -332,7 +334,9 @@ function SettingsSection({
 }) {
   return (
     <section className={className}>
-      <h2 className="mt-10 mb-4 border-t pt-4 text-sm font-bold text-muted-foreground">{title}</h2>
+      <h2 className="mt-10 mb-4 border-t pt-4 text-sm font-semibold text-muted-foreground">
+        {title}
+      </h2>
       <div className="space-y-5">{children}</div>
     </section>
   );
@@ -341,7 +345,7 @@ function SettingsSection({
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] sm:items-center sm:gap-x-6 sm:space-y-0 [&>p]:sm:col-start-2">
-      <label htmlFor={id} className="block text-sm font-bold">
+      <label htmlFor={id} className="block text-sm font-semibold">
         {label}
       </label>
       {children}

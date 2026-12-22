@@ -24,7 +24,7 @@ Fonts come from Fontsource: no CDN, no Google Fonts URL, no remote images.
 1. **Directory grammar.** A contact row reads like a phone directory entry: the part the list sorts by in bold, the other after it, dotted leader, primary phone number right-aligned. The default sort is by first name (**Given** Family, ADR 026); by last name the row reads like a Swiss phone book, **Family** Given.
 2. **Red (`brand`) marks position, never action.** Allowed: wordmark, A–Z group letters, the 3px selection bar, the sign-in panel. Forbidden: buttons, links, error states, icons meaning "delete".
 3. **Primary action = ink pill.** Destructive actions use `destructive`, always with an icon and a text label.
-4. **Two typefaces, strict roles.** `font-display` (Big Shoulders 700) for the wordmark, the A–Z letters (group letters and rail), screen, state and dialog titles, and avatar initials; never for running text or labels. Everything else is `font-sans` (Work Sans 400/700, and 500 for the second part of a list name).
+4. **Two typefaces, strict roles.** `font-display` (Big Shoulders 700) for the wordmark, the A–Z letters (group letters and rail), screen, state and dialog titles, and avatar initials; never for running text or labels. Everything else is `font-sans` (Work Sans): 400 for text, 600 for what this document calls bold, titles, labels, menu items and the other buttons, 500 for secondary buttons, the address-book switcher, the group filter, the sort pills and the conflict table's field names. Only the contact's name on its page takes 700.
 5. **Numbers are tabular.** Phone numbers, dates, counts.
 6. **Nothing that sits on the page has a shadow.** Only floating layers: `shadow-float` (menus, popovers, toasts), `shadow-overlay` (dialogs, mobile sheets).
 7. **Contact images are round by default, with rounded squares available in settings.** No photo → initials in the display face, in the order the list sorts by (Aline Dessendre → "AD", by last name "DA"), on one of six tints drawn from the card's UID, so a person keeps theirs on every device, while the name is typed, and after a rename. The tints have no red or pink (marks and selection use them) and one lightness, so none stands out. An organisation-only card shows a building icon on the neutral avatar.
@@ -40,9 +40,10 @@ Sizes are tokens in `src/index.css` (`--text-*`), used as `text-<name>`; `cn` kn
 | `body` | 15 / 24px | Running text from `lg` (16px below, so iOS doesn't zoom) |
 | `name` | 17 / 24px | Names in the list, the page's main information |
 | `wordmark` | 32px / 1 | "Natel" in the header |
-| `title-sm` | 36px / 1 | Group letters; screen titles on phones |
-| `title` | 44px / 0.95 | Screen titles from `sm` |
-| `person` | 56px / 0.95 | Screen titles from `lg` |
+| `letter` | 30px / 1 | Group letters |
+| `title-sm` | 36px / 1 | Screen titles on phones |
+| `page` | 40px / 0.95 | Settings and guide titles from `sm` |
+| `title` | 44px / 0.95 | Sign-in titles from `sm` |
 
 Tailwind's own sizes, `text-sm` (14px) to `text-5xl`, cover the rest, apart from the sign-in's giant wordmark.
 
@@ -50,9 +51,9 @@ The list's hierarchy follows what people look for: the name first, then its numb
 
 ## Layout
 
-**Desktop (`lg`, ≥ 1024px):** full-height grid. Header bar, then the list pane (`26rem` to `34rem` up to 1440px, own scroll) beside the detail pane on `bg-muted` (own scroll, content at most `44rem` wide).
+**Desktop (`lg`, ≥ 1024px):** full-height grid. Header bar, then the list pane (`26rem` to `34rem` up to 1440px, own scroll) beside the detail pane on `bg-pane`, a shade off the list's white, or lighter than the list in dark (own scroll, content at most `44rem` wide).
 
-**Mobile (< 1024px):** page scroll. Sticky header: wordmark, address-book switcher, settings and the round "+" on one row down to 320px, then the search. No detail pane: opening a contact is a separate route.
+**Mobile (< 1024px):** page scroll. Sticky header: wordmark, address-book switcher, settings and the round "+" on one row down to 320px, then the search. No detail pane: opening a contact is a separate route, under a top bar on `bg-pane`.
 
 Sticky offsets use `--header-h`, never hardcoded pixels.
 
@@ -79,7 +80,7 @@ Once the selected book's cards are loaded, a single `.vcf` file dropped anywhere
 A two-column grid: the letter, sticky under the list toolbar, then the section's rows. The letter sits centred on its section's first row, never above it.
 
 ### Contact row
-- The name puts the part the list sorts by first, in bold, the other in medium weight so it stays legible; the full name is in `title`. A card with neither a name nor an organisation shows "Unnamed contact" in muted italic (the muted grey keeps 4.5:1; transparency wouldn't), on its page too.
+- The name puts the part the list sorts by first, in bold, the other in regular weight; the full name is in `title`. A card with neither a name nor an organisation shows "Unnamed contact" in muted italic (the muted grey keeps 4.5:1; transparency wouldn't), on its page too.
 - From `sm`, a dotted leader runs to the trailing value. On phones the value drops under the name and the leader hides: single-line rows truncate names too much there.
 - Trailing value priority: first `TEL` with `TYPE=cell` → first `TEL` → first `EMAIL` → `ORG`. A phone number is in ink from `sm` (muted under the name on phones), the others muted.
 - The current contact takes the selection background and the red selection bar.
@@ -141,7 +142,7 @@ Shown only when the book has a group (ADR 022: group cards and `CATEGORIES`). On
 - The filter ends when the book has no group left.
 
 ### Buttons
-`buttonClass({ variant, size })` gives every button and button-like link its classes. Variants: `primary` (the ink pill), `outline`, `destructive` (always icon + label), `ghost` (quiet; an icon-only one has a translated `aria-label`). Sizes `sm`, `md` (default), `lg`, `icon`, `icon-sm`.
+`buttonClass({ variant, size })` gives every button and button-like link its classes. Variants: `primary` (the ink pill), `secondary` (a grey pill without a border), `destructive` (always icon + label), `ghost` (quiet; an icon-only one has a translated `aria-label`). Sizes `sm`, `md` (default), `lg`, `icon`, `icon-sm`.
 
 Touch targets are ≥ 40px (44–48px on mobile forms). Every interactive element shows keyboard focus: `FOCUS_RING` by default, an inset ring on contact rows, the muted background on menu items.
 
@@ -211,7 +212,7 @@ new version available". The dot goes away once the settings have shown that
 release, and comes back only for a later one. Nothing else in the list announces it.
 
 In the settings' "About and help", the release has a block with a border, without a
-shadow, in `bg-muted` on phones and in `bg-background` on the desktop's muted pane:
+shadow, in `bg-muted` on phones and in `bg-background` on the desktop's pane:
 "Natel X is available." in bold, a link opening the release notes in another tab
 and an "Ignore this version" button. Ignoring stores only the version in this browser and
 focuses the line that replaces the block, which links to the latest known release.
@@ -221,7 +222,7 @@ status. A check never prevents contact use or asks for a reload.
 
 ### Manual update check
 
-An outline "Check for updates" button follows the release status in About and
+A secondary "Check for updates" button follows the release status in About and
 help, hidden when checks are disabled and in the demo. It keeps focus while
 checking, with `aria-disabled`; a polite status region announces the result or error.
 
@@ -337,7 +338,7 @@ group format dialog.
 2. Photo, initials, or the building icon. Desktop: the "Edit" and "Manage" pills top right.
 3. The name, in the text face and in ink, in the order the list sorts by. It is the page's identity: no part of it is muted.
 4. Under it, muted: job title · organisation (the organisation is left out on an organisation's own card), then the nickname.
-5. Call (primary), Text and Email (outline), for the first number and the first e-mail; absent when the card has neither.
+5. Call (primary), Text and Email (secondary), for the first number and the first e-mail; absent when the card has neither.
 6. The sections the card has, and only those. A section's pencil opens the form on that section; on devices that hover, it shows on hover or focus, on touch it always shows.
 7. Rows show a type label, a value and its copy button. The label sits to the left or above according to the row preference. A birthday, and a website without a label, have no type. Long type labels wrap within their column. No copy button on a phone's touch screen: a long press on a link already offers to copy.
    - Phones and e-mails are `tel:` and `mailto:` links. The primary number (first `TYPE=cell`, else the first number) is larger and bold.
@@ -354,7 +355,7 @@ Dotted leaders are used in the list only: they need right-aligned values.
 ### Edit and Manage on the reading view
 
 An existing contact's reading view has two commands, side by side: "Edit",
-then "Manage", which opens the menu of Contact management. Both are outline
+then "Manage", which opens the menu of Contact management. Both are secondary
 pills, on desktop and in the phone's top bar, so Call stays the reading
 view's only ink pill. "Manage" carries a chevron. A new contact has no
 "Manage".
@@ -377,7 +378,7 @@ view's only ink pill. "Manage" carries a chevron. A new contact has no
 On the contact page and its form, primary actions keep the ink pill. Field
 additions use a plus icon and text, without a border or fill, with a 44px target;
 "Add information" also has a chevron. Group chips are small rounded rectangles
-with medium-weight text, and the group-entry field uses the usual 44px field.
+with regular text, and the group-entry field uses the usual 44px field.
 In the Manage menu, Delete uses destructive text and a trash icon without
 a filled pill; its confirmation dialog keeps the destructive button.
 
@@ -493,8 +494,8 @@ asking, and the next save asks.
 - Categories is preselected for a book with categories and no group cards,
   Group cards otherwise. When the cards read hold groups in one format
   only, the preselected option also carries a "Recommended" badge: a
-  filled `secondary` pill in bold `caption` after its name, a look no
-  button uses, inside its label so screen readers read it. A mixed book,
+  pill with an `input` border and no fill, in bold `caption` after its
+  name, a look no button uses, inside its label so screen readers read it. A mixed book,
   or one with no group, gets none.
 - A last line says the choice is kept in this browser and
   can be changed in settings.

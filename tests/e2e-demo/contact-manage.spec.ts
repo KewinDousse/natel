@@ -11,7 +11,7 @@ async function openLux(page: Page) {
   return visible(page, "Manage");
 }
 
-test("puts Edit and Manage side by side as outline pills, Call staying the only ink pill", async ({
+test("puts Edit and Manage side by side as grey pills, Call staying the only ink pill", async ({
   page,
 }) => {
   const manage = await openLux(page);

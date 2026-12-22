@@ -57,7 +57,7 @@ export function SectionFrame({ letter, children }: { letter: string; children: R
       id={`g-${letter}`}
       className="grid scroll-mt-[calc(var(--header-h)+var(--list-toolbar-h)+0.125rem)] grid-cols-[2.75rem_1fr] border-t py-2 sm:grid-cols-[3rem_1fr] lg:scroll-mt-0"
     >
-      <h2 className="sticky top-[calc(var(--header-h)+var(--list-toolbar-h))] self-start pl-2 pt-4 font-display text-title-sm font-bold leading-[0.8] text-brand sm:pt-3.5 lg:top-[calc(var(--list-toolbar-h)+0.5rem)]">
+      <h2 className="sticky top-[calc(var(--header-h)+var(--list-toolbar-h))] self-start pl-2 pt-4 font-display text-letter font-bold leading-[0.8] text-brand sm:pt-3.5 lg:top-[calc(var(--list-toolbar-h)+0.5rem)]">
         {letter}
       </h2>
       {children}
@@ -120,13 +120,13 @@ function ContactRowContent({
     <span className="italic text-muted-foreground">{t("contact_unnamed")}</span>
   ) : (
     <>
-      <b className="font-bold">
+      <b className="font-semibold">
         <Marked value={lead} query={query} />
       </b>
       {rest && (
         <>
           {" "}
-          <span className="font-medium">
+          <span>
             <Marked value={rest} query={query} />
           </span>
         </>

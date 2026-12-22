@@ -14,7 +14,7 @@ import { ArrowRightIcon, ChevronDownIcon, DownloadIcon, SpinnerIcon, TrashIcon }
 const ITEMS = '[role="menuitem"]';
 
 const ITEM_CLASS =
-  "flex min-h-11 w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-bold transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
+  "flex min-h-11 w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-semibold transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
 
 export function ContactManageMenu({
   onExport,
@@ -105,11 +105,11 @@ export function ContactManageMenu({
           }
         }}
         className={buttonClass(
-          { variant: "outline", size },
+          { variant: "secondary", size },
           cn(
-            "gap-1 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-background",
+            "gap-1 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-secondary",
             // The small pill sits on the phone's top bar.
-            size === "sm" ? "pl-3.5 pr-2.5 focus-visible:ring-offset-muted" : "pr-3",
+            size === "sm" ? "pl-3.5 pr-2.5 focus-visible:ring-offset-pane" : "pr-3",
           ),
         )}
       >

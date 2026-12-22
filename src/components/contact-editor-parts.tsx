@@ -13,7 +13,7 @@ export function Field({ label, children }: { label: string; children: (id: strin
   const id = useId();
   return (
     <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-sm font-bold">
+      <label htmlFor={id} className="block text-sm font-semibold">
         {label}
       </label>
       {children(id)}
@@ -127,7 +127,7 @@ export function GroupsEditor({
       {names.map((name) => (
         <li
           key={name}
-          className="inline-flex h-8 items-center gap-1 rounded-md bg-secondary pl-3 pr-1 text-sm font-medium text-secondary-foreground"
+          className="inline-flex h-8 items-center gap-1 rounded-md bg-secondary pl-3 pr-1 text-sm text-secondary-foreground"
         >
           {name}
           <button

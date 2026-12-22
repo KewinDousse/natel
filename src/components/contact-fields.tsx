@@ -148,7 +148,7 @@ export function Section({
   return (
     <section id={id} className={cn("group/section border-t pt-1", className)}>
       <div className="flex h-10 items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-bold">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
           <span aria-hidden="true" className="text-muted-foreground">
             {icon}
           </span>
@@ -234,7 +234,7 @@ export function AddFieldButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex h-11 items-center gap-1.5 rounded-md -ml-2.5 pl-2.5 pr-3 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        "inline-flex h-11 items-center gap-1.5 rounded-md -ml-2.5 pl-2.5 pr-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
         FOCUS_RING,
         className,
       )}

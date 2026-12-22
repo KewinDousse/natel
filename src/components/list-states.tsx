@@ -58,7 +58,7 @@ export function EmptyBook({ onImport }: { onImport?: (file: File) => void }) {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className={buttonClass({ variant: "outline" }, "pl-3")}
+            className={buttonClass({ variant: "secondary" }, "pl-3")}
           >
             <UploadIcon />
             {t("import_vcf")}

@@ -51,7 +51,7 @@ export function ContactManageNotice({
           <button
             type="button"
             onClick={onClose}
-            className={buttonClass({ variant: "outline", size: "sm" })}
+            className={buttonClass({ variant: "secondary", size: "sm" })}
           >
             {t("close")}
           </button>

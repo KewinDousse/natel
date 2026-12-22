@@ -16,7 +16,7 @@ export function UserGuideContent({ headingRef }: { headingRef?: Ref<HTMLHeadingE
               key={block.offset}
               ref={headingRef}
               tabIndex={-1}
-              className="font-display text-title-sm font-bold leading-none outline-none sm:text-title lg:text-person"
+              className="font-display text-title-sm font-bold leading-none outline-none sm:text-page"
             >
               {content}
             </h1>
@@ -24,7 +24,7 @@ export function UserGuideContent({ headingRef }: { headingRef?: Ref<HTMLHeadingE
         }
         if (block.kind === "heading") {
           return (
-            <h2 key={block.offset} className="mb-4 mt-8 border-t pt-4 text-base font-bold">
+            <h2 key={block.offset} className="mb-4 mt-8 border-t pt-4 text-base font-semibold">
               {content}
             </h2>
           );
@@ -54,7 +54,7 @@ function inline(token: GuideInline) {
           href={token.href}
           target="_blank"
           rel="noopener noreferrer"
-          className={`inline-flex min-h-10 items-center rounded-sm font-bold underline decoration-leader underline-offset-2 hover:decoration-foreground ${FOCUS_RING}`}
+          className={`inline-flex min-h-10 items-center rounded-sm font-semibold underline decoration-input underline-offset-2 hover:decoration-foreground ${FOCUS_RING}`}
         >
           {token.text}
         </a>

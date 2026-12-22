@@ -112,7 +112,7 @@ export function LoginForm({ next }: { next: string }) {
         >
           <AlertIcon className="mt-px size-5" />
           <p className="leading-snug">
-            <span className="font-bold">{formError.title}</span>{" "}
+            <span className="font-semibold">{formError.title}</span>{" "}
             {formError.body && <span className="text-foreground">{formError.body}</span>}
           </p>
         </div>
@@ -125,7 +125,7 @@ export function LoginForm({ next }: { next: string }) {
       */}
       <form method="post" className="mt-7 space-y-5" onSubmit={handleSubmit} noValidate>
         <div className="space-y-1.5">
-          <label htmlFor="user" className="block text-sm font-bold">
+          <label htmlFor="user" className="block text-sm font-semibold">
             {t("user")}
           </label>
           <input
@@ -158,7 +158,7 @@ export function LoginForm({ next }: { next: string }) {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="pass" className="block text-sm font-bold">
+          <label htmlFor="pass" className="block text-sm font-semibold">
             {t("pass")}
           </label>
           <div className="relative">
@@ -230,7 +230,7 @@ export function LoginForm({ next }: { next: string }) {
         <a
           href="https://github.com/KewinDousse/natel"
           className={cn(
-            "rounded-sm font-bold text-foreground underline decoration-leader underline-offset-2 hover:decoration-foreground",
+            "rounded-sm font-semibold text-foreground underline decoration-input underline-offset-2 hover:decoration-foreground",
             FOCUS_RING,
           )}
         >

@@ -72,7 +72,7 @@ export function MoveDialog({
         {books.map((book, index) => (
           <label
             key={book.href}
-            className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-bold hover:bg-muted"
+            className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-semibold hover:bg-muted"
           >
             <input
               ref={index === 0 ? firstRef : undefined}
@@ -96,7 +96,7 @@ export function MoveDialog({
           type="button"
           onClick={onCancel}
           disabled={running}
-          className={buttonClass({ variant: "outline" })}
+          className={buttonClass({ variant: "secondary" })}
         >
           {t("cancel")}
         </button>
