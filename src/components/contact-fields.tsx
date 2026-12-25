@@ -148,7 +148,7 @@ export function Section({
   return (
     <section id={id} className={cn("group/section border-t pt-1", className)}>
       <div className="flex h-10 items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <h2 className="flex items-center gap-2 text-body font-semibold">
           <span aria-hidden="true" className="text-muted-foreground">
             {icon}
           </span>

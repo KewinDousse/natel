@@ -205,7 +205,7 @@ export function SettingsPage() {
           <div className="flex items-center">
             <label
               htmlFor="setting-card-dates"
-              className="flex min-h-12 flex-1 cursor-pointer items-center pr-6 text-sm font-semibold lg:min-h-11"
+              className="flex min-h-12 flex-1 cursor-pointer items-center pr-6 text-sm lg:min-h-11"
             >
               {t("card_dates_setting")}
             </label>
@@ -285,7 +285,7 @@ function BookFormats() {
         return (
           <div key={one.href} className="flex items-center justify-between gap-4">
             <span className="min-w-0">
-              <span className="block text-sm font-semibold">{name}</span>
+              <span className="block text-sm">{name}</span>
               <span className="block text-sm text-muted-foreground">
                 {t(`group_format_${formats[bookFormatKey(auth.username, one.href)] ?? "auto"}`)}
               </span>
@@ -327,9 +327,7 @@ function SettingsSection({
 }) {
   return (
     <section className={className}>
-      <h2 className="mt-10 mb-4 border-t pt-4 text-sm font-semibold text-muted-foreground">
-        {title}
-      </h2>
+      <h2 className="mt-10 mb-4 border-t pt-4 text-body font-semibold">{title}</h2>
       <div className="space-y-5">{children}</div>
     </section>
   );
@@ -352,7 +350,7 @@ function Field({
     <div className="@container">
       <div className="space-y-1.5 @lg:grid @lg:grid-cols-[minmax(0,1fr)_18rem] @lg:items-start @lg:gap-x-6 @lg:space-y-0">
         <div className="@lg:pt-3">
-          <label htmlFor={id} className="block text-sm font-semibold">
+          <label htmlFor={id} className="block text-sm">
             {label}
           </label>
           {hint && (

@@ -37,7 +37,7 @@ Sizes are tokens in `src/index.css` (`--text-*`), used as `text-<name>`; `cn` kn
 |---|---|---|
 | `caption` | 12 / 16px | Counts, hints, kbd |
 | `small` | 13 / 18px | Sign-in tabs |
-| `body` | 15 / 24px | Running text from `lg` (16px below, so iOS doesn't zoom) |
+| `body` | 15 / 24px | Running text from `lg` (16px below, so iOS doesn't zoom), and section titles at every width |
 | `name` | 17 / 24px | Names in the list, the page's main information |
 | `wordmark` | 32px / 1 | "Natel" in the header |
 | `letter` | 30px / 1 | Group letters |
@@ -183,7 +183,7 @@ Why read first: people mostly look up, call and copy. Numbers must stay `tel:` l
 The page root is `<article data-mode="view|edit">` with a visually hidden `<h1>`. The tab title is the card's `FN` followed by " · Natel". Both states share one column and `src/components/contact-fields.tsx`: sections, type labels and menus, the row buttons.
 
 ### Settings
-`/settings` (ADR 019): in the detail pane on desktop, its own screen with the contact page's top bar on phones. Sections open like the contact page's:
+`/settings` (ADR 019): in the detail pane on desktop, its own screen with the contact page's top bar on phones. Sections open like the contact page's, and row labels are in regular weight (see Section titles):
 - Account: who is signed in, and sign-out. When the server doesn't confirm the sign-out, the user stays signed in and a toast says so.
 - Display: language and appearance (system, light, dark). A change applies at once; there is no save button.
 - Contact: which name comes first, and the contact image shape.
@@ -265,6 +265,12 @@ takes the focus; on touch it has the usual muted colour. Birthday, groups and
 note form a separate area. Row labels such as Mobile and Work sit above their
 value below `xl` and to its left from `xl` (ADR 075).
 
+### Section titles
+
+The reading view, the form and the settings share one style: ink, 600, 15px. The
+form alone adds an icon before the title. In the settings, row labels take 400, so
+the titles stand out.
+
 ### Blank phone and e-mail lines
 
 A blank line the card holds is kept on save, and shows neither in the reading
@@ -305,7 +311,7 @@ it, and it is as tall as a select.
 
 A "Group format" section (ADR 052) opens with a one-line hint: the
 format Natel stores new groups in, to match the apps used with each book.
-Each book follows, its name in bold over its format in muted text:
+Each book follows, its name over its format in muted text:
 Automatic (the default, nothing stored), Group cards, or Categories on
 each contact. Its "Change" button, named with the book for screen readers,
 opens the group format dialog (see Group format question) in its settings
