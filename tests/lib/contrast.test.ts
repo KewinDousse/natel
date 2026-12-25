@@ -2,6 +2,7 @@
  * WCAG 2.2 AA contrast of the colour tokens in src/index.css, light and dark,
  * read from the hex each token carries in its comment. Text needs 4.5:1;
  * large text (A–Z letters) and non-text UI (field borders, focus ring) 3:1.
+ * Grey buttons are checked apart, on their OKLCH lightness.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -101,5 +102,28 @@ describe.each([
     expect(a, fore).toBeDefined();
     expect(b, back).toBeDefined();
     expect(contrast(a ?? "", b ?? "")).toBeGreaterThanOrEqual(minimum);
+  });
+});
+
+/**
+ * WCAG sets no minimum between a button's fill and the page. Without an
+ * outline, the gap in OKLCH lightness is what makes a grey button stand out.
+ */
+describe.each([":root", ':root[data-theme="dark"]'])("grey buttons in %s", (selector) => {
+  const start = css.indexOf(`${selector} {`);
+  const block = css.slice(start, css.indexOf("\n}", start));
+  const lightness = (name: string) => {
+    const value = new RegExp(`--${name}: oklch\\(([\\d.]+) `).exec(block)?.[1];
+    expect(value, name).toBeDefined();
+    return Number(value);
+  };
+  const gap = (a: string, b: string) => Math.abs(lightness(a) - lightness(b));
+
+  it.each(["background", "pane", "card"])("stand out from the %s", (page) => {
+    expect(gap("secondary", page)).toBeGreaterThanOrEqual(0.05);
+  });
+
+  it("change visibly on hover", () => {
+    expect(gap("secondary-hover", "secondary")).toBeGreaterThanOrEqual(0.03);
   });
 });

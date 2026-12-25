@@ -620,6 +620,7 @@ The shortcuts dialog shows `⌘` on Apple devices and `Ctrl` elsewhere, and on p
 
 ## Accessibility checklist
 - Text contrast ≥ 4.5:1; the large A–Z letters, input borders and the focus ring ≥ 3:1, in light and dark (checked by `tests/lib/contrast.test.ts`).
+- A grey button has no outline, so its fill differs from `background`, `pane` and `card` by at least 0.05 in OKLCH lightness, in light and dark (same test).
 - Every screen and dialog passes axe (WCAG 2.1 A and AA, plus best practices) in light and dark, on desktop and phone (`tests/e2e/a11y.spec.ts`); the states it can't reach against a test server, no address book and an import in progress or failing, are not checked. The empty detail pane's wordmark is a logotype, which WCAG 1.4.3 exempts from contrast: it carries `data-logotype` and the check skips it.
 - The `hidden` attribute always wins over display utilities (base layer rule): use it instead of toggling classes.
 - List = `<nav aria-label>` + `<ul role="list">`; the current contact has `aria-current`.

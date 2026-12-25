@@ -37,8 +37,8 @@
   --brand-foreground: oklch(1 0 0); /* #FFFFFF */
   --brand-surface: oklch(0.569 0.213 29); /* #D8261D */
   --brand-surface-foreground: oklch(1 0 0); /* #FFFFFF */
-  --secondary: oklch(0.946 0 0); /* #EDEDEC */
-  --secondary-hover: oklch(0.903 0.003 106.5); /* #DFDFDD */
+  --secondary: oklch(0.918 0.003 106.5); /* #E4E4E2 */
+  --secondary-hover: oklch(0.882 0.003 106.5); /* #D8D8D6 */
   --secondary-foreground: oklch(0.21 0.008 274.5); /* #17181C */
   --muted: oklch(0.967 0 0); /* #F4F4F3 */
   --muted-foreground: oklch(0.493 0.011 273.2); /* #5F6168 */
