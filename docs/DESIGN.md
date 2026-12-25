@@ -241,19 +241,29 @@ The form groups values in this order: phones, e-mails, addresses, birthday, grou
 
 The avatar and the name, organisation and nickname sit side by side at every
 width. Photos, initials and the organisation icon are 96px below `sm` and 112px
-from `sm`, as in the form, using the chosen contact image shape. Names and
-subtitles wrap without truncation. The desktop Edit action stays at the top right.
+from `sm`, as in the form, using the chosen contact image shape. From `lg`, when
+the page's content is at least 32rem wide, they grow to 149px, so beside a
+one-line name the image's top is level with "Edit"; narrower, long names need
+the room. The form's photo stays at 112px. The image is always centred
+vertically on the name alone, however many lines it takes; the organisation and
+nickname extend below. The room kept above a one-line name for the image stays
+above a longer one. Names and subtitles wrap without
+truncation. From `lg`, "Edit" and "Manage" sit on the right, above the name, which
+keeps the full width.
 
 ### Reading view sections
 
 Below `xl`, section titles sit above the rows, without icons and with light
-rules, and a section's edit action sits on its title row: the list's fixed width
-leaves the pane too narrow for a title column and a whole phone number. From
-`xl`, section titles sit in a left column, on the baseline of their first line
-(the row label when labels sit above), copy and edit share a vertical centre, and
-a section's edit action accompanies its first value. Birthday, groups and note
-form a separate area. Row labels such as Mobile and Work sit above their value
-below `xl` and to its left from `xl` (ADR 075).
+rules: the list's fixed width leaves the pane too narrow for a title column and
+a whole phone number. From `xl`, section titles sit in a left column, on the
+baseline of their first line. Row actions are grouped at the right: copy at
+the edge of the pane's content and, from `xl`, the section's edit action just
+before it on the first row, or at the edge, level with the first line, when the
+row has nothing to copy. Below `xl`, the edit action ends the title's row,
+above copy. Copy is drawn in the `input` colour until its row is pointed at or it
+takes the focus; on touch it has the usual muted colour. Birthday, groups and
+note form a separate area. Row labels such as Mobile and Work sit above their
+value below `xl` and to its left from `xl` (ADR 075).
 
 ### Blank phone and e-mail lines
 
@@ -324,14 +334,15 @@ without a save button, except the group format, saved from its dialog.
 
 ### Reading view, top to bottom
 1. Mobile only: a top bar, back left, "Edit" and "Manage" right. The back link names the selected book, so the page says which book it belongs to; with no book, it reads "Contacts".
-2. Photo, initials, or the building icon. Desktop: the "Edit" and "Manage" pills top right.
+2. Photo, initials, or the building icon. Desktop: the "Edit" pill and the "Manage" button above the name, at the right.
 3. The name, in the text face and in ink, in the order the list sorts by. It is the page's identity: no part of it is muted.
 4. Under it, muted: job title · organisation (the organisation is left out on an organisation's own card), then the nickname.
 5. Call (primary), Text and Email (secondary), for the first number and the first e-mail; absent when the card has neither.
 6. The sections the card has, and only those. A section's pencil opens the form on that section; on devices that hover, it shows on hover or focus, on touch it always shows.
 7. Rows show a type label, a value and its copy button. The label sits to the left or above (see Reading view sections). A birthday, and a website without a label, have no type. Long type labels wrap within their column. No copy button on a phone's touch screen: a long press on a link already offers to copy.
+   - E-mails and websites wrap instead of being cut.
    - Phones and e-mails are `tel:` and `mailto:` links. The primary number (first `TYPE=cell`, else the first number) is larger and bold.
-   - Each address is one block, as on an envelope, each line only when the card has it; copying joins the lines with commas.
+   - Each address is one block, as on an envelope, each line only when the card has it, the region after the locality ("10001 New York, NY"); copying joins the lines with commas.
    - Each address links to a map search on its street, postal code and locality, region and country: a post office box or an extended line would only blur the search. A post office box alone has no link. The map is the one the settings choose (ADR 037); a web map opens in a new tab, the device's maps app (`geo:`) in place.
    - A website is a link only for `http(s)`: another scheme could open a local application.
    - A birthday with a day, a month and a year is followed by the age, muted, from 1 to 130: past that, the year is a placeholder.
@@ -344,10 +355,10 @@ Dotted leaders are used in the list only: they need right-aligned values.
 ### Edit and Manage on the reading view
 
 An existing contact's reading view has two commands, side by side: "Edit",
-then "Manage", which opens the menu of Contact management. Both are secondary
-pills, on desktop and in the phone's top bar, so Call stays the reading
-view's only ink pill. "Manage" carries a chevron. A new contact has no
-"Manage".
+then "Manage", which opens the menu of Contact management. Both use the
+secondary grey, on desktop and in the phone's top bar, so Call stays the reading
+view's only ink pill. "Manage" is a round button with three vertical dots; its
+name is in the tooltip and for screen readers. A new contact has no "Manage".
 
 ### Form, top to bottom
 1. Mobile only: the top bar, back left.

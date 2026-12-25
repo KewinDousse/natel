@@ -11,7 +11,7 @@ async function openLux(page: Page) {
   return visible(page, "Manage");
 }
 
-test("puts Edit and Manage side by side as grey pills, Call staying the only ink pill", async ({
+test("puts Edit and a three-dot Manage side by side in grey, Call staying the only ink pill", async ({
   page,
 }) => {
   const manage = await openLux(page);
@@ -23,6 +23,8 @@ test("puts Edit and Manage side by side as grey pills, Call staying the only ink
   expect(Math.abs(editBox.y - manageBox.y)).toBeLessThan(2);
   expect(manageBox.x).toBeGreaterThan(editBox.x + editBox.width);
   expect(manageBox.x + manageBox.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  await expect(manage).toHaveText("");
+  expect(manageBox.width).toBe(manageBox.height);
 
   const fill = (name: string | RegExp, role: "button" | "link" = "button") =>
     page

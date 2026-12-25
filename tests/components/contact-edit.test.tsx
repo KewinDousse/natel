@@ -338,6 +338,10 @@ describe("edit mode — add/remove fields", () => {
     const { article } = await renderEditView("minimal");
     const user = userEvent.setup();
     await user.click(within(article).getByText("Ajouter un téléphone"));
+    // The added field takes the focus a frame later.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(article.querySelector('input[type="tel"]')),
+    );
     await user.type(within(article).getByLabelText("Prénom"), "e");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1));

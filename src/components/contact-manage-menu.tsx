@@ -1,5 +1,5 @@
 /**
- * ContactManageMenu — the reading view's "Manage" pill and its menu
+ * ContactManageMenu — the reading view's "Manage" button, three dots, and its menu
  * (DESIGN.md "Contact management"): export, move and delete. A plain menu
  * button like the book switcher: Escape closes and gives the focus back to
  * the trigger, arrow keys move between items, a press outside closes.
@@ -9,7 +9,7 @@ import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } f
 import { useI18n } from "@/i18n/react";
 import { cn } from "@/lib/utils";
 import { buttonClass } from "./ui/button";
-import { ArrowRightIcon, ChevronDownIcon, DownloadIcon, SpinnerIcon, TrashIcon } from "./ui/icons";
+import { ArrowRightIcon, DownloadIcon, MoreIcon, SpinnerIcon, TrashIcon } from "./ui/icons";
 
 const ITEMS = '[role="menuitem"]';
 
@@ -90,6 +90,8 @@ export function ContactManageMenu({
       <button
         ref={triggerRef}
         type="button"
+        aria-label={t("manage_contact")}
+        title={t("manage_contact")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -105,20 +107,15 @@ export function ContactManageMenu({
           }
         }}
         className={buttonClass(
-          { variant: "secondary", size },
+          { variant: "secondary", size: size === "sm" ? "icon-sm" : "icon" },
           cn(
-            "gap-1 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-secondary",
-            // The small pill sits on the phone's top bar.
-            size === "sm" ? "pl-3.5 pr-2.5 focus-visible:ring-offset-pane" : "pr-3",
+            "aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-secondary",
+            // The small button sits on the phone's top bar.
+            size === "sm" && "focus-visible:ring-offset-pane",
           ),
         )}
       >
-        {t("manage_contact")}
-        {running ? (
-          <SpinnerIcon className="size-4" />
-        ) : (
-          <ChevronDownIcon className={cn("size-4 transition-transform", open && "rotate-180")} />
-        )}
+        {running ? <SpinnerIcon className="size-4" /> : <MoreIcon className="size-5" />}
       </button>
       {open && (
         <div

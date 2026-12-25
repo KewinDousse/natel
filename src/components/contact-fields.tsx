@@ -191,6 +191,7 @@ export function SectionEditButton({
   );
 }
 
+/** Pale until the row or the button is pointed at, or focused; touch has no hover to darken it. */
 export function CopyButton({ label, onCopy }: { label: string; onCopy: () => void }) {
   return (
     <button
@@ -198,7 +199,10 @@ export function CopyButton({ label, onCopy }: { label: string; onCopy: () => voi
       aria-label={label}
       title={label}
       onClick={onCopy}
-      className={buttonClass({ variant: "ghost", size: "icon-sm" })}
+      className={buttonClass(
+        { variant: "ghost", size: "icon-sm" },
+        "[@media(hover:hover)]:text-input [@media(hover:hover)]:group-hover/row:text-foreground [@media(hover:hover)]:focus-visible:text-foreground",
+      )}
     >
       <CopyIcon />
     </button>

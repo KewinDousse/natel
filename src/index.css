@@ -261,6 +261,34 @@
   background-position: left center;
 }
 
+/* The contact page's photo, name and commands. The photo is centred on the name
+   alone: it takes no height of its own, and the rows around the name keep room
+   for the half that overflows a one-line name. */
+@utility contact-identity {
+  --photo: 6rem;
+  --initials: var(--text-5xl);
+  --name-line: calc(var(--text-3xl) * var(--leading-tight));
+  --overflow: calc((var(--photo) - var(--name-line)) / 2);
+  /* A button and the gap under it. */
+  --commands: calc(--spacing(10) + --spacing(3));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(var(--overflow), auto) auto minmax(var(--overflow), auto);
+  column-gap: --spacing(4);
+  @variant sm {
+    --photo: 7rem;
+    --name-line: calc(var(--text-4xl) * var(--leading-tight));
+  }
+  /* Where the pane has room, the commands' row fits above and below a one-line
+     name, so the photo's top is level with the commands. */
+  @variant lg {
+    @variant @lg {
+      --photo: calc(var(--name-line) + 2 * var(--commands));
+      --initials: var(--text-6xl);
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

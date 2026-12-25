@@ -82,39 +82,10 @@ export function ContactView({
   const age = birthday ? ageOf(birthday, new Date()) : null;
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] px-5 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
+    <div className="@container mx-auto w-full max-w-[44rem] px-5 pb-16 pt-4 sm:px-8 sm:pt-6 lg:px-10 lg:pt-10 xl:px-14">
       {notice}
-      <div className="flex items-start justify-between gap-4">
-        <div data-contact-identity className="flex min-w-0 flex-1 items-center gap-4">
-          <PhotoAvatar
-            contact={contact}
-            className="size-24 rounded-xl sm:size-28"
-            fallback={
-              orgCard ? (
-                <BuildingAvatar className="size-24 rounded-xl sm:size-28" />
-              ) : (
-                <InitialsAvatar
-                  family={parts.family}
-                  given={parts.given}
-                  seed={contact.uid || contact.href}
-                  className="size-24 rounded-xl text-5xl sm:size-28"
-                />
-              )
-            }
-          />
-          <div className="min-w-0 break-words">
-            <ContactName contact={contact} unnamed={isUnnamed(contact)} />
-            {subtitle && (
-              <p className="mt-2 text-base text-muted-foreground lg:text-body">{subtitle}</p>
-            )}
-            {nickname && (
-              <p className="mt-1 text-base text-muted-foreground lg:text-body">
-                {t("nickname_quoted", { nickname })}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="hidden shrink-0 items-center gap-2 lg:flex">
+      <div data-contact-identity className="contact-identity">
+        <div className="col-span-2 row-start-1 hidden h-(--commands) items-start gap-2 justify-self-end lg:flex">
           <button
             type="button"
             onClick={() => onEdit()}
@@ -125,6 +96,29 @@ export function ContactView({
             {t("edit")}
           </button>
           {manage}
+        </div>
+        <PhotoAvatar
+          contact={contact}
+          className={AVATAR_CLASS}
+          fallback={
+            orgCard ? (
+              <BuildingAvatar className={AVATAR_CLASS} />
+            ) : (
+              <InitialsAvatar
+                family={parts.family}
+                given={parts.given}
+                seed={contact.uid || contact.href}
+                className={cn(AVATAR_CLASS, "text-(length:--initials) leading-none")}
+              />
+            )
+          }
+        />
+        <ContactName contact={contact} unnamed={isUnnamed(contact)} />
+        <div className="col-start-2 row-start-3 min-w-0 break-words text-base text-muted-foreground lg:text-body">
+          {subtitle && <p className="mt-2">{subtitle}</p>}
+          {nickname && (
+            <p className={subtitle ? "mt-1" : "mt-2"}>{t("nickname_quoted", { nickname })}</p>
+          )}
         </div>
       </div>
 
@@ -210,7 +204,7 @@ export function ContactView({
               >
                 <a
                   href={valueHref("mailto", field.value)}
-                  className="block truncate hover:underline lg:text-body"
+                  className="block break-words hover:underline lg:text-body"
                 >
                   {field.value}
                 </a>
@@ -288,12 +282,12 @@ export function ContactView({
                   href={contact.fields.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block truncate hover:underline lg:text-body"
+                  className="block break-words hover:underline lg:text-body"
                 >
                   {contact.fields.url}
                 </a>
               ) : (
-                <span className="block truncate lg:text-body">{contact.fields.url}</span>
+                <span className="block break-words lg:text-body">{contact.fields.url}</span>
               )}
             </Row>
           </Section>
@@ -440,7 +434,11 @@ function AddressBlock({ lines }: { lines: string[] }) {
   );
 }
 
-const NAME_CLASS = "text-3xl font-bold leading-tight tracking-tight text-balance sm:text-4xl";
+const AVATAR_CLASS =
+  "col-start-1 row-start-2 my-[calc(var(--photo)/-2)] size-(--photo) self-center rounded-xl";
+
+const NAME_CLASS =
+  "col-start-2 row-start-2 min-w-0 break-words text-3xl font-bold leading-tight tracking-tight text-balance sm:text-4xl";
 
 /** The contact's name, large, in the text face, in the order the list sorts by. */
 function ContactName({ contact, unnamed }: { contact: Contact; unnamed: boolean }) {

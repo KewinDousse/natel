@@ -7,12 +7,16 @@ export function addressLinesOf(
     "poBox" | "extended" | "street" | "postalCode" | "locality" | "region" | "country"
   >,
 ): string[] {
+  const town = joined([address.postalCode, address.locality], " ");
   return [
     address.poBox,
     address.extended,
     address.street,
-    [address.postalCode, address.locality].filter((part) => part.length > 0).join(" "),
-    address.region,
+    joined([town, address.region], ", "),
     address.country,
   ].filter((line) => line.trim().length > 0);
+}
+
+function joined(parts: string[], separator: string): string {
+  return parts.filter((part) => part.trim().length > 0).join(separator);
 }
