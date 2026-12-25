@@ -1702,3 +1702,11 @@ recommended setup.
 weakening it, at the cost of one more variable. Without the secret,
 anything that connects from a listed address, or through a proxy route
 that skips authentication, picks its user.
+
+## 075 — Phone display assumes no country unless chosen
+
+**Context.** Formatting a number stored without a country code needs a country. Natel used Switzerland for every book, so a number from another country written nationally could show with the Swiss calling code in international format, and Local could not keep the stored text as written.
+
+**Decision.** The phone format choices are As stored (the default), Local and International. A number with an explicit country code (+ or a leading 00) may be shown in its country's national or international format. A number without one is read with the country the user explicitly chooses as the default; with no default country, every format shows the stored text. Choosing a default country applies to display and import comparison hints only; it never changes the vCard, and Local keeps a national number as stored instead of removing a prefix it does not carry.
+
+**Consequences.** New installs show numbers as stored until the user chooses a format and perhaps a country; users who want national formatting select their country first. The vCard stays the source and no country is guessed.

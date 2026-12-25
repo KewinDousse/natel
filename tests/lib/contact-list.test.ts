@@ -350,9 +350,10 @@ describe("matchesQuery", () => {
     expect(matchesQuery(searchTargetOf(vi), "0041 79 000")).toBe(true);
   });
 
-  it("matches a country code dialled with 00 on every number of that country", () => {
+  it("reads a national number with 00 only when a default country is chosen", () => {
     const caitlyn = makeContact({ family: "Caitlyn", tel: [{ value: "079 000 00 02" }] });
-    expect(matchesQuery(searchTargetOf(caitlyn), "0041")).toBe(true);
+    expect(matchesQuery(searchTargetOf(caitlyn), "0041")).toBe(false);
+    expect(matchesQuery(searchTargetOf(caitlyn, "CH"), "0041")).toBe(true);
     const ekko = makeContact({ family: "Ekko", tel: [{ value: "+12125550166" }] });
     expect(matchesQuery(searchTargetOf(ekko), "0041")).toBe(false);
   });

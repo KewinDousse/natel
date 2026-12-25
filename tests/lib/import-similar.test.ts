@@ -11,11 +11,14 @@ function contact(uid: string, lines: string[]) {
 const BOOK = [
   contact("ada", ["FN:Ada Lovelace", "N:Lovelace;Ada;;;", "EMAIL:Ada@Example.org"]),
   contact("bob", ["FN:Bob", "N:;Bob;;;", "TEL:079 000 00 01"]),
+  contact("camille", ["FN:Camille Martin", "N:Martin;Camille;;;", "TEL:06 12 34 56 78"]),
   contact("team", ["FN:Team", "N:Team;;;;", "X-ADDRESSBOOKSERVER-KIND:group"]),
 ];
 
 describe("similarContactFinder", () => {
   const similarTo = similarContactFinder(BOOK);
+  const similarSwiss = similarContactFinder(BOOK, "CH");
+  const similarFrench = similarContactFinder(BOOK, "FR");
 
   it("matches the same name, whatever the case, accents and extra spaces", () => {
     expect(similarTo(contact("x", ["FN:ADA  lovelacé", "N:;;;;"]))?.uid).toBe("ada");
@@ -25,8 +28,12 @@ describe("similarContactFinder", () => {
     expect(similarTo(contact("x", ["FN:A. L.", "EMAIL:ada@example.ORG"]))?.uid).toBe("ada");
   });
 
-  it("matches a Swiss number written nationally or internationally", () => {
-    expect(similarTo(contact("x", ["FN:Robert", "TEL:+41 79 000 00 01"]))?.uid).toBe("bob");
+  it("matches a number written nationally only with the chosen default country", () => {
+    expect(similarTo(contact("x", ["FN:Robert", "TEL:+41 79 000 00 01"]))).toBeNull();
+    expect(similarSwiss(contact("x", ["FN:Robert", "TEL:+41 79 000 00 01"]))?.uid).toBe("bob");
+    expect(similarFrench(contact("x", ["FN:Robert", "TEL:+33 6 12 34 56 78"]))?.uid).toBe(
+      "camille",
+    );
   });
 
   it("matches nothing else, and never a group card", () => {

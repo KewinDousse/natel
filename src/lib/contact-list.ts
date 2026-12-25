@@ -5,6 +5,7 @@
  * Initials outside A–Z share a "#" group at the end of the list and rail.
  */
 
+import type { CountryCode } from "libphonenumber-js";
 import { phoneDisplays } from "@/lib/format-phone";
 import { fnv1a } from "@/lib/hash";
 import { type Contact, type ContactField, typeValuesOf } from "@/model/contact";
@@ -218,7 +219,7 @@ export function primaryNumberOf(contact: Contact): ContactField | null {
 // Search
 // ---------------------------------------------------------------------------
 
-const searchTargets = new WeakMap<Contact, SearchTarget>();
+const searchTargets = new WeakMap<Contact, Map<string, SearchTarget>>();
 
 /**
  * Precomputed search text. `folded`: the folded name, emails and org.
@@ -227,8 +228,13 @@ const searchTargets = new WeakMap<Contact, SearchTarget>();
  * they match only digit queries of 3 digits or more. Cached per contact, since
  * the list filters on every keystroke and parsing numbers is costly.
  */
-export function searchTargetOf(contact: Contact): SearchTarget {
-  const cached = searchTargets.get(contact);
+export function searchTargetOf(
+  contact: Contact,
+  defaultCountry?: CountryCode | null,
+): SearchTarget {
+  const countryKey = defaultCountry ?? "";
+  const byCountry = searchTargets.get(contact);
+  const cached = byCountry?.get(countryKey);
   if (cached !== undefined) return cached;
   const parts = namePartsOf(contact);
   // Both orders, since the list shows "Given Family" when sorted by first name.
@@ -245,10 +251,11 @@ export function searchTargetOf(contact: Contact): SearchTarget {
   const phones = contact.fields.tel
     .map((tel) => tel.value)
     .filter((value) => value.length > 0)
-    .map((value) => `|${phoneDigitsOf(value)}`)
+    .map((value) => `|${phoneDigitsOf(value, defaultCountry)}`)
     .join("");
   const target = { folded: fold(text), digits: `${digitsOf(text)}${phones}` };
-  searchTargets.set(contact, target);
+  if (byCountry) byCountry.set(countryKey, target);
+  else searchTargets.set(contact, new Map([[countryKey, target]]));
   return target;
 }
 
@@ -262,8 +269,8 @@ function digitsOf(text: string): string {
  * international format with its + written 00, so a number is found by the
  * digits it is stored with and by those the list shows in either format.
  */
-export function phoneDigitsOf(value: string): string {
-  const { local, international } = phoneDisplays(value);
+export function phoneDigitsOf(value: string, defaultCountry?: CountryCode | null): string {
+  const { local, international } = phoneDisplays(value, defaultCountry);
   const plus = international.startsWith("+") ? "00" : "";
   // "|" keeps the forms apart, so no match spans two of them.
   return `${digitsOf(value)}|${local.replace(/\D/g, "")}|${plus}${international.replace(/\D/g, "")}`;
@@ -339,7 +346,12 @@ type SortedEntry = { contact: Contact; key: string; foldedKey: string };
  * with the "#" group last. Within a section, contacts sort by the folded sort
  * key, tie-broken by the raw key for a stable accent order.
  */
-export function buildGroups(contacts: Contact[], sortBy: SortBy, query: string): ContactGroup[] {
+export function buildGroups(
+  contacts: Contact[],
+  sortBy: SortBy,
+  query: string,
+  defaultCountry?: CountryCode | null,
+): ContactGroup[] {
   const entries: SortedEntry[] = contacts.map((contact) => {
     const key = sortKeyOf(contact, sortBy);
     return { contact, key, foldedKey: fold(key) };
@@ -348,7 +360,9 @@ export function buildGroups(contacts: Contact[], sortBy: SortBy, query: string):
   const visible =
     query.trim().length === 0
       ? entries
-      : entries.filter((entry) => matchesQuery(searchTargetOf(entry.contact), query));
+      : entries.filter((entry) =>
+          matchesQuery(searchTargetOf(entry.contact, defaultCountry), query),
+        );
   visible.sort((a, b) => {
     if (a.foldedKey !== b.foldedKey) return a.foldedKey < b.foldedKey ? -1 : 1;
     if (a.key !== b.key) return a.key < b.key ? -1 : 1;

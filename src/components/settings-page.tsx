@@ -7,7 +7,8 @@
  */
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
+import type { CountryCode } from "libphonenumber-js";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useI18n } from "@/i18n/react";
 import { APP_REVISION, APP_VERSION } from "@/lib/app-info";
@@ -20,7 +21,12 @@ import type { Theme } from "@/lib/theme";
 import { bookName } from "@/lib/vcf-file";
 import { useAddressBooks } from "@/queries";
 import { bookFormatKey, useGroupFormats } from "@/store/group-formats";
-import { type AvatarShape, type LabelPosition, usePreferences } from "@/store/preferences";
+import {
+  type AvatarShape,
+  type LabelPosition,
+  PHONE_COUNTRIES,
+  usePreferences,
+} from "@/store/preferences";
 import { useAuth, useBookParam } from "@/store/session";
 import { ReadingRow, ReadingSection } from "./contact-reading-fields";
 import { GroupFormatDialog } from "./group-format-dialog";
@@ -39,7 +45,7 @@ const PREVIEW_PHONE = "+41 79 000 00 01";
 const BUG_REPORT_URL = "https://github.com/KewinDousse/natel/issues/new/choose";
 
 export function SettingsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const book = useBookParam();
   const signOut = useSignOut();
@@ -59,7 +65,15 @@ export function SettingsPage() {
     setShowCardDates,
     phoneFormat,
     setPhoneFormat,
+    phoneDefaultCountry,
+    setPhoneDefaultCountry,
   } = usePreferences();
+  const countryOptions = useMemo(() => {
+    const names = new Intl.DisplayNames([locale], { type: "region" });
+    return PHONE_COUNTRIES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) =>
+      a.name.localeCompare(b.name, locale),
+    );
+  }, [locale]);
 
   useEffect(() => {
     document.title = t("settings_doc_title");
@@ -156,11 +170,35 @@ export function SettingsPage() {
               onChange={(event) => setPhoneFormat(event.target.value as PhoneFormat)}
               className={fieldClass("h-12 lg:h-11")}
             >
+              <option value="raw">{t("phone_format_raw")}</option>
               <option value="local">{t("phone_format_local")}</option>
               <option value="international">{t("phone_format_international")}</option>
             </NativeSelect>
             <p id="phone-format-hint" className="text-sm text-muted-foreground">
               {t("phone_format_hint")}
+            </p>
+          </Field>
+          <Field id="setting-phone-country" label={t("phone_default_country")}>
+            <NativeSelect
+              id="setting-phone-country"
+              aria-describedby="phone-country-hint"
+              value={phoneDefaultCountry ?? ""}
+              onChange={(event) =>
+                setPhoneDefaultCountry(
+                  event.target.value === "" ? null : (event.target.value as CountryCode),
+                )
+              }
+              className={fieldClass("h-12 lg:h-11")}
+            >
+              <option value="">{t("phone_default_country_none")}</option>
+              {countryOptions.map(({ code, name }) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
+            <p id="phone-country-hint" className="text-sm text-muted-foreground">
+              {t("phone_default_country_hint")}
             </p>
           </Field>
           <Field id="setting-label-position" label={t("label_position")}>
@@ -188,7 +226,9 @@ export function SettingsPage() {
             </figcaption>
             <ReadingSection title={t("s_phones_1")} heading="h3">
               <ReadingRow label={t("t_cell")}>
-                <span className="tabular font-bold">{formatPhone(PREVIEW_PHONE, phoneFormat)}</span>
+                <span className="tabular font-bold">
+                  {formatPhone(PREVIEW_PHONE, phoneFormat, phoneDefaultCountry)}
+                </span>
               </ReadingRow>
             </ReadingSection>
           </figure>

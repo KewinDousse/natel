@@ -24,8 +24,10 @@ A group filter appears when the book contains groups.
 On a contact's page, choose an address to look it up on a map: by
 default Apple Maps on Apple devices, your maps app on Android, and
 OpenStreetMap elsewhere. Settings also let you choose the map, the
-language, theme, which name comes first, and whether phone numbers show
-in their country's local format or in international format.
+language, theme, which name comes first, and how phone numbers show:
+as stored, in their country's local format, or in international format.
+A default country is used only for numbers written without a country code;
+without one they stay as stored.
 
 ## Contact image shape
 

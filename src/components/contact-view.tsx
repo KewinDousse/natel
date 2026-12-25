@@ -69,6 +69,7 @@ export function ContactView({
     .filter(({ lines }) => lines.length > 0);
   const mapApp = usePreferences((state) => state.mapApp) ?? deviceMapApp(navigator.userAgent);
   const phoneFormat = usePreferences((state) => state.phoneFormat);
+  const phoneDefaultCountry = usePreferences((state) => state.phoneDefaultCountry);
   const birthday = contact.fields.bday;
   const note = contact.fields.note;
   const nickname = contact.fields.nickname;
@@ -179,7 +180,7 @@ export function ContactView({
                     field === primary ? "text-lg font-bold sm:text-xl" : "lg:text-body",
                   )}
                 >
-                  {formatPhone(field.value, phoneFormat)}
+                  {formatPhone(field.value, phoneFormat, phoneDefaultCountry)}
                 </a>
               </Row>
             ))}

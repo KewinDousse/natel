@@ -14,7 +14,7 @@ import { parse } from "@/vcard";
 
 afterEach(() => {
   cleanup();
-  usePreferences.setState({ phoneFormat: "local" });
+  usePreferences.setState({ phoneFormat: "local", phoneDefaultCountry: null });
 });
 
 const contact = parse(
