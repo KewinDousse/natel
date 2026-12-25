@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "A phone or email added to a contact and left empty is no longer saved, and Cancel no longer asks to discard it."
+}

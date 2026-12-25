@@ -185,18 +185,22 @@ export function orderedNameOf(
 
 /**
  * Trailing row value, per DESIGN.md priority: first TEL with TYPE=cell →
- * first TEL → first EMAIL → ORG (muted). Values are displayed as stored.
+ * first TEL → first EMAIL → ORG (muted). Values are displayed as stored, and
+ * a blank line on the card counts as absent, as on the contact's page.
  */
 export function trailingValueOf(contact: Contact): TrailingValue | null {
-  const cell = contact.fields.tel.find(isCellType);
-  if (cell) return { kind: "tel", value: cell.value };
-  const firstTel = contact.fields.tel[0];
-  if (firstTel) return { kind: "tel", value: firstTel.value };
-  const firstEmail = contact.fields.email[0];
+  const phone = primaryNumberOf(contact.fields.tel.filter(hasValue));
+  if (phone) return { kind: "tel", value: phone.value };
+  const firstEmail = contact.fields.email.find(hasValue);
   if (firstEmail) return { kind: "email", value: firstEmail.value };
   const org = contact.organization;
   if (org.length > 0) return { kind: "org", value: org };
   return null;
+}
+
+/** False for a TEL or EMAIL line the card holds without a value. */
+export function hasValue(field: ContactField): boolean {
+  return field.value.trim().length > 0;
 }
 
 /** True when a TEL/EMAIL has TYPE=cell among its params (case-insensitive). */
@@ -206,12 +210,10 @@ function isCellType(field: ContactField): boolean {
 
 /**
  * The detail page's primary number, per DESIGN.md: first TEL with TYPE=cell,
- * else the first TEL. Returns null when the contact has no phone at all.
+ * else the first TEL. Pass only the phones to show: a blank one could win.
  */
-export function primaryNumberOf(contact: Contact): ContactField | null {
-  const cell = contact.fields.tel.find(isCellType);
-  if (cell) return cell;
-  return contact.fields.tel[0] ?? null;
+export function primaryNumberOf(phones: ContactField[]): ContactField | null {
+  return phones.find(isCellType) ?? phones[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------

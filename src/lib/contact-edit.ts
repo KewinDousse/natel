@@ -69,6 +69,8 @@ export type DraftField = {
    *  Only value/type are mutated in place; all params, groups and the value
    *  type are written back unchanged. */
   _orig: ContactField;
+  /** Set on a row the form added: left blank, it counts for nothing. */
+  added?: true;
 };
 
 // ---------------------------------------------------------------------------
@@ -292,7 +294,18 @@ export function dirtyDiff(contact: Contact, draft: ContactDraft): DirtyFields {
   };
 }
 
-function fieldsDiffer(originals: ContactField[], drafts: DraftField[]): boolean {
+/** The blank TEL or EMAIL row the form's "Add" buttons give. */
+export function newDraftField(): DraftField {
+  return { id: nextId(), value: "", type: "", _orig: { value: "" }, added: true };
+}
+
+/** The rows a save writes: a blank one the card holds stays, a blank one just added doesn't. */
+function writtenRows(drafts: DraftField[]): DraftField[] {
+  return drafts.filter((draft) => !draft.added || draft.value.trim().length > 0);
+}
+
+function fieldsDiffer(originals: ContactField[], rows: DraftField[]): boolean {
+  const drafts = writtenRows(rows);
   if (originals.length !== drafts.length) return true;
   return originals.some((orig, i) => {
     const draft = drafts[i];
@@ -752,8 +765,8 @@ export function applyDraft(contact: Contact, draft: ContactDraft, only?: DirtyFi
     f.fn = derivedFn;
   }
 
-  if (take("tel")) f.tel = draft.tel.map(fromDraftField);
-  if (take("email")) f.email = draft.email.map(fromDraftField);
+  if (take("tel")) f.tel = writtenRows(draft.tel).map(fromDraftField);
+  if (take("email")) f.email = writtenRows(draft.email).map(fromDraftField);
   if (take("nickname")) f.nickname = draft.nickname;
   if (take("adr")) f.adr = draft.adr.map(fromDraftAddress);
   if (take("bday")) f.bday = draft.bday !== null ? fromDraftBirthday(draft.bday) : null;

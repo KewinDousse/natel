@@ -255,6 +255,12 @@ a section's edit action accompanies its first value. Birthday, groups and note
 form a separate area. Row labels such as Mobile and Work sit above their value
 below `xl` and to its left from `xl` (ADR 075).
 
+### Blank phone and e-mail lines
+
+A blank line the card holds is kept on save, and shows neither in the reading
+view nor in the list. A row the form added and the user left blank is neither
+saved nor a change to discard.
+
 ### Contact image shape preference
 
 Settings offers Round (the default) and Rounded squares under Contact.

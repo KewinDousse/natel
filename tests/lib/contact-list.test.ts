@@ -238,6 +238,18 @@ describe("railSlots", () => {
 });
 
 describe("trailingValueOf", () => {
+  it("skips blank lines of the card", () => {
+    const blank = { value: " ", params: { TYPE: "CELL" } };
+    expect(
+      trailingValueOf(makeContact({ tel: [blank, { value: "021 000 00 05" }], email: [] })),
+    ).toEqual({ kind: "tel", value: "021 000 00 05" });
+    expect(
+      trailingValueOf(
+        makeContact({ tel: [blank], email: [{ value: "" }, { value: "jean@example.org" }] }),
+      ),
+    ).toEqual({ kind: "email", value: "jean@example.org" });
+  });
+
   it("prefers the first TEL with TYPE=cell over other tels", () => {
     const contact = makeContact({
       tel: [
@@ -268,7 +280,7 @@ describe("trailingValueOf", () => {
       ].join("\r\n"),
     );
     expect(trailingValueOf(contact)).toEqual({ kind: "tel", value: "079 000 00 06" });
-    expect(primaryNumberOf(contact)?.value).toBe("079 000 00 06");
+    expect(primaryNumberOf(contact.fields.tel)?.value).toBe("079 000 00 06");
   });
 
   it("falls back to the first TEL, then EMAIL, then ORG", () => {

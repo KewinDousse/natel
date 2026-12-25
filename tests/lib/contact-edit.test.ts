@@ -13,11 +13,13 @@ import {
   isDirty,
   isValid,
   kindOf,
+  newDraftField,
   nextId,
   rebaseDraft,
   validateDraft,
   withKind,
 } from "../../src/lib/contact-edit";
+import { draftReducer } from "../../src/lib/draft-reducer";
 import { type Contact, typesIn } from "../../src/model/contact";
 import { parse, serialise } from "../../src/vcard";
 
@@ -208,6 +210,35 @@ END:VCARD`;
     expect(contact.fields.tel[0]!.value).toBe("+1-555-111-1111");
     expect(contact.fields.email).toHaveLength(1);
     expect(contact.fields.email[0]!.value).toBe("a@b.example");
+  });
+});
+
+describe("rows added in the form", () => {
+  const cardWithBlankPhone = () =>
+    parse(["BEGIN:VCARD", "VERSION:3.0", "FN:X", "TEL;TYPE=WORK:", "END:VCARD", ""].join("\r\n"));
+
+  it("counts a phone or email left blank for nothing", () => {
+    const contact = makeContact();
+    let draft = draftReducer(buildDraft(contact), { type: "ADD_TEL" });
+    draft = draftReducer(draft, { type: "ADD_EMAIL" });
+    expect(isDirty(dirtyDiff(contact, draft))).toBe(false);
+    const before = serialise(makeContact());
+    expect(serialise(applyDraft(contact, draft))).toBe(before);
+  });
+
+  it("writes a phone typed in the added row", () => {
+    const contact = makeContact();
+    let draft = draftReducer(buildDraft(contact), { type: "ADD_TEL" });
+    draft = draftReducer(draft, { type: "SET_TEL", index: 0, value: "+41790001111" });
+    expect(dirtyDiff(contact, draft).tel).toBe(true);
+    expect(serialise(applyDraft(contact, draft))).toContain("+41790001111");
+  });
+
+  it("keeps a blank phone the card already holds", () => {
+    const contact = cardWithBlankPhone();
+    const draft = draftReducer(buildDraft(contact), { type: "ADD_TEL" });
+    expect(isDirty(dirtyDiff(contact, draft))).toBe(false);
+    expect(serialise(applyDraft(contact, draft)).match(/^TEL/gm)).toHaveLength(1);
   });
 });
 
@@ -858,6 +889,13 @@ END:VCARD`;
     const sent = buildDraft(makeContact());
     const saved = parse(savedText, "/test.vcf", "new");
     expect(rebaseDraft(sent, sent, saved)).toEqual(buildDraft(saved));
+  });
+
+  it("counts an email added during the save for nothing while it is blank", () => {
+    const sent = buildDraft(makeContact());
+    const saved = parse(savedText, "/test.vcf", "new");
+    const current = { ...sent, email: [newDraftField()] };
+    expect(isDirty(dirtyDiff(saved, rebaseDraft(sent, current, saved)))).toBe(false);
   });
 
   it("keeps what was typed during the save, and gives new fields unused ids", () => {

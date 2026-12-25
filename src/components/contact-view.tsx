@@ -9,6 +9,7 @@ import { Fragment, type ReactNode } from "react";
 import { useI18n } from "@/i18n/react";
 import { isWebUrl, valueHref } from "@/lib/contact-links";
 import {
+  hasValue,
   isOrgCard,
   isUnnamed,
   namePartsOf,
@@ -62,8 +63,11 @@ export function ContactView({
   const orgCard = isOrgCard(contact);
   const jobTitle = contact.fields.title;
   const org = contact.organization;
-  const primary = primaryNumberOf(contact);
-  const firstEmail = contact.fields.email[0];
+  // A blank line on the card has nothing to read.
+  const phones = contact.fields.tel.filter(hasValue);
+  const emails = contact.fields.email.filter(hasValue);
+  const primary = primaryNumberOf(phones);
+  const firstEmail = emails[0];
   const addresses = contact.fields.adr
     .map((address) => ({ address, lines: addressLinesOf(address) }))
     .filter(({ lines }) => lines.length > 0);
@@ -154,19 +158,19 @@ export function ContactView({
       )}
 
       <div className="mt-6 space-y-2 xl:space-y-1">
-        {contact.fields.tel.length > 0 && (
+        {phones.length > 0 && (
           <Section
             id="sec-tel"
-            title={t(contact.fields.tel.length > 1 ? "s_phones" : "s_phones_1")}
+            title={t(phones.length > 1 ? "s_phones" : "s_phones_1")}
             action={
               <SectionEditButton
-                label={t(contact.fields.tel.length > 1 ? "edit_phones" : "edit_phones_1")}
+                label={t(phones.length > 1 ? "edit_phones" : "edit_phones_1")}
                 onClick={() => onEdit("sec-tel")}
                 disabled={editDisabled}
               />
             }
           >
-            {keyed(contact.fields.tel, fieldKey).map(([key, field]) => (
+            {keyed(phones, fieldKey).map(([key, field]) => (
               <Row
                 key={key}
                 label={<TypeLabel types={typeValuesOf(field)} label={field.label} />}
@@ -186,19 +190,19 @@ export function ContactView({
           </Section>
         )}
 
-        {contact.fields.email.length > 0 && (
+        {emails.length > 0 && (
           <Section
             id="sec-email"
-            title={t(contact.fields.email.length > 1 ? "s_emails" : "s_emails_1")}
+            title={t(emails.length > 1 ? "s_emails" : "s_emails_1")}
             action={
               <SectionEditButton
-                label={t(contact.fields.email.length > 1 ? "edit_emails" : "edit_emails_1")}
+                label={t(emails.length > 1 ? "edit_emails" : "edit_emails_1")}
                 onClick={() => onEdit("sec-email")}
                 disabled={editDisabled}
               />
             }
           >
-            {keyed(contact.fields.email, fieldKey).map(([key, field]) => (
+            {keyed(emails, fieldKey).map(([key, field]) => (
               <Row
                 key={key}
                 label={<TypeLabel types={typeValuesOf(field)} label={field.label} />}

@@ -111,6 +111,16 @@ const CARD_MINIMAL = [
   "END:VCARD",
 ].join("\r\n");
 
+const CARD_BLANK_PHONE = [
+  "BEGIN:VCARD",
+  "VERSION:3.0",
+  "UID:blankphone",
+  "FN:Noa Blanc",
+  "N:Blanc;Noa;;;",
+  "TEL:",
+  "END:VCARD",
+].join("\r\n");
+
 const CARD_TEXT_BDAY = [
   "BEGIN:VCARD",
   "VERSION:3.0",
@@ -174,6 +184,7 @@ const CARDS: Record<string, string> = {
   minimal: CARD_MINIMAL,
   textbday: CARD_TEXT_BDAY,
   org: CARD_ORG,
+  blankphone: CARD_BLANK_PHONE,
 };
 
 // ---------------------------------------------------------------------------
@@ -321,6 +332,36 @@ describe("edit mode — add/remove fields", () => {
     await user.click(addBtn);
     const emailInputs = article.querySelectorAll('input[type="email"]');
     expect(emailInputs.length).toBe(3);
+  });
+
+  it("saves another change without the phone left blank", async () => {
+    const { article } = await renderEditView("minimal");
+    const user = userEvent.setup();
+    await user.click(within(article).getByText("Ajouter un téléphone"));
+    await user.type(within(article).getByLabelText("Prénom"), "e");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1));
+    const sent = mockUpdateCard.mock.calls[0]?.[3];
+    expect(sent).toContain("N:Min;Minimale;;;");
+    expect(sent).not.toContain("TEL");
+  });
+
+  it("leaves without asking when the added phone is blank", async () => {
+    const { article } = await renderEditView("minimal");
+    const user = userEvent.setup();
+    await user.click(within(article).getByText("Ajouter un téléphone"));
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(article.querySelector("#sec-tel")).toBeNull();
+  });
+
+  it("does not show a blank phone the card holds", async () => {
+    const { article } = await renderEditView("blankphone");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    expect(article.querySelector("#sec-tel")).toBeNull();
+    expect(within(article).queryByRole("link", { name: "Appeler" })).toBeNull();
   });
 
   it("removes a tel row", async () => {

@@ -6,6 +6,7 @@ import {
   dirtyDiff,
   keepsDraft,
   keptSide,
+  newDraftField,
   nextId,
   replacedUnseen,
 } from "../../src/lib/contact-edit";
@@ -238,6 +239,15 @@ describe("conflict card", () => {
     expect(text).toContain("ORG:Elsewhere");
     expect(text).toContain("X-UNKNOWN;X-P=1:kept");
   });
+
+  it.each(["merge", "mine"] as const)(
+    "leaves out a blank phone the form added on %s",
+    (outcome) => {
+      const phones = (text: string) => text.match(/^TEL/gm)?.length;
+      const draft = draftWith({ note: "Mine", tel: [...buildDraft(base).tel, newDraftField()] });
+      expect(phones(written(theirs, outcome, draft))).toBe(phones(serialise(base)));
+    },
+  );
 
   it("writes every field of the form for the user's version, and keeps the rest", () => {
     const text = written(theirs, "mine", draftWith({ title: "Mine" }));
