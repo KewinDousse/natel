@@ -16,6 +16,7 @@ import { bookGroups, contactsInGroup, type GroupChoice, NO_GROUP } from "@/lib/c
 import { buildGroups, type SortBy } from "@/lib/contact-list";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/model/contact";
+import { usePreferences } from "@/store/preferences";
 import { AlphabetRail } from "./alphabet-rail";
 import { GroupSection } from "./contact-row";
 import { GroupFilter } from "./group-filter";
@@ -90,7 +91,11 @@ export function ContactList({
         : contactsInGroup(contacts ?? [], groupCards, activeGroup),
     [contacts, groupCards, activeGroup],
   );
-  const groups = useMemo(() => buildGroups(listed, sortBy, query), [listed, sortBy, query]);
+  const phoneDefaultCountry = usePreferences((state) => state.phoneDefaultCountry);
+  const groups = useMemo(
+    () => buildGroups(listed, sortBy, query, phoneDefaultCountry),
+    [listed, sortBy, query, phoneDefaultCountry],
+  );
   // A group gone from the book ends the filter, which doesn't come back with it.
   useEffect(() => {
     if (contacts !== undefined && groupFilter !== null && activeGroup === null) {

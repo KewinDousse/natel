@@ -216,11 +216,18 @@ function Marked({ value, query }: { value: string; query: string }) {
  */
 function TelMarked({ value, query }: { value: string; query: string }) {
   const phoneFormat = usePreferences((state) => state.phoneFormat);
-  const formatted = useMemo(() => formatPhone(value, phoneFormat), [value, phoneFormat]);
+  const phoneDefaultCountry = usePreferences((state) => state.phoneDefaultCountry);
+  const formatted = useMemo(
+    () => formatPhone(value, phoneFormat, phoneDefaultCountry),
+    [value, phoneFormat, phoneDefaultCountry],
+  );
   const qDigits = digitQueryOf(query);
   const digitQuery = qDigits !== null;
   // Parsed only while a digit query is typed, and once per number then.
-  const digits = useMemo(() => (digitQuery ? phoneDigitsOf(value) : ""), [value, digitQuery]);
+  const digits = useMemo(
+    () => (digitQuery ? phoneDigitsOf(value, phoneDefaultCountry) : ""),
+    [value, digitQuery, phoneDefaultCountry],
+  );
   const segments = splitByQuery(formatted, query);
   if (segments.length > 1 || (segments[0]?.hit ?? false)) {
     return <MarkedSegments segments={segments} />;

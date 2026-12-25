@@ -4,15 +4,17 @@ test("shows numbers in local or international format without changing the card",
   page,
 }) => {
   await page.goto("./contacts/runeterra/p01");
-  const number = page
-    .getByRole("link", { name: "079 000 00 01", exact: true })
+  const raw = page
+    .getByRole("link", { name: "+41 79 000 00 01", exact: true })
     .filter({ visible: true });
-  await expect(number.first()).toHaveAttribute("href", "tel:+41 79 000 00 01");
+  await expect(raw.first()).toHaveAttribute("href", "tel:+41 79 000 00 01");
 
   await page.goto("./settings");
   const format = page.getByRole("combobox", { name: "Phone format" });
   const preview = page.getByRole("figure", { name: "Preview" });
-  await expect(format).toHaveValue("local");
+  await expect(format).toHaveValue("raw");
+  await expect(preview).toContainText("+41 79 000 00 01");
+  await format.selectOption("local");
   await expect(preview).toContainText("079 000 00 01");
   await format.selectOption("international");
   await expect(preview).toContainText("+41 79 000 00 01");
@@ -24,10 +26,10 @@ test("shows numbers in local or international format without changing the card",
     .getByRole("link", { name: "+41 79 000 00 01", exact: true })
     .filter({ visible: true });
   await expect(international.first()).toHaveAttribute("href", "tel:+41 79 000 00 01");
-  await expect(number).toHaveCount(0);
+  await expect(raw).toHaveCount(1);
 
   await page.goto("./settings");
-  await format.selectOption("local");
+  await format.selectOption("raw");
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("natel.preferences")))
     .toBeNull();
@@ -46,6 +48,7 @@ test("puts the phone format among the contact details settings, above the label 
   await expect(labelsUnder("Contact")).toHaveText(["Show first", "Contact image shape"]);
   await expect(labelsUnder("Contact details")).toHaveText([
     "Phone format",
+    "Default country for national numbers",
     "Label position",
     "Open addresses in",
     "Show creation and modification dates",

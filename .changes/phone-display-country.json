@@ -1,0 +1,4 @@
+{
+  "type": "Added",
+  "text": "Settings offer an As stored phone format and a default country for national numbers, so a number without a country code is only read with the country the user chooses."
+}

@@ -292,6 +292,7 @@ describe("web address", () => {
 
 describe("phones and action row", () => {
   it("formats the displayed number but keeps tel:/sms:/mailto: hrefs raw", async () => {
+    usePreferences.setState({ phoneFormat: "local", phoneDefaultCountry: null });
     await renderLoggedIn("/contacts/a/full");
 
     const callLink = await screen.findByRole("link", { name: "079 000 00 01" });
@@ -342,6 +343,7 @@ describe("phones and action row", () => {
   });
 
   it("marks the primary number (first TYPE=cell) text-xl font-bold, others not", async () => {
+    usePreferences.setState({ phoneFormat: "local", phoneDefaultCountry: null });
     await renderLoggedIn("/contacts/a/full");
 
     const primary = await screen.findByRole("link", { name: "079 000 00 01" });

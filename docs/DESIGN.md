@@ -279,18 +279,24 @@ display: the crop frame and saved photo stay square.
 
 ### Phone number format preference
 
-Settings offers Local (the default) and International under Contact details,
-above the label position. Local shows each valid number in its own country's
-national format (079 000 00 01, (212) 555-0166); International adds the
-country code (+41 79 000 00 01). A leading 00 counts as a country code, and a
-number stored without one reads as Swiss. A number of no country (+800) keeps
-its country code either way, and one that doesn't parse shows as stored.
+Settings offers As stored (the default), Local and International under
+Contact details, above the label position. A valid number with a country code
+(+, or a leading 00) shows as stored, in its own country's national format
+(079 000 00 01, (212) 555-0166), or in international format
+(+41 79 000 00 01). A number of no country (+800) keeps its country code either
+way, and one that doesn't parse shows as stored.
 
-A hint under the select says that only the display changes, and the label
-position preview shows its number in the chosen format. The choice applies at
-once to the list and the reading view, and persists in the browser; the form,
+A number stored without a country code is only read when the user chooses a
+Default country for national numbers; None is the default. With a country
+chosen, International adds its calling code and Local keeps the stored text
+rather than removing a prefix the number does not carry. With None, every
+format shows the stored text. A hint under each select says that only the
+display changes, which numbers the country setting applies to, and the label
+position preview shows its number in the chosen format. The choices apply at
+once to the list and the reading view, and persist in the browser; the form,
 copy and `tel:` links keep the stored value. Search finds a number by its
-stored digits and by those of both formats, whichever the setting shows.
+stored digits and by those of the formats the chosen country can produce,
+whichever setting shows.
 
 ### Card dates preference
 
