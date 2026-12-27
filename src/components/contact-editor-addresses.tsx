@@ -111,7 +111,6 @@ export function ContactEditorAddresses({
                 <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
                   <input
                     type="text"
-                    inputMode="numeric"
                     aria-label={t("label_postal_code")}
                     placeholder={t("label_postal_code")}
                     autoComplete="postal-code"

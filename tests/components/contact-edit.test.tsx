@@ -489,6 +489,11 @@ describe("edit mode — address type", () => {
 });
 
 describe("edit mode — addresses", () => {
+  it("leaves letters to the keyboard for a postal code", async () => {
+    await renderEditView("editable");
+    expect(screen.getByLabelText("Code postal").getAttribute("inputmode")).toBeNull();
+  });
+
   it("adds an address with a custom label and a complement, then saves both", async () => {
     const { article } = await renderEditView("editable");
     const user = userEvent.setup();
