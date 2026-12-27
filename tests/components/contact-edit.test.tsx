@@ -1375,8 +1375,8 @@ describe("edit mode — conflict window (ADR 065)", () => {
     const rows = await valueRows();
     expect(rows).toContainEqual([
       "Adresses",
-      "123 Main St, 12345 Springfield, US (Domicile)",
-      "9 Side St, 12345 Springfield, US (Travail) ✓",
+      "123 Main St, Springfield 12345, US (Domicile)",
+      "9 Side St, Springfield 12345, US (Travail) ✓",
     ]);
     expect(rows).toContainEqual(["Site web", "vide", "https://elsewhere.example ✓"]);
     expect(rows).toContainEqual(["Type de site web", "vide", "Travail ✓"]);
@@ -1415,8 +1415,8 @@ describe("edit mode — conflict window (ADR 065)", () => {
     ]);
     expect(rows).toContainEqual([
       "Adresses",
-      "123 Main St, 12345 Springfield, US (Domicile)",
-      "9 Side St, 12345 Springfield, US (Chalet) ✓",
+      "123 Main St, Springfield 12345, US (Domicile)",
+      "9 Side St, Springfield 12345, US (Chalet) ✓",
     ]);
   });
 
