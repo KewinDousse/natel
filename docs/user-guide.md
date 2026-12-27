@@ -18,7 +18,8 @@ A password manager can fill the sign-in form for you.
 ## Find a contact
 
 Choose an address book from the menu next to Natel's name. Search matches
-names, phone numbers, email addresses and organisations. Use the A–Z index
+names, phone numbers, email addresses and organisations. When the list's row
+doesn't show what matched, it appears under the name. Use the A–Z index
 when no search is active; on a touch screen, slide along it to browse.
 A group filter appears when the book contains groups.
 On a contact's page, choose an address to look it up on a map: by

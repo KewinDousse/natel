@@ -9,16 +9,20 @@ import {
   contactIdOf,
   digitQueryOf,
   type HighlightSegment,
+  hiddenMatchOf,
   isOrgCard,
   isUnnamed,
   namePartsOf,
   orderedNameOf,
   phoneDigitsOf,
+  type RowValue,
   type SortBy,
   splitByQuery,
+  textMatches,
   trailingValueOf,
 } from "@/lib/contact-list";
 import { formatPhone } from "@/lib/format-phone";
+import { cn } from "@/lib/utils";
 import type { Contact } from "@/model/contact";
 import { usePreferences } from "@/store/preferences";
 import { useBookParam } from "@/store/session";
@@ -82,6 +86,7 @@ function ContactRowContent({
   const { family, given } = namePartsOf(contact);
   const { lead, rest, display } = orderedNameOf(contact, sortBy);
   const trailing = trailingValueOf(contact);
+  const match = useMemo(() => hiddenMatchOf(contact, query), [contact, query]);
   const id = contactIdOf(contact);
   const orgCard = isOrgCard(contact);
   const unnamed = isUnnamed(contact);
@@ -116,7 +121,7 @@ function ContactRowContent({
     return () => observer.disconnect();
   });
 
-  const nameValue = unnamed ? (
+  const nameText = unnamed ? (
     <span className="italic text-muted-foreground">{t("contact_unnamed")}</span>
   ) : (
     <>
@@ -133,6 +138,11 @@ function ContactRowContent({
       )}
     </>
   );
+  const name = (
+    <span ref={nameRef} className="block min-w-0 truncate text-name" title={fullName}>
+      {nameText}
+    </span>
+  );
 
   return (
     <>
@@ -145,7 +155,11 @@ function ContactRowContent({
         to="/contacts/$book/$id"
         params={{ book, id }}
         data-contact-id={id}
-        className="group relative flex min-h-[3.5rem] items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted data-[status=active]:bg-selection data-[status=active]:text-selection-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-[3.25rem] sm:py-0"
+        className={cn(
+          "group relative flex min-h-[3.5rem] items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted data-[status=active]:bg-selection data-[status=active]:text-selection-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-[3.25rem] sm:py-0",
+          // Taller on phones: the image stays level with the section's letter.
+          match && "max-sm:items-start max-sm:py-2",
+        )}
       >
         <span
           aria-hidden="true"
@@ -169,10 +183,20 @@ function ContactRowContent({
           }
         />
         <span ref={contentRef} className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
-          <span ref={nameRef} className="block min-w-0 truncate text-name" title={fullName}>
-            {nameValue}
-          </span>
-          {trailing && (
+          {match ? (
+            <span className="block min-w-0 sm:flex-1">
+              {name}
+              <span
+                className="block truncate text-sm tabular text-muted-foreground"
+                title={match.kind === "tel" ? undefined : match.value}
+              >
+                <MarkedValue value={match} query={query} />
+              </span>
+            </span>
+          ) : (
+            name
+          )}
+          {trailing && !match && (
             <span
               ref={leaderRef}
               hidden={!showLeader}
@@ -180,25 +204,72 @@ function ContactRowContent({
               aria-hidden="true"
             />
           )}
-          {trailing &&
-            (trailing.kind === "tel" ? (
-              <span
-                ref={valueRef}
-                className="block truncate text-sm tabular text-muted-foreground sm:shrink-0 sm:text-foreground"
-              >
-                <TelMarked value={trailing.value} query={query} />
-              </span>
-            ) : (
-              <span
-                ref={valueRef}
-                className="block truncate text-sm text-muted-foreground sm:max-w-[42%] sm:shrink-0"
-              >
-                <Marked value={trailing.value} query={query} />
-              </span>
-            ))}
+          {trailing && (
+            <span
+              ref={valueRef}
+              className={cn(
+                "block truncate text-sm text-muted-foreground sm:shrink-0",
+                trailing.kind === "tel" ? "tabular sm:text-foreground" : "sm:max-w-[42%]",
+              )}
+              title={trailing.kind === "tel" ? undefined : trailing.value}
+            >
+              <MarkedValue value={trailing} query={query} />
+            </span>
+          )}
         </span>
       </Link>
     </>
+  );
+}
+
+/** A number, e-mail or organisation with the search's match marked. */
+function MarkedValue({ value: { kind, value }, query }: { value: RowValue; query: string }) {
+  if (kind === "tel") return <TelMarked value={value} query={query} />;
+  return <MarkedInView value={value} query={query} />;
+}
+
+/**
+ * Like Marked but for a value that may not fit its line: the text around the
+ * first match is cut before the match is. A match across separators ("1234"
+ * in "12 34") marks the whole value.
+ */
+function MarkedInView({ value, query }: { value: string; query: string }) {
+  const segments = splitByQuery(value.replace(/\s+/g, " "), query);
+  const first = segments.findIndex((segment) => segment.hit);
+  const hit = segments[first];
+  if (hit === undefined) return textMatches(value, query) ? <mark>{value}</mark> : value;
+  return (
+    <>
+      {/* Read whole: the parts below are separate boxes. */}
+      <span className="sr-only">{value}</span>
+      <span
+        aria-hidden="true"
+        dir="auto"
+        className="inline-flex max-w-full align-bottom whitespace-pre"
+      >
+        <CutFirst segments={segments.slice(0, first)} />
+        <span className="min-w-0 overflow-hidden text-ellipsis">
+          <mark>{hit.text}</mark>
+        </span>
+        <CutFirst segments={segments.slice(first + 1)} />
+      </span>
+    </>
+  );
+}
+
+/**
+ * Text beside a match, which gives up its width before the match does. It
+ * keeps room for the ellipsis (min-w-5). Up to three letters are about that
+ * wide, so they stay whole: cut, they would show no ellipsis.
+ */
+function CutFirst({ segments }: { segments: HighlightSegment[] }) {
+  const length = segments.reduce((sum, { text }) => sum + text.length, 0);
+  return (
+    <span
+      className={length > 3 ? "min-w-5 shrink-[99999] overflow-hidden text-ellipsis" : "shrink-0"}
+    >
+      <MarkedSegments segments={segments} />
+    </span>
   );
 }
 

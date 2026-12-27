@@ -1,0 +1,4 @@
+{
+  "type": "Added",
+  "text": "Search now shows under the name the email, number or organisation it found when the row doesn't show it, and cuts an email or organisation too long for its line around the match."
+}

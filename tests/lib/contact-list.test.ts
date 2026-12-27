@@ -11,6 +11,7 @@ import {
   contactIdOf,
   fold,
   groupLetterOf,
+  hiddenMatchOf,
   isOrgCard,
   isUnnamed,
   matchesQuery,
@@ -410,6 +411,39 @@ describe("matchesQuery", () => {
 
   it("an empty query matches everything", () => {
     expect(matchesQuery(targetOf(contact), "   ")).toBe(true);
+  });
+});
+
+describe("hiddenMatchOf", () => {
+  const contact = makeContact({
+    family: "Medarda",
+    given: "Mel",
+    org: "Conseil de Piltover 12 34",
+    tel: [{ value: "+41 78 000 00 03", params: { type: "cell" } }, { value: "+41 22 000 00 04" }],
+    email: [{ value: "mel@medarda.example" }, { value: "art@galerie.example" }],
+  });
+
+  it("gives the value found, when the row does not show it", () => {
+    expect(hiddenMatchOf(contact, "piltover")?.kind).toBe("org");
+    expect(hiddenMatchOf(contact, "GALERIE")).toEqual({
+      kind: "email",
+      value: "art@galerie.example",
+    });
+    expect(hiddenMatchOf(contact, "022 000")).toEqual({ kind: "tel", value: "+41 22 000 00 04" });
+    expect(hiddenMatchOf(contact, "1234")?.kind).toBe("org");
+  });
+
+  it("gives nothing when the name or the trailing value explains the result", () => {
+    // Also in the e-mail: the name is enough.
+    for (const query of ["medarda", "mel medarda", "medarda mel", "078 000", "0041780"]) {
+      expect(hiddenMatchOf(contact, query)).toBeNull();
+    }
+    const emailOnly = makeContact({ email: [{ value: "x@galerie.example" }] });
+    expect(hiddenMatchOf(emailOnly, "galerie")).toBeNull();
+  });
+
+  it("gives nothing without a query or a match", () => {
+    for (const query of ["", "  ", "noxus", "22"]) expect(hiddenMatchOf(contact, query)).toBeNull();
   });
 });
 

@@ -11,7 +11,8 @@ import { type Contact, type ContactField, typeValuesOf } from "@/model/contact";
 
 export type SortBy = "family" | "given";
 
-export type TrailingValue = { kind: "tel" | "email" | "org"; value: string };
+/** A value of the card a row can show besides the name. */
+export type RowValue = { kind: "tel" | "email" | "org"; value: string };
 
 export type ContactGroup = { letter: string; contacts: Contact[] };
 
@@ -188,7 +189,7 @@ export function orderedNameOf(
  * first TEL → first EMAIL → ORG (muted). Values are displayed as stored, and
  * a blank line on the card counts as absent, as on the contact's page.
  */
-export function trailingValueOf(contact: Contact): TrailingValue | null {
+export function trailingValueOf(contact: Contact): RowValue | null {
   const phone = primaryNumberOf(contact.fields.tel.filter(hasValue));
   if (phone) return { kind: "tel", value: phone.value };
   const firstEmail = contact.fields.email.find(hasValue);
@@ -292,6 +293,36 @@ export function matchesQuery(target: SearchTarget, rawQuery: string): boolean {
   if (target.folded.includes(q)) return true;
   const qDigits = digitQueryOf(rawQuery);
   return qDigits !== null && target.digits.includes(qDigits);
+}
+
+/** Whether a query finds this name, e-mail or organisation. */
+export function textMatches(text: string, query: string): boolean {
+  if (query.trim().length === 0) return false;
+  return matchesQuery({ folded: fold(text), digits: digitsOf(text) }, query);
+}
+
+/**
+ * The value that explains why a search found this contact, when neither the
+ * name nor the trailing value on its row does. Null when they do, without a
+ * query, or when the match spans several values.
+ */
+export function hiddenMatchOf(contact: Contact, query: string): RowValue | null {
+  // Null for a text query, so that no number is parsed then: it is costly.
+  const digits = digitQueryOf(query);
+  const matches = ({ kind, value }: RowValue) =>
+    kind === "tel"
+      ? digits !== null && phoneDigitsOf(value).includes(digits)
+      : textMatches(value, query);
+  const { family, given, display } = namePartsOf(contact);
+  if (textMatches(display, query) || textMatches(`${given} ${family}`, query)) return null;
+  const trailing = trailingValueOf(contact);
+  if (trailing && matches(trailing)) return null;
+  const values: RowValue[] = [
+    ...contact.fields.tel.map(({ value }): RowValue => ({ kind: "tel", value })),
+    ...contact.fields.email.map(({ value }): RowValue => ({ kind: "email", value })),
+    { kind: "org", value: contact.organization },
+  ];
+  return values.find(matches) ?? null;
 }
 
 /**

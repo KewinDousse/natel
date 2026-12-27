@@ -86,6 +86,17 @@ A two-column grid: the letter, sticky under the list toolbar, then the section's
 - The current contact takes the selection background and the red selection bar.
 - On desktop, the list scrolls just enough to show the open contact's row, as after a direct link or a step back in the history.
 
+### Search match under the name
+
+While searching, when neither the name nor the trailing value shows why a
+contact was found, the matching value (number, e-mail or organisation) sits
+under the name, small and muted, with the match highlighted. Other rows get
+no extra line. From `sm` the row has no leader then, and keeps its height. On
+phones the match comes between the name and the trailing value, and the image
+stays level with the section's letter. When an e-mail or
+organisation doesn't fit its line, there or in the trailing value, the text
+around the match is cut before the match is.
+
 ### Contact selection marker
 
 The selected row's red bar stays at the left edge, 3px wide and 20px high,
@@ -633,7 +644,7 @@ The shortcuts dialog shows `⌘` on Apple devices and `Ctrl` elsewhere, and on p
 
 ## Copy and i18n
 - FR and EN from day one; FR is ~30% longer. No fixed-width buttons. Every icon-only button has a translated `aria-label`.
-- Only list-row names and trailing values truncate, plus the book's name on phones, in the header and in the top bar's back link. UI labels wrap.
+- Only list-row names, search matches and trailing values truncate, plus the book's name on phones, in the header and in the top bar's back link. UI labels wrap.
 - Natel speaks to the user in the second person: "you", and "vous" in French, never "tu". A choice the user makes, such as a button or a radio card, may speak as the user ("Keep my version", "Garder ma version"). One control never mixes both voices: a label and its hint use the same person, and a hint under a label with no person, such as "Merge", follows the other choices of its dialog.
 - French typography: `’` apostrophe, « » with non-breaking spaces, a non-breaking space before `?` and `:`.
 - The mobile phone type is labelled "Mobile" in both languages: "Natel", the Swiss word for it, would read as the app's name.
