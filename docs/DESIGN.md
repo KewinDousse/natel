@@ -651,7 +651,7 @@ The shortcuts dialog shows `⌘` on Apple devices and `Ctrl` elsewhere, and on p
 - The French "E-mail" keeps its hyphen on one line: the strings put a word joiner (U+2060) on each side of it, since Work Sans has no non-breaking hyphen.
 - Swiss numbers are displayed in local format (`079 000 00 01`), foreign numbers in international format. Numbers are stored as they are in the vCard; formatting is display only.
 - Search is accent-insensitive, matches name, organisation, e-mail and phone digits, and highlights matches.
-- The language defaults to the browser's (ADR 019). Languages are listed by their own names.
+- The language defaults to the browser's (ADR 019), else to English (ADR 077). Languages are listed by their own names.
 
 ## Accessibility checklist
 - Text contrast ≥ 4.5:1; the large A–Z letters, input borders and the focus ring ≥ 3:1, in light and dark (checked by `tests/lib/contrast.test.ts`).

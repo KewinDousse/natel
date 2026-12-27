@@ -100,6 +100,14 @@ describe("rendering", () => {
     expect(document.documentElement.lang).toBe("fr");
   });
 
+  it("shows English when the browser asks for no language Natel has (ADR 077)", async () => {
+    setLanguage("de-DE");
+    renderApp("/login");
+
+    expect(await screen.findByLabelText("Username")).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
+  });
+
   it("asks only for credentials, never for a server", async () => {
     renderApp("/login");
     await screen.findByRole("heading", { name: "Ouvrir le carnet" });

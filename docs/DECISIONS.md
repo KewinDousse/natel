@@ -294,6 +294,7 @@ lost on reload.
 **Consequences.** Choices are per browser, not per account, which suits one
 Natel per server (ADR 014). A new language is a translation file and an
 entry in `locales`. ADR 052 amends this for the format of a book's groups.
+ADR 077 amends the language shown when Natel supports none of the browser's.
 
 ## 020 — Import skips a card whose UID is already in the book
 
@@ -1732,3 +1733,18 @@ ADR 043.
 network may block. The link opens the guide of the main branch, which can
 describe changes the installed version doesn't have. A bookmark to
 `/settings/help` finds no page.
+
+## 077 — English when Natel supports none of the browser's languages
+
+**Context.** ADR 019 shows French to a browser that asks only for languages
+Natel doesn't have. A German or Japanese reader is more likely to read
+English than French, and the documentation and the demo's page are in
+English.
+
+**Decision.** When Natel supports none of the browser's languages, it shows
+English. This amends ADR 019: a supported language the browser lists, at any
+rank, and the user's explicit choice still come first.
+
+**Consequences.** Someone who reads French, and whose browser lists neither
+French nor English, now has to choose French on the sign-in screen or in the
+settings.
