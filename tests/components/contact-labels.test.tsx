@@ -59,6 +59,33 @@ function Editor() {
 beforeEach(() => localStorage.setItem("natel.preferences", JSON.stringify({ locale: "en" })));
 afterEach(cleanup);
 
+describe("a contact with neither a phone nor an e-mail", () => {
+  it("offers to add them, but not while its card is moved or deleted", () => {
+    const view = (busy: boolean) => (
+      <I18nProvider>
+        <ContactView
+          contact={parse("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada\r\nN:;Ada;;;\r\nEND:VCARD")}
+          groups={[]}
+          onEdit={vi.fn()}
+          onAdd={vi.fn()}
+          editDisabled={busy}
+          onCopy={vi.fn()}
+          onGroup={vi.fn()}
+          showDates={false}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = render(view(false));
+    for (const name of ["Add phone", "Add email"]) {
+      expect(screen.getByRole("button", { name })).toBeEnabled();
+    }
+    rerender(view(true));
+    for (const name of ["Add phone", "Add email"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+  });
+});
+
 describe("contact labels", () => {
   it("shows labels in the reading view, including the translated website label", () => {
     render(
@@ -67,6 +94,7 @@ describe("contact labels", () => {
           contact={parse(CARD)}
           groups={[]}
           onEdit={vi.fn()}
+          onAdd={vi.fn()}
           onCopy={vi.fn()}
           onGroup={vi.fn()}
           showDates={false}

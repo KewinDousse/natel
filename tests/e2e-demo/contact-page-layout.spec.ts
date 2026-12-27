@@ -72,6 +72,28 @@ test("shows a long email and website in full", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+for (const [button, field] of [
+  ["Add phone", "Phone number (Other)"],
+  ["Add email", "Email address (Other)"],
+] as const) {
+  test(`offers "${button}" on a contact with neither phone nor email`, async ({ page }) => {
+    // Short, as at 200 % zoom: the field must not end under the bottom bar.
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 420 });
+    await importCard(page, ["FN:Zoe Bee", "N:Bee;Zoe;;;", "NOTE:Neighbour"]);
+    await page.getByRole("link", { name: /Zoe Bee/ }).click();
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: field, exact: true })).toBeFocused();
+    await expect
+      .poll(async () => {
+        const input = await page.getByRole("textbox", { name: field, exact: true }).boundingBox();
+        const save = await page.getByRole("button", { name: "Save", exact: true }).boundingBox();
+        return input !== null && save !== null && input.y > 0 && input.y + input.height < save.y;
+      })
+      .toBe(true);
+  });
+}
+
 test("darkens a pale copy button when its row is pointed at", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones have no copy button");
   await page.goto("./contacts/runeterra/p03");

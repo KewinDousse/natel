@@ -1,7 +1,8 @@
 /**
  * ContactView — the contact page in reading mode (DESIGN.md "Contact page").
  * Laid out for reading, separately from the edit form: only what the card
- * has, compact rows, each address as one block. "Modifier", `E` or a section's
+ * has, or how to add a phone or an e-mail when it has neither, in compact
+ * rows, each address as one block. "Modifier", `E` or a section's
  * pencil switch to the form; "Gérer" holds what is done to the whole card.
  */
 
@@ -24,7 +25,7 @@ import { deviceMapApp, mapLinkOf } from "@/lib/map-link";
 import { cn } from "@/lib/utils";
 import { type CardDate, type Contact, typeValuesOf } from "@/model/contact";
 import { usePreferences } from "@/store/preferences";
-import { CopyButton, SectionEditButton, TypeLabel } from "./contact-fields";
+import { AddFieldButton, CopyButton, SectionEditButton, TypeLabel } from "./contact-fields";
 import { ReadingRow as Row, ReadingSection as Section } from "./contact-reading-fields";
 import { BuildingAvatar, InitialsAvatar, PhotoAvatar } from "./photo-avatar";
 import { buttonClass, FOCUS_RING } from "./ui/button";
@@ -34,6 +35,7 @@ export function ContactView({
   contact,
   groups,
   onEdit,
+  onAdd,
   editDisabled,
   manage,
   notice,
@@ -46,6 +48,8 @@ export function ContactView({
   groups: string[];
   /** Opens the form, on a section when one is named. */
   onEdit: (section?: string) => void;
+  /** Opens the form with an empty phone or e-mail, focused. */
+  onAdd: (field: "tel" | "email") => void;
   /** True while a move or a delete runs. */
   editDisabled?: boolean;
   /** The "Gérer" menu, beside "Modifier" on wide screens. */
@@ -152,6 +156,13 @@ export function ContactView({
       )}
 
       <div className="mt-6 space-y-2 xl:space-y-1">
+        {phones.length === 0 &&
+          emails.length === 0 &&
+          ABSENT_FIELDS.map(([field, title, add]) => (
+            <Section key={field} id={`sec-${field}`} title={t(title)}>
+              <AddFieldButton label={t(add)} onClick={() => onAdd(field)} disabled={editDisabled} />
+            </Section>
+          ))}
         {phones.length > 0 && (
           <Section
             id="sec-tel"
@@ -433,6 +444,11 @@ function AddressBlock({ lines }: { lines: string[] }) {
     </address>
   );
 }
+
+const ABSENT_FIELDS = [
+  ["tel", "s_phones_1", "add_phone"],
+  ["email", "s_emails_1", "add_email"],
+] as const;
 
 const AVATAR_CLASS =
   "col-start-1 row-start-2 my-[calc(var(--photo)/-2)] size-(--photo) self-center rounded-xl";

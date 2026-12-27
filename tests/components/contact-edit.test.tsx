@@ -164,6 +164,17 @@ const CARD_REGION = [
   "END:VCARD",
 ].join("\r\n");
 
+const CARD_ONE_PHONE = [
+  "BEGIN:VCARD",
+  "VERSION:3.0",
+  "UID:onephone",
+  "FN:Lia Roch",
+  "N:Roch;Lia;;;",
+  "TEL;TYPE=CELL:+41790001111",
+  "ADR;TYPE=HOME:;;1 Elm St;Austin;;73301;US",
+  "END:VCARD",
+].join("\r\n");
+
 const CARD_DATED = [
   "BEGIN:VCARD",
   "VERSION:3.0",
@@ -184,6 +195,7 @@ const CARDS: Record<string, string> = {
   minimal: CARD_MINIMAL,
   textbday: CARD_TEXT_BDAY,
   org: CARD_ORG,
+  onephone: CARD_ONE_PHONE,
   blankphone: CARD_BLANK_PHONE,
 };
 
@@ -263,8 +275,11 @@ beforeEach(async () => {
   setupMocks();
 });
 
-async function renderEditView(id: string) {
-  const path = `/contacts/a/${id}?edit=true`;
+function renderEditView(id: string) {
+  return renderPage(`/contacts/a/${id}?edit=true`);
+}
+
+async function renderPage(path: string) {
   useSessionStore.setState({ auth: AUTH, selectedBook: null });
   window.history.replaceState({}, "", path);
   const router = createRouter({
@@ -314,6 +329,76 @@ describe("edit mode — enter/leave", () => {
   });
 });
 
+describe("adding a phone from the reading view", () => {
+  const ADD_PHONE = "Ajouter un téléphone";
+
+  it("leaves without asking when nothing is typed", async () => {
+    const { article } = await renderPage("/contacts/a/minimal");
+    const user = userEvent.setup();
+    await user.click(within(article).getByRole("button", { name: ADD_PHONE }));
+    const added = await waitFor(() => {
+      const input = article.querySelector('input[type="tel"]');
+      expect(document.activeElement).toBe(input);
+      return input;
+    });
+    expect(added).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Modifier (E)" }));
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("edit"));
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(article.querySelector('input[type="tel"]')).toBeNull();
+  });
+
+  it("adds nothing when the history opens the form again", async () => {
+    const { article, router } = await renderPage("/contacts/a/minimal");
+    await userEvent.setup().click(within(article).getByRole("button", { name: ADD_PHONE }));
+    await waitFor(() => expect(article.querySelector('input[type="tel"]')).not.toBeNull());
+    await act(() =>
+      router.navigate({ to: "/contacts/$book/$id", params: { book: "a", id: "minimal" } }),
+    );
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    act(() => router.history.back());
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("edit"));
+    expect(article.querySelector('input[type="tel"]')).toBeNull();
+  });
+
+  it("opens the blank phone the card holds instead of adding a second one", async () => {
+    const { article } = await renderPage("/contacts/a/blankphone");
+    expect(within(article).getByRole("button", { name: ADD_PHONE })).toBeTruthy();
+    expect(within(article).queryByRole("link", { name: "Appeler" })).toBeNull();
+    expect(article.querySelector('a[href="tel:"]')).toBeNull();
+
+    const user = userEvent.setup();
+    await user.click(within(article).getByRole("button", { name: ADD_PHONE }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(article.querySelector('input[type="tel"]')),
+    );
+    expect(article.querySelectorAll('input[type="tel"]')).toHaveLength(1);
+    await user.keyboard("0790001111");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1));
+    expect(mockUpdateCard.mock.calls[0]?.[3].match(/^TEL.*$/gm)).toEqual(["TEL:0790001111"]);
+  });
+
+  it("focuses the added phone right after the only one was removed", async () => {
+    const { article } = await renderEditView("onephone");
+    const user = userEvent.setup();
+    await user.click(within(article).getByRole("button", { name: "Supprimer le numéro" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
+    await user.click(await within(article).findByRole("button", { name: ADD_PHONE }));
+    await waitFor(() => {
+      const inputs = article.querySelectorAll<HTMLInputElement>('input[type="tel"]');
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]?.value).toBe("");
+      expect(document.activeElement).toBe(inputs[0]);
+    });
+  });
+});
+
 describe("edit mode — add/remove fields", () => {
   it("shows add phone button and adds a row under the others, focused", async () => {
     const { article } = await renderEditView("editable");
@@ -357,14 +442,14 @@ describe("edit mode — add/remove fields", () => {
     await user.click(screen.getByRole("button", { name: "Annuler" }));
     await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(article.querySelector("#sec-tel")).toBeNull();
+    expect(article.querySelector('a[href^="tel:"]')).toBeNull();
   });
 
   it("does not show a blank phone the card holds", async () => {
     const { article } = await renderEditView("blankphone");
     await userEvent.setup().click(screen.getByRole("button", { name: "Annuler" }));
     await waitFor(() => expect(article.getAttribute("data-mode")).toBe("view"));
-    expect(article.querySelector("#sec-tel")).toBeNull();
+    expect(article.querySelector('a[href^="tel:"]')).toBeNull();
     expect(within(article).queryByRole("link", { name: "Appeler" })).toBeNull();
   });
 

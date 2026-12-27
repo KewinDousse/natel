@@ -9,7 +9,15 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { useContactGroupEdits } from "@/hooks/use-contact-group-edits";
 import { useContactNavigation } from "@/hooks/use-contact-navigation";
 import { useEditShortcuts } from "@/hooks/use-edit-shortcuts";
@@ -345,13 +353,23 @@ function ContactFiche({
   );
 
   // Draft and base are taken from the current version when edit mode starts,
-  // and deliberately not refreshed while editing.
+  // and deliberately not refreshed while editing. A layout effect, so the form
+  // is never seen, nor its first field looked for, on an earlier draft.
   const prevEdit = useRef(edit);
-  useEffect(() => {
+  /** The field to open the form on, when the reading view asked to add one. */
+  const adding = useRef<"tel" | "email" | null>(null);
+  useLayoutEffect(() => {
     if (edit && !prevEdit.current) {
       setManageFailure(null);
       setEditBase(contact);
-      dispatch({ type: "REBUILD", draft: buildDraft(contact) });
+      const rebuilt = buildDraft(contact);
+      dispatch({ type: "REBUILD", draft: rebuilt });
+      // A blank line the card holds takes the value, rather than a second one.
+      const field = adding.current;
+      adding.current = null;
+      if (field && rebuilt[field].length === 0) {
+        dispatch({ type: field === "tel" ? "ADD_TEL" : "ADD_EMAIL" });
+      }
       resetGroups(groups);
     }
     prevEdit.current = edit;
@@ -455,8 +473,10 @@ function ContactFiche({
   // The form never opens under a move or a delete in flight: its result
   // would take the page away with what was typed.
   const startEdit = useCallback(
-    (sectionId?: string) => {
-      if (!busy) enterEdit(sectionId);
+    (sectionId?: string, row: "tel" | "email" | null = null) => {
+      if (busy) return;
+      adding.current = row;
+      enterEdit(sectionId, row !== null);
     },
     [busy, enterEdit],
   );
@@ -1049,6 +1069,7 @@ function ContactFiche({
           contact={contact}
           groups={groups}
           onEdit={startEdit}
+          onAdd={(field) => startEdit(`sec-${field}`, field)}
           editDisabled={busy}
           manage={manageMenu("md")}
           notice={

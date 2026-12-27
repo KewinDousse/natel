@@ -17,6 +17,7 @@ function datesOf(text: string, locale: "en" | "fr", showDates = true): HTMLEleme
         contact={parse(text)}
         groups={[]}
         onEdit={vi.fn()}
+        onAdd={vi.fn()}
         onCopy={vi.fn()}
         onGroup={vi.fn()}
         showDates={showDates}

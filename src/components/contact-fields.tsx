@@ -227,23 +227,26 @@ export function RemoveButton({ label, onClick }: { label: string; onClick: () =>
 export function AddFieldButton({
   label,
   onClick,
+  disabled,
   className,
 }: {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "inline-flex h-11 items-center gap-1.5 rounded-md -ml-2.5 pl-2.5 pr-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        "inline-flex h-11 items-baseline gap-1.5 rounded-md -ml-2.5 pl-2.5 pr-3 text-sm leading-11 font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50",
         FOCUS_RING,
         className,
       )}
     >
-      <PlusIcon className="size-4" />
+      <PlusIcon className="size-4 self-center" />
       {label}
     </button>
   );

@@ -176,7 +176,7 @@ In the settings, a session the proxy opened signs out at the provider's sign-out
 
 ## Contact page: a reading view and a form
 
-Clicking a contact opens its page **to read**. "Edit" switches the same route to **the form**. The two are laid out separately, each for its job: the reading view shows only what the card has, in compact rows; the form shows every field the card can take, labelled. Switching keeps the section the user was looking at in place (see Switching), not every pixel.
+Clicking a contact opens its page **to read**. "Edit" switches the same route to **the form**. The two are laid out separately, each for its job: the reading view shows only what the card has, in compact rows (but see Contact with neither a phone nor an e-mail); the form shows every field the card can take, labelled. Switching keeps the section the user was looking at in place (see Switching), not every pixel.
 
 Why read first: people mostly look up, call and copy. Numbers must stay `tel:` links, and a keyboard must not pop up on mobile just to read. Per-field autosave is ruled out: each save is a full vCard PUT with `If-Match`, so autosave multiplies conflicts and makes "cancel" impossible.
 
@@ -265,6 +265,13 @@ takes the focus; on touch it has the usual muted colour. Birthday, groups and
 note form a separate area. Row labels such as Mobile and Work sit above their
 value below `xl` and to its left from `xl` (ADR 075).
 
+### Contact with neither a phone nor an e-mail
+
+The reading view shows the "Phone" and "Email" sections, each with the form's
+"Add" button instead of a value, which opens the form with that field added and
+focused. A blank line on the card counts as neither: the form opens on it
+instead of adding a second one.
+
 ### Section titles
 
 The reading view, the form and the settings share one style: ink, 600, 15px. The
@@ -344,7 +351,7 @@ without a save button, except the group format, saved from its dialog.
 3. The name, in the text face and in ink, in the order the list sorts by. It is the page's identity: no part of it is muted.
 4. Under it, muted: job title · organisation (the organisation is left out on an organisation's own card), then the nickname.
 5. Call (primary), Text and Email (secondary), for the first number and the first e-mail; absent when the card has neither.
-6. The sections the card has, and only those. A section's pencil opens the form on that section; on devices that hover, it shows on hover or focus, on touch it always shows.
+6. The sections the card has, and only those (see also Contact with neither a phone nor an e-mail). A section's pencil opens the form on that section; on devices that hover, it shows on hover or focus, on touch it always shows.
 7. Rows show a type label, a value and its copy button. The label sits to the left or above (see Reading view sections). A birthday, and a website without a label, have no type. Long type labels wrap within their column. No copy button on a phone's touch screen: a long press on a link already offers to copy.
    - E-mails and websites wrap instead of being cut.
    - Phones and e-mails are `tel:` and `mailto:` links. The primary number (first `TYPE=cell`, else the first number) is larger and bold.
