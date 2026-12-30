@@ -151,7 +151,7 @@ func ssoHeader(raw string) (string, error) {
 	return name, nil
 }
 
-// validHeaderName keeps to letters, digits, "-" and "_": the Caddyfile
+// validHeaderName keeps to letters, digits, "-" and "_": natel.caddy
 // reads the name too, where the rest of RFC 9110's token characters would
 // be quotes or placeholders.
 func validHeaderName(name string) bool {

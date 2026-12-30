@@ -10,8 +10,8 @@ data="${TMPDIR:-/tmp}/natel-e2e-radicale"
 rm -rf "$data"
 mkdir -p "$data"
 printf '%s:%s\n' "$E2E_USER" "$E2E_PASSWORD" > "$data/users"
-# Headers of its own, as a web server in front of Baïkal can send: the
-# Caddyfile's /dav proxy must neither pass them on nor let them add to its
+# Headers of its own, as a web server in front of Baïkal can send:
+# natel.caddy's /dav proxy must neither pass them on nor let them add to its
 # own. Vite's drops only Server and X-Powered-By.
 cat > "$data/config" <<'CONFIG'
 [headers]

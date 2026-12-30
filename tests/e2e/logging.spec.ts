@@ -90,6 +90,8 @@ test("logs DAV status and timing without private request or response data", asyn
       "--no-healthcheck",
       "-v",
       `${root}/Caddyfile:/etc/caddy/Caddyfile:ro`,
+      "-v",
+      `${root}/natel.caddy:/etc/caddy/natel.caddy:ro`,
       "-e",
       `NATEL_HEALTH_PORT=${await freePort()}`,
       "-e",

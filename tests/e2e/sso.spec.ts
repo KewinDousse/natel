@@ -98,6 +98,8 @@ test.beforeAll(async () => {
       "-v",
       `${root}/Caddyfile:/etc/caddy/Caddyfile:ro`,
       "-v",
+      `${root}/natel.caddy:/etc/caddy/natel.caddy:ro`,
+      "-v",
       `${accountsDir}:/run/natel:ro`,
       "-e",
       `NATEL_HEALTH_PORT=${await freePort()}`,

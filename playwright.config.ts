@@ -92,13 +92,13 @@ export default defineConfig({
       gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
     },
     // With E2E_EXTERNAL_APP=1, something else already serves the app on
-    // APP_URL: CI runs the Docker image there, to exercise the Caddyfile.
+    // APP_URL: CI runs the Docker image there, to exercise its Caddy config.
     ...(process.env.E2E_EXTERNAL_APP === "1"
       ? []
       : [
           {
             // The production bundle behind Vite's preview server, whose /dav
-            // proxy mirrors the Caddyfile's.
+            // proxy mirrors natel.caddy's.
             command: `pnpm build && pnpm preview --host 127.0.0.1 --port ${new URL(APP_URL).port} --strictPort`,
             url: APP_URL,
             env: { VITE_DAV_URL: DAV_URL },

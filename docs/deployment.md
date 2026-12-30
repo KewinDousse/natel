@@ -72,6 +72,23 @@ The container runs as an unprivileged user, UID 10001. A new named volume on
 `/data` needs nothing; a host directory mounted there must belong to that
 user (`chown -R 10001:10001`).
 
+### What 1.x keeps
+
+From 1.0.0 on, an install keeps working across 1.x releases without changing
+its configuration. That covers:
+
+- the settings this page documents;
+- the image's ports, 8080 and 8443, its `/data` and its UID;
+- `import natel.caddy` in a [Caddy that serves other
+  sites](bare-metal.md#in-a-caddy-that-serves-other-sites);
+- without Docker, Natel's own `Caddyfile` and `natel.caddy`, unedited and both
+  replaced at each update.
+
+It leaves out any other variable the code reads, the global options of a
+Caddy that serves other sites, the versions of Caddy, Go and Node an install
+without Docker needs, and the
+[Xandikos example](#protecting-xandikos-with-a-password).
+
 ### HTTPS session cookies
 
 `NATEL_HTTPS_ONLY_COOKIE` defaults to `false`. Set it to `true` whenever
@@ -134,7 +151,8 @@ reaches the contacts. Put an authenticating proxy between them, and point
 [`tests/e2e/xandikos.Caddyfile`](../tests/e2e/xandikos.Caddyfile) is the Caddy
 site the end-to-end suite runs Xandikos behind, in its port form. Run it with
 the official Caddy image, mounted at `/etc/caddy/Caddyfile`, with the socket's
-folder shared. It reads these variables:
+folder shared. It is an example, which a release may change: keep your own
+copy. It reads these variables:
 
 | Variable                 | Value                                                                                                     |
 | ------------------------ | --------------------------------------------------------------------------------------------------------- |
@@ -342,8 +360,8 @@ with a reverse proxy, as in the Traefik example above, needs none of this.
 
 ### Without Docker
 
-Natel is static files, a Caddyfile and a small Go binary, so it runs on any
-machine with Caddy.
+Natel is static files, a Caddy configuration and a small Go binary, so it
+runs on any machine with Caddy.
 [bare-metal.md](bare-metal.md) covers the build, what changes in the settings,
 and the defaults to change for it to stay safe.
 

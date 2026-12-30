@@ -42,7 +42,7 @@ RUN apk upgrade --no-cache && apk add --no-cache ca-certificates mailcap \
   && chown -R natel:natel /data
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=builder /app/dist /usr/share/caddy
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile natel.caddy /etc/caddy/
 COPY --from=session /natel-session /usr/bin/natel-session
 ENV XDG_DATA_HOME=/data \
   NATEL_HTTP_PORT=8080 NATEL_HTTPS_PORT=8443 \

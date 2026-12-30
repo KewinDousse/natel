@@ -38,8 +38,8 @@ Then, depending on the change:
 - reading and writing vCards: `src/vcard/`, the `Contact` type in
   `src/model/contact.ts`, and the tests in `tests/vcard/`;
 - talking to the server: `src/dav/` and `src/queries/`;
-- the proxy, sign-in sessions and the image: `Caddyfile`, `session/` and
-  `Dockerfile`.
+- the proxy, sign-in sessions and the image: `Caddyfile`, `natel.caddy`,
+  `session/` and `Dockerfile`.
 
 ## Setup
 

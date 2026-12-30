@@ -132,7 +132,7 @@ export function devSession(davOrigin: string | undefined, davMethods: string[]):
       session(req, res);
       return;
     }
-    // The proxy's own 405 comes first, as in the Caddyfile. Its key, /dav,
+    // The proxy's own 405 comes first, as in natel.caddy. Its key, /dav,
     // matches any path that starts so.
     if (path?.startsWith("/dav") && davMethods.includes(req.method ?? "")) {
       const current = lookup(req, true);

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.skip(({ isMobile }) => isMobile, "the policy doesn't depend on the viewport");
 
-// The Caddyfile's policy, which Vite's preview sends too: no string becomes
+// natel.caddy's policy, which Vite's preview sends too: no string becomes
 // markup, whatever a card holds.
 test("refuses a string in an HTML sink", async ({ page }) => {
   await page.goto("/");
