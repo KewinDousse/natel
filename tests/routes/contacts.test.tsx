@@ -123,6 +123,7 @@ function makeContact(uid: string, overrides: Partial<Contact> = {}): Contact {
       photo: { kind: "unchanged" },
     },
     organization: "",
+    otherDates: [],
     groups: [],
     photo: null,
     photoWritable: true,

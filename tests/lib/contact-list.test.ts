@@ -70,6 +70,7 @@ function makeContact(overrides: ContactOverrides = {}): Contact {
       photo: { kind: "unchanged" },
     },
     organization: Array.isArray(org) ? org.join(", ") : (org ?? ""),
+    otherDates: [],
     groups: [],
     photo: null,
     photoWritable: true,

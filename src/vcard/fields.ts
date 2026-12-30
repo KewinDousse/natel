@@ -70,14 +70,14 @@ export function appleLabelProperty(raw: RawComponent, prop: RawProperty): RawPro
 
 export function appleLabelOf(raw: RawComponent, prop: RawProperty): string | undefined {
   const value = appleLabelProperty(raw, prop)?.getFirstValue();
-  return typeof value === "string" && value.length > 0 ? unescapeLabel(value) : undefined;
+  return typeof value === "string" && value.length > 0 ? unescapeText(value) : undefined;
 }
 
 /**
  * ical.js keeps an `X-` value as written, escapes included: a label is
  * vCard text (RFC 6350 §3.4), so it is read and written as such.
  */
-function unescapeLabel(value: string): string {
+export function unescapeText(value: string): string {
   return value.replace(/\\([\\,;nN])/g, (_, char: string) =>
     char === "n" || char === "N" ? "\n" : char,
   );

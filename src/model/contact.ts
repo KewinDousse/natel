@@ -131,6 +131,15 @@ export type Birthday = {
   valueType?: string;
 };
 
+/**
+ * A wedding anniversary or another date of the contact, read-only. A value
+ * that is no date has null parts and its text in `source`.
+ */
+export type OtherDate = Birthday & {
+  /** Its `X-ABLABEL`, or Apple's label for an anniversary; absent when it has none. */
+  label?: string;
+};
+
 /** A date a card records about itself, such as its `REV`. */
 export type CardDate = {
   /** Local midnight for a date alone, local time for a time without a zone. */
@@ -161,6 +170,8 @@ export type Contact = {
   // views: a change to `raw` leaves them as read.
   /** ORG as shown: every part, joined with ", ". */
   organization: string;
+  /** Every `ANNIVERSARY` and `X-ABDATE` with a value, in the card's order. */
+  otherDates: OtherDate[];
   /** CATEGORIES values, every property's, in order. */
   groups: string[];
   /** The photo to show (ADR 023), null when no `PHOTO` qualifies. */

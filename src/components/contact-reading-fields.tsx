@@ -19,8 +19,8 @@ export function ReadingSection({
       id={id}
       className="group/section relative border-t pt-1 xl:grid xl:grid-cols-[8.5rem_minmax(0,1fr)] xl:items-baseline xl:gap-x-3 xl:border-0 xl:pt-0"
     >
-      <div className="flex h-9 items-center">
-        <h2 className="text-body font-semibold">{title}</h2>
+      <div className="flex min-h-9 items-center py-1.5">
+        <h2 className="min-w-0 break-words text-body font-semibold">{title}</h2>
       </div>
       <div className="min-w-0">
         {Children.map(children, (child, index) => (

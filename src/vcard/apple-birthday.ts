@@ -61,11 +61,15 @@ export function commaJoinedOmitYear(
   const year = Number(date[1]);
   const month = Number(date[2]);
   const day = Number(date[3]);
-  // 2000 is a leap year: a year-less 29 February is a date.
-  if (month < 1 || month > 12 || day < 1 || day > new Date(2000, month, 0).getDate()) {
-    return undefined;
-  }
-  return { year: Number(omitted) === year ? null : year, month, day };
+  const shown = Number(omitted) === year ? null : year;
+  return dayExists(shown, month, day) ? { year: shown, month, day } : undefined;
+}
+
+/** Whether the calendar has this day; without a year, 29 February is one. */
+export function dayExists(year: number | null, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1) return false;
+  // Leap years repeat every 400 years, and Date reads a year below 100 as 1900 + year.
+  return day <= new Date(2000 + ((year ?? 0) % 400), month, 0).getDate();
 }
 
 /** A day and month without a year, on a vCard 3.0 card: written as Apple writes it. */

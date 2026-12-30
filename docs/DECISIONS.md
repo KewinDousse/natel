@@ -1806,3 +1806,32 @@ card, a nested birthday written in words gains `VALUE=TEXT`. If Natel and
 ical.js found different nested cards in a text, Natel would count the card
 among those it could not show, rather than save it with a line added or
 dropped.
+
+## 080 — Anniversaries and other dates are shown, read-only
+
+**Context.** Apple writes a contact's dates other than the birthday as
+`X-ABDATE`, named by the `X-ABLABEL` of its group, and vCard 4.0 has
+`ANNIVERSARY`. Both appear only as raw lines among the information not shown,
+where a date is hard to look up (#74). A form would have to choose which of
+the two properties a card gets, and 3.0, the version of new cards (ADR 008),
+has no `ANNIVERSARY`.
+
+**Decision.** The contact page shows every `X-ABDATE` and `ANNIVERSARY` that
+has a value, in any vCard version, and Natel never writes them:
+
+- A save writes each one, and its label, back as an unedited property
+  (ADR 005).
+- Its label is its group's `X-ABLABEL`, unless blank. An `ANNIVERSARY`
+  without one is a wedding anniversary.
+- A date reads as a birthday does: without a year in the forms of ADR 028,
+  039 and 078, and as text when it is not a date (ADR 064). Unlike a
+  birthday, a day or month that does not exist reads as text too.
+- The information not shown leaves out a date the page shows, with its label.
+  An empty one stays there.
+
+**Consequences.** Changing one of these dates still takes another client. A
+card that holds the same anniversary in both properties shows it twice. The
+page leaves out a time stored with a date; copying the date gives it. A date
+in the same group as a phone, an e-mail or a website still loses its label
+when the user chooses a type for that one (ADR 030). Dates in other
+properties, such as `X-ANNIVERSARY`, stay among the information not shown.

@@ -8,6 +8,8 @@
 
 import { Fragment, type ReactNode } from "react";
 import { useI18n } from "@/i18n/react";
+import type { TranslationKey } from "@/i18n/setup";
+import { appleBuiltInOf } from "@/lib/contact-edit";
 import { isWebUrl, valueHref } from "@/lib/contact-links";
 import {
   hasValue,
@@ -25,7 +27,13 @@ import { deviceMapApp, mapLinkOf } from "@/lib/map-link";
 import { cn } from "@/lib/utils";
 import { type CardDate, type Contact, typeValuesOf } from "@/model/contact";
 import { usePreferences } from "@/store/preferences";
-import { AddFieldButton, CopyButton, SectionEditButton, TypeLabel } from "./contact-fields";
+import {
+  AddFieldButton,
+  appleLabelText,
+  CopyButton,
+  SectionEditButton,
+  TypeLabel,
+} from "./contact-fields";
 import { ReadingRow as Row, ReadingSection as Section } from "./contact-reading-fields";
 import { BuildingAvatar, InitialsAvatar, PhotoAvatar } from "./photo-avatar";
 import { buttonClass, FOCUS_RING } from "./ui/button";
@@ -78,6 +86,7 @@ export function ContactView({
   const mapApp = usePreferences((state) => state.mapApp) ?? deviceMapApp(navigator.userAgent);
   const phoneFormat = usePreferences((state) => state.phoneFormat);
   const birthday = contact.fields.bday;
+  const otherDates = contact.otherDates;
   const note = contact.fields.note;
   const nickname = contact.fields.nickname;
   // An organisation's card is already named after it: only its units remain.
@@ -306,7 +315,8 @@ export function ContactView({
         <div
           className={cn(
             "space-y-2 xl:space-y-1",
-            (birthday || groups.length > 0 || note.length > 0) && "xl:mt-6 xl:border-t xl:pt-3",
+            (birthday || otherDates.length > 0 || groups.length > 0 || note.length > 0) &&
+              "xl:mt-6 xl:border-t xl:pt-3",
           )}
         >
           {birthday && birthday.source.length > 0 && (
@@ -342,6 +352,28 @@ export function ContactView({
                 </span>
               </Row>
             </Section>
+          )}
+
+          {keyed(otherDates, ({ label, source }) => `${label}\u0000${source}`).map(
+            ([key, date]) => (
+              <Section key={key} title={dateTitle(date.label, t)}>
+                <Row
+                  action={
+                    <CopyButton
+                      label={t("copy_bday")}
+                      onCopy={() => onCopy(birthdayCopyText(date))}
+                    />
+                  }
+                >
+                  <time
+                    dateTime={birthdayDateTime(date)}
+                    className="block break-words lg:text-body"
+                  >
+                    {formatBirthday(date, locale)}
+                  </time>
+                </Row>
+              </Section>
+            ),
           )}
 
           {groups.length > 0 && (
@@ -415,6 +447,13 @@ function CardDates({ created, revised }: { created: CardDate | null; revised: Ca
       ))}
     </p>
   );
+}
+
+/** A date's label as a title: "Other", Apple's or for lack of a label, wouldn't say of what. */
+function dateTitle(label: string | undefined, t: (key: TranslationKey) => string): string {
+  return label === undefined || appleBuiltInOf(label)?.toLowerCase() === "other"
+    ? t("s_other_date")
+    : appleLabelText(label, t);
 }
 
 /** Each item with a key of its own, even when two items are the same. */

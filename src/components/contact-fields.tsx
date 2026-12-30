@@ -58,6 +58,7 @@ const APPLE_LABELS: Record<string, TranslationKey> = {
   partner: "ab_partner",
   assistant: "ab_assistant",
   manager: "ab_manager",
+  anniversary: "ab_anniversary",
 };
 
 export function appleLabelText(label: string, t: (key: TranslationKey) => string): string {

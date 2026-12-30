@@ -248,7 +248,7 @@ checking, with `aria-disabled`; a polite status region announces the result or e
 `/contacts/<book>/new` is the form on a blank vCard 3.0 card, with no reading view to go back to. Save creates the card in the selected book (`If-None-Match: *`) and lands on its page, read; cancel goes back to the list. A 412 on create is an error, not an edit conflict.
 
 ### Sections
-The form groups values in this order: phones, e-mails, addresses, birthday, groups, website, nickname, note. The reading view uses phones, e-mails, addresses, website, birthday, groups, note; the nickname is under the name. Form sections open with a light rule and an icon-led title; the title’s right slot holds the section’s action. Titles follow the number of values ("Phone" / "Phones").
+The form groups values in this order: phones, e-mails, addresses, birthday, groups, website, nickname, note. The reading view uses phones, e-mails, addresses, website, birthday, other dates, groups, note; the nickname is under the name. Form sections open with a light rule and an icon-led title; the title’s right slot holds the section’s action. Titles follow the number of values ("Phone" / "Phones").
 
 ### Reading view identity
 
@@ -277,6 +277,18 @@ above copy. Copy is drawn in the `input` colour until its row is pointed at or i
 takes the focus; on touch it has the usual muted colour. Birthday, groups and
 note form a separate area. Row labels such as Mobile and Work sit above their
 value below `xl` and to its left from `xl` (ADR 075).
+
+### Other dates
+
+The reading view shows a wedding anniversary and any other date of the card
+(ADR 080) after the birthday, each in a section of its own, in the card's
+order. The title is the date's label, which wraps: Apple's built-in ones are
+translated, custom ones show as stored, and a date without one, or with Apple's
+"Other", is an "Other date". French says "Anniversaire de mariage", since
+"Anniversaire" is the birthday. The date reads and copies as the birthday does,
+without an age; a value that is no date shows as stored. There is no edit
+action: the form has no such field. What shows is left out of the
+information-not-shown dialog.
 
 ### Contact with neither a phone nor an e-mail
 
@@ -622,7 +634,7 @@ Offline state.
 These elements appear in the references, but which vCard property they read and write is not decided. Don't build them until it is recorded in `docs/DECISIONS.md`.
 
 - **Favourite** (top-right of the contact page): no standard vCard property.
-- **"Other date"**: `ANNIVERSARY` is vCard 4.0 only, and cards are created as 3.0 (ADR 008).
+- **Editing an "Other date"**: the reading view shows them (see Other dates); how the form would write them is not decided (ADR 080).
 
 ## Keyboard shortcuts
 Single keys never fire while typing in a field, in a menu, behind a dialog, or with a modifier they don't expect (Shift and AltGr are left to the layout, since some need them for `/` or `?`).

@@ -4,7 +4,7 @@
  */
 
 import ICAL from "ical.js";
-import { isCommaJoinedOmitYear } from "./apple-birthday";
+import { dayExists, isCommaJoinedOmitYear } from "./apple-birthday";
 import { versionOf } from "./fields";
 import { joinedDesign, type ParameterDesignSet } from "./joined-types";
 import type { RawComponent, RawProperty } from "./raw";
@@ -493,6 +493,28 @@ export function keepNonDatesAsWritten(): void {
       };
     }
   }
+}
+
+/**
+ * The date ical.js reads in `text`, of a property it holds as text or by the
+ * card's version, such as `X-ABDATE`. Undefined when it isn't a date
+ * (ADR 064) or its day doesn't exist.
+ */
+export function dateIn(
+  text: string,
+): { source: string; year: number | null; month: number | null; day: number | null } | undefined {
+  const codec = (ICAL.design.vcard.value as Record<string, DateCodec | undefined>)[
+    "date-and-or-time"
+  ];
+  if (!codec?.decorate) throw new Error("ical.js has no vCard date-and-or-time value");
+  const source = String(codec.fromICAL(text));
+  // ical.js reads the hour of a time alone, `10:22`, as a year.
+  if (!/^(\d{4}|--)/.test(source) || !codec[READS_AS_DATE]?.(source)) return undefined;
+  const read = codec.decorate(source) as { year?: unknown; month?: unknown; day?: unknown };
+  const part = (value: unknown) => (typeof value === "number" ? value : null);
+  const [year, month, day] = [part(read.year), part(read.month), part(read.day)];
+  if (month !== null && !dayExists(year, month, day ?? 1)) return undefined;
+  return { source, year, month, day };
 }
 
 /**
