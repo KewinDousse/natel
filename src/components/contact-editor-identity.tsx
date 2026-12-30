@@ -1,4 +1,4 @@
-import type { Dispatch } from "react";
+import type { Dispatch, RefObject } from "react";
 import { useId } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
@@ -9,11 +9,14 @@ import { Field } from "./contact-editor-parts";
 import { fieldClass } from "./ui/button";
 
 export function ContactEditorIdentity({
+  firstFieldRef,
   draft,
   dispatch,
   errors,
   onBlurValidate,
 }: {
+  /** The part of the name the list sorts by, which comes first. */
+  firstFieldRef: RefObject<HTMLInputElement | null>;
   draft: ContactDraft;
   dispatch: Dispatch<DraftAction>;
   errors: ValidationErrors;
@@ -26,10 +29,11 @@ export function ContactEditorIdentity({
   const nameOrder = nameOrderOf(sortBy);
   return (
     <div className="mt-5 grid grid-cols-2 gap-3">
-      {nameOrder.map((part) => (
+      {nameOrder.map((part, i) => (
         <Field key={part} label={t(part === "family" ? "label_family" : "label_given")}>
           {(id) => (
             <input
+              ref={i === 0 ? firstFieldRef : undefined}
               id={id}
               type="text"
               value={draft[part]}

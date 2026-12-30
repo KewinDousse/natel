@@ -12,6 +12,7 @@ import {
   type FieldKind,
   newDraftAddress,
   newDraftField,
+  newDraftPhone,
   withKind,
 } from "./contact-edit";
 
@@ -52,7 +53,7 @@ export function draftReducer(state: ContactDraft, action: DraftAction): ContactD
     case "REBUILD":
       return { ...action.draft };
     case "ADD_TEL":
-      return { ...state, tel: [...state.tel, newDraftField()] };
+      return { ...state, tel: [...state.tel, newDraftPhone()] };
     case "ADD_EMAIL":
       return { ...state, email: [...state.email, newDraftField()] };
     case "SET_FAMILY":

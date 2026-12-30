@@ -69,7 +69,7 @@ describe("apple-bob.vcf (iCloud web export)", () => {
     expect(after).toEqual(
       [
         ...before,
-        JSON.stringify(["tel", { group: undefined }, "phone-number", ["+41 31 000 00 04"]]),
+        JSON.stringify(["tel", { type: "cell" }, "phone-number", ["+41 31 000 00 04"]]),
       ].sort(),
     );
     expect(named(properties(out), "note")).toEqual([

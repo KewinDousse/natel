@@ -158,6 +158,11 @@ export function buildDraft(contact: Contact): ContactDraft {
   return draftOf(contact);
 }
 
+/** The draft a new contact starts from: its phone and e-mail rows are open, and blank. */
+export function buildNewDraft(contact: Contact): ContactDraft {
+  return { ...buildDraft(contact), tel: [newDraftPhone()], email: [newDraftField()] };
+}
+
 // Without resetting the ids, so it can run beside a draft being edited.
 function draftOf(contact: Contact): ContactDraft {
   return {
@@ -294,9 +299,14 @@ export function dirtyDiff(contact: Contact, draft: ContactDraft): DirtyFields {
   };
 }
 
-/** The blank TEL or EMAIL row the form's "Add" buttons give. */
+/** A blank row the form adds, of no kind. */
 export function newDraftField(): DraftField {
   return { id: nextId(), value: "", type: "", _orig: { value: "" }, added: true };
+}
+
+/** A blank phone row the form adds: a mobile unless told otherwise. */
+export function newDraftPhone(): DraftField {
+  return { ...newDraftField(), type: "cell" };
 }
 
 /** The rows a save writes: a blank one the card holds stays, a blank one just added doesn't. */

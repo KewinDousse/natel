@@ -27,6 +27,7 @@ import { bookParam } from "@/lib/book-param";
 import {
   applyDraft,
   buildDraft,
+  buildNewDraft,
   type CardConflict,
   type ConflictOutcome,
   type ContactDraft,
@@ -254,7 +255,8 @@ function ContactFiche({
   // ETag, so a change made elsewhere meanwhile comes back as a 412 instead of
   // being written over.
   const [editBase, setEditBase] = useState(contact);
-  const initialDraft = useMemo(() => buildDraft(contact), [contact]);
+  const startDraft = isNew ? buildNewDraft : buildDraft;
+  const initialDraft = useMemo(() => startDraft(contact), [contact, startDraft]);
   const [draft, dispatch] = useReducer(draftReducer, initialDraft);
   // The draft as it is now, for a save that ends after it changed.
   const draftRef = useRef(draft);
@@ -399,7 +401,7 @@ function ContactFiche({
   const exitEdit = useCallback(
     (savedId?: string) => {
       editSession.current++;
-      dispatch({ type: "REBUILD", draft: buildDraft(contact) });
+      dispatch({ type: "REBUILD", draft: startDraft(contact) });
       setDraftGroups(groups);
       clearGroupFailures();
       setErrors({});
@@ -432,6 +434,7 @@ function ContactFiche({
     },
     [
       contact,
+      startDraft,
       groups,
       router,
       routeId,
@@ -567,9 +570,11 @@ function ContactFiche({
   // Validate on blur
   const handleBlurValidate = useCallback(() => {
     const validation = validateDraft(draft, dirty);
+    // The form opens in the name: leaving it blank to start elsewhere is no mistake yet.
+    if (isNew && errors.name === undefined) delete validation.name;
     setErrors(validation);
     if (invalidCount > 0) setInvalidCount(Object.keys(validation).length);
-  }, [draft, dirty, invalidCount]);
+  }, [draft, dirty, invalidCount, isNew, errors.name]);
 
   // After the contact's card: its group changes, then the end of the save.
   // Group changes that fail leave the save in place and stay pending, in

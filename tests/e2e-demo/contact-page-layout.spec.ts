@@ -73,7 +73,7 @@ test("shows a long email and website in full", async ({ page }) => {
 });
 
 for (const [button, field] of [
-  ["Add phone", "Phone number (Other)"],
+  ["Add phone", "Phone number (Mobile)"],
   ["Add email", "Email address (Other)"],
 ] as const) {
   test(`offers "${button}" on a contact with neither phone nor email`, async ({ page }) => {

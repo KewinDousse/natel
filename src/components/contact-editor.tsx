@@ -4,7 +4,7 @@
  * optional sections open on demand. The page owns the draft, save and dialogs.
  */
 
-import { type ComponentProps, type Dispatch, useRef, useState } from "react";
+import { type ComponentProps, type Dispatch, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
@@ -62,6 +62,12 @@ export function ContactEditor({
   const shown = (section: Optional) =>
     opened.has(section) || contact.fields[section].length > 0 || draft[section].length > 0;
   const formRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // A new contact is typed at once, starting with its name.
+  useEffect(() => {
+    if (isNew) nameRef.current?.focus({ preventScroll: true });
+  }, [isNew]);
 
   // A section asked for gets the focus, once it is on the page.
   const open = (section: Optional | "bday", sectionId: string) => {
@@ -121,6 +127,7 @@ export function ContactEditor({
       />
 
       <ContactEditorIdentity
+        firstFieldRef={nameRef}
         draft={draft}
         dispatch={dispatch}
         errors={errors}

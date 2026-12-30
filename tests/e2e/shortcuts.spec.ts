@@ -65,6 +65,10 @@ test("opens a new contact with N", async ({ page }) => {
   await signIn(page);
   await page.keyboard.press("n");
   await expect(page).toHaveURL(/\/contacts\/contacts\/new$/);
+  // Ready to type, without the shortcut's own letter.
+  const first = page.getByLabel(/^(First name|Prénom)$/);
+  await expect(first).toBeFocused();
+  await expect(first).toHaveValue("");
 });
 
 test("saves with Ctrl+Enter from a field", async ({ page }) => {
