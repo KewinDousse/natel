@@ -1692,8 +1692,7 @@ describe("toast timing", () => {
       act(async () => {
         vi.advanceTimersByTime(ms);
       });
-    // jsdom runs animation frames on one setInterval it never restarts: a faked
-    // one would stop them for every later test in this file.
+    // Only the timers the toast uses.
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
     try {
       await user.click(copy);
@@ -1706,6 +1705,9 @@ describe("toast timing", () => {
       await advance(2000);
       expect(screen.queryByText("Copié")).toBeNull();
     } finally {
+      // jsdom may have a frame waiting on a faked timer: dropped with it, no
+      // later test in this file would get a frame.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
       vi.useRealTimers();
     }
   });
