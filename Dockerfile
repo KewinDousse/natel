@@ -1,7 +1,7 @@
 # Base images are pinned by digest; Dependabot moves the digests.
 # Build stage. Its output is static files, the same for every platform: it
 # runs once, natively, and each platform's image copies it.
-FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
+FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 # The build runs third-party code, so it gets Alpine's package fixes too.
 # Corepack and pnpm handle installs; the bundled npm is not needed.
