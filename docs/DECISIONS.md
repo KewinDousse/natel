@@ -1628,7 +1628,7 @@ without it, the app hides that session's sign-out button.
 This amends ADR 032 and, in `AGENTS.md`, invariants 2 and 3, "Release
 update checks" and "Out of scope", which the implementation updates.
 ADR 074 makes `NATEL_SSO_PROXY_SECRET` optional behind an explicit
-setting.
+setting. ADR 082 renames the mode `natel_login` to `carddav`.
 
 **Rejected.** Forwarding the header: few CardDAV servers accept it.
 `NATEL_TRUSTED_PROXIES` alone: an address is not an identity.
@@ -1868,3 +1868,53 @@ behaviour, which this rule does not always match: ADR 064 retypes a birthday
 as text, ADR 068 adds an empty `TYPE` beside a parameter without a value, and
 a 3.0 save drops another parameter that a comma joins to a birthday's `VALUE`
 (ADR 078).
+
+## 082 — The form-only sign-in mode is named `carddav`
+
+**Context.** ADR 071 names the default value of `NATEL_AUTH_MODE`
+`natel_login`. The name suggests an account of Natel's own, which doesn't
+exist: the form takes the CardDAV server's username and password, and that
+server checks them. No release has the setting yet. Once one does, changing a
+value breaks the configuration of the installs that set it (#65).
+
+**Decision.** The mode that signs users in with the form only is `carddav`.
+It stays the default. `natel-session` refuses to start with `natel_login`,
+as with any unknown value. This amends ADR 071, whose other guarantees hold.
+
+**Rejected.** `password`: it reads as a password set for Natel itself.
+`form`: it doesn't say whose credentials the form takes.
+
+**Consequences.** An install built from the main branch that sets
+`natel_login` doesn't start until its operator changes the value. The other
+modes use CardDAV accounts too, which the name `carddav` doesn't tell.
+
+## 083 — What an install can rely on across 1.x
+
+**Context.** 1.0.0 promises that an install keeps working across 1.x
+releases without changing its configuration (#65). Outside Docker, a Caddy
+that serves other sites holds a copy of Natel's site, which goes stale
+whenever a release changes that site.
+
+**Decision.** Across 1.x, these keep their names, meanings and defaults:
+- the settings the deployment documentation lists;
+- the image's ports, its data path and its user's UID;
+- `natel.caddy`, the file that holds Natel's whole site and that another
+  Caddyfile imports. It sets no global option and needs nothing defined in the
+  Caddyfile that imports it, and its snippets' names start with `natel_`. The
+  image serves the same file.
+
+An install that uses Natel's own Caddy files unedited keeps working when an
+update replaces them all. No 1.x release requires a new setting or refuses a
+value it accepted.
+
+Undocumented variables, the global options of a Caddy that serves other
+sites, the versions of the tools an install without Docker needs, and the
+Xandikos example are not covered.
+
+**Rejected.** Leaving the copied site out of the promise: each change to it
+would be manual work for those installs.
+
+**Consequences.** A poorly named setting or a poor default stays until 2.0.
+An operator who edits `natel.caddy` loses the edits at the next update. A new
+global option Natel needs still has to be added by hand in a Caddy that
+serves other sites.
