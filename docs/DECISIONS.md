@@ -785,8 +785,8 @@ placement, visibility and dismissal follow
 A new server process or Caddy module: neither is needed for this bounded function.
 
 **Consequences.** This is the sole release-check exception to invariant 2 and amends
-ADR 032. GitHub Pages can log the server's outbound IP. Operators can opt out before
-first use; a restart clears the cache. Failed checks do not affect contact use.
+ADR 032. Whoever serves the manifest can log the server's outbound IP.
+Operators can opt out before first use; a restart clears the cache. Failed checks do not affect contact use.
 The documentation and natel.app explain the external request at appropriate lengths.
 
 Amended by ADR 049 for manual checks.
