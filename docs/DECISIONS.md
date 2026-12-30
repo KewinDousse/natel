@@ -1306,6 +1306,7 @@ cards it could not show, and an import as unreadable. A card nested in it,
 such as a vCard 2.1 `AGENT`, is outside this entry, except the outer card's
 `NOTE`, which ADR 066 keeps whole.
 Amends ADR 053, 054, 061 and 066.
+ADR 079 amends this entry for a nested card.
 
 ## 063 — Baïkal tested from its release archive
 
@@ -1446,6 +1447,7 @@ requires, so an untouched note in such a card changes bytes but not text.
 Amended by ADR 062, which reads such a card with the 4.0 types: after a
 card nested in any card that does not open with `VERSION:3.0`, such as a
 vCard 2.1 `AGENT`, ical.js still splits a `NOTE`, and Natel joins it.
+ADR 079 replaces that joining.
 
 ## 067 — Dependabot's pull requests need no change note
 
@@ -1779,3 +1781,28 @@ save: ADR 012 and 028 leave an unchanged birthday as it is.
 so other clients keep reading the year 1604. Natel shows a value that is not
 a full date, such as a date with a time, as written. In a 3.0 card, a save
 still drops any other parameter that a comma joins to `VALUE`.
+
+## 079 — A card nested in another is read with the types of the card that holds it
+
+**Context.** ical.js switches to the 3.0 types at the first property of a
+nested card, such as a vCard 2.1 `AGENT`, and keeps them for the rest of the
+outer card. It writes the nested card and that rest with the outer card's
+types, the 4.0 ones unless the outer card opens with `VERSION:3.0` (ADR 062).
+Natel's save of another field then rewrote properties the user never changed,
+against ADR 005 (#71): in and after the nested card, `BDAY:19870412` gained
+`VALUE=DATE`, `TEL:1` gained `VALUE=PHONE-NUMBER`, and `GEO:geo:1,2` became
+`GEO;VALUE=FLOAT:geo:1,2`. ADR 066 joined back only the `NOTE`.
+
+**Decision.** A workaround for ical.js (invariant 6). In a card that does not
+open with `VERSION:3.0`, Natel's save writes a property in or after a nested
+card, at any depth, as it writes the same line in a card without one: Natel
+has ical.js read the whole card with the 4.0 types it writes the card with.
+No card gains a `VERSION`. In a card that opens with `VERSION:3.0`, which
+ical.js reads and writes with the 3.0 types throughout, Natel retypes as text
+a nested birthday that is not a date, as ADR 064 does the card's own.
+
+**Consequences.** Natel reads a card that holds a nested card twice. In a 3.0
+card, a nested birthday written in words gains `VALUE=TEXT`. If Natel and
+ical.js found different nested cards in a text, Natel would count the card
+among those it could not show, rather than save it with a line added or
+dropped.

@@ -35,7 +35,6 @@ import {
 import {
   decodeEscapedSemicolons,
   encodeVcard3Semicolons,
-  joinSplitNotes,
   keepNonDatesAsWritten,
   keepNumbersAndBooleansAsWritten,
   keepTimestampsAsWritten,
@@ -106,7 +105,6 @@ export function parse(text: string, href = "", etag = ""): Contact {
   const raw = new ICAL.Component(parseWithWrittenTypes(text));
   retypeTextBirthdays(raw);
   unescapeDataUriSemicolons(raw);
-  joinSplitNotes(raw);
   retypeEditedProperties(raw);
 
   const uid = readUid(raw) ?? "";
@@ -591,7 +589,6 @@ export function splitCards(fileText: string): string[] {
  */
 export function readImportCard(cardText: string): { uid: string | null; name: string } {
   const raw = new ICAL.Component(parseWithWrittenTypes(cardText));
-  joinSplitNotes(raw);
   retypeEditedProperties(raw);
   const uid = readUid(raw);
   const fn = String(raw.getFirstPropertyValue("fn") ?? "").trim();
