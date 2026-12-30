@@ -20,6 +20,7 @@ import {
   APPLE_NO_YEAR,
   APPLE_OMIT_YEAR,
   dateValueTypeOf,
+  isCommaJoinedOmitYear,
   writesAppleYearless,
 } from "./apple-birthday";
 import {
@@ -324,12 +325,14 @@ export function updateBdayProperty(raw: RawComponent, bday: EditableFields["bday
   // date-time form for a year-month or year-only date.
   const sourceDate = bday.source.replace(/T.*$/, "");
   const sourceTime = bday.source.slice(sourceDate.length);
-  if (bday.valueType !== "text" && sourceTime.length > 0 && sourceDate.length === dateStr.length) {
+  const heldType = (prop.toJSON() as [string, unknown, string])[2];
+  // The marker joined to VALUE with a comma (ADR 078) is no type to keep.
+  const keepsTime = bday.valueType !== "text" && !isCommaJoinedOmitYear(heldType);
+  if (keepsTime && sourceTime.length > 0 && sourceDate.length === dateStr.length) {
     prop.setValue(dateStr + sourceTime);
   } else {
     const dateType = dateValueTypeOf(raw);
-    const jcal = prop.toJSON() as [string, unknown, string, unknown];
-    if (jcal[2] !== dateType) prop.resetType(dateType);
+    if (heldType !== dateType) prop.resetType(dateType);
     prop.setValue(dateStr);
   }
   if (appleForm) prop.setParameter(APPLE_OMIT_YEAR, String(APPLE_NO_YEAR));

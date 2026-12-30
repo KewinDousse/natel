@@ -13,7 +13,7 @@ import {
   typesIn,
   type VCardAddress,
 } from "../model/contact";
-import { appleOmittedYear } from "./apple-birthday";
+import { appleOmittedYear, commaJoinedOmitYear } from "./apple-birthday";
 import { addressCodesOf, appleLabelOf, groupOf, valueText } from "./fields";
 import { componentOf, type RawComponent, type RawProperty } from "./raw";
 
@@ -84,6 +84,8 @@ export function readBirthday(raw: RawComponent): Birthday | null {
   const jcal = prop.toJSON() as [string, Record<string, string | string[]>, string, unknown];
   const source = String(jcal[3] ?? "");
   const valueType = jcal[2] || undefined;
+  const joined = commaJoinedOmitYear(valueType, source);
+  if (joined) return { source, valueType, ...joined };
   let value: unknown;
   try {
     value = prop.getFirstValue();

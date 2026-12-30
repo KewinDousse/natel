@@ -519,6 +519,7 @@ through a save. A 3.0 card with `--MMDD` gets Apple's form once its birthday
 is edited.
 
 Amended by ADR 039 for iOS cards without the omitted-year marker.
+Amended by ADR 078 for a marker joined to `VALUE` with a comma.
 
 ## 029 — `REV` moves to the time of each save
 
@@ -1748,3 +1749,33 @@ rank, and the user's explicit choice still come first.
 **Consequences.** Someone who reads French, and whose browser lists neither
 French nor English, now has to choose French on the sign-in screen or in the
 settings.
+
+## 078 — Apple's omitted-year marker joined to `VALUE` with a comma is kept as written
+
+**Context.** Some cards join Apple's omitted-year marker (ADR 028) to
+`VALUE` with a comma where the semicolon belongs:
+`BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03`. An address book moved
+from Google Contacts to Radicale holds many (#73). The line is malformed: its
+`VALUE` names no value type. In a 3.0 card, ical.js types a birthday by its
+value alone and drops `VALUE`. Natel showed the year 1604, and its save of
+another field wrote `BDAY;VALUE=DATE:16040503`, which no longer says that the
+year is a placeholder, against ADR 005.
+
+**Decision.** A workaround for ical.js and for these cards (invariant 6), in
+every vCard version, for a birthday whose `VALUE` is
+`DATE,X-APPLE-OMIT-YEAR=<year>`:
+
+- Natel's save of another field writes that `VALUE`, in upper case, and the
+  birthday's value as the card holds them.
+- Natel reads a full date as ADR 028 reads the marker: without a year when
+  the marker names the date's year.
+- Once the user edits the birthday, Natel writes it in ADR 028's forms, the
+  marker after a semicolon.
+
+**Rejected.** Reading the comma as a semicolon, which repairs the line on any
+save: ADR 012 and 028 leave an unchanged birthday as it is.
+
+**Consequences.** The card stays malformed until the user edits its birthday,
+so other clients keep reading the year 1604. Natel shows a value that is not
+a full date, such as a date with a time, as written. In a 3.0 card, a save
+still drops any other parameter that a comma joins to `VALUE`.

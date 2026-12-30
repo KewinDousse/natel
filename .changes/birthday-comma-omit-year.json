@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "A birthday without a year whose card joins Apple's marker to `VALUE` with a comma, as in `BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03`, now shows without the year 1604, and saving another field no longer drops the marker."
+}

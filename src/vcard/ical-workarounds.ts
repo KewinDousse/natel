@@ -4,6 +4,7 @@
  */
 
 import ICAL from "ical.js";
+import { isCommaJoinedOmitYear } from "./apple-birthday";
 import { versionOf } from "./fields";
 import { joinedDesign, type ParameterDesignSet } from "./joined-types";
 import type { RawComponent, RawProperty } from "./raw";
@@ -66,11 +67,14 @@ type ParseMultiValue = (
   designSet: unknown,
   structuredValue?: string | false,
 ) => unknown;
+/** A `VALUE` that joins Apple's omitted-year marker, and the property value written after it. */
+type WrittenValue = { type: string; value: string };
+type ReadParameters = Record<string, unknown> & { [WRITTEN_VALUE]?: WrittenValue };
 type ParseParameters = ((
   line: string,
   start: number,
   designSet: ParameterDesignSet,
-) => [params: Record<string, unknown>, value: unknown, valuePos: number]) & {
+) => [params: ReadParameters, value: unknown, valuePos: number]) & {
   [READS_CONTENT_LINES]?: true;
 };
 /** Whether a parse reads bare parameters as types, and whether it met one. */
@@ -87,6 +91,9 @@ type ScannedParameter = { name: string; values: string[]; quoted: boolean; start
 type TrailingBare = { names: string; start: number };
 
 const READS_CONTENT_LINES = Symbol.for("natel.vcard.readsContentLines");
+// On the parameters the reader returns, which ical.js puts in the property
+// it builds: keepJoinedOmitYearAsWritten takes it from there.
+const WRITTEN_VALUE = Symbol.for("natel.vcard.writtenValue");
 // On the parser rather than in this module, so a reader patched by an earlier
 // evaluation of index.ts (hot reload, tests) sees what parseWithWrittenTypes sets.
 const BARE_PARAMETERS = Symbol.for("natel.vcard.bareParameters");
@@ -132,6 +139,21 @@ const bareParametersAsTypes = (
     pos = end;
   }
   return met && line[pos] === ":" ? { line: rewritten + line.slice(pos), end: pos } : undefined;
+};
+
+/**
+ * Records, on the parameters read from `line`, a `VALUE` that joins Apple's
+ * omitted-year marker, with the property value as written.
+ */
+const recordJoinedOmitYear = (
+  line: string,
+  [params, value, valuePos]: ReturnType<ParseParameters>,
+): void => {
+  const type = params.value;
+  if (typeof type !== "string" || !isCommaJoinedOmitYear(type) || valuePos === -1) return;
+  // ical.js takes the property value after the first `:` past the parameters.
+  const colon = line.indexOf(":", valuePos + [value].flat().map(String).join("").length);
+  if (colon !== -1) params[WRITTEN_VALUE] = { type, value: line.slice(colon + 1) };
 };
 
 /** Whether a card with this VERSION value is read as vCard 2.1. */
@@ -321,9 +343,11 @@ export function readContentLinesAsRfc6350(): void {
 
   const readParameters: ParseParameters = (line, start, designSet) => {
     const bare = parser[BARE_PARAMETERS];
-    return bare?.asTypes
+    const read = bare?.asTypes
       ? readAs21(line, start, designSet, bare)
       : readWritten(line, start, designSet);
+    recordJoinedOmitYear(line, read);
+    return read;
   };
 
   const readWritten: ParseParameters = (line, start, designSet) => {
@@ -720,7 +744,7 @@ export function parseWithWrittenTypes(text: string): CardJCal {
   if (strict && (value === "3.0" || !grouped)) {
     const kept = metBare ? parseReadingBareAs(card, false).jCal : jCal;
     if (!isCard(kept)) throw new Error("not a vCard");
-    return flattenRepeatedParameters(kept);
+    return flattenRepeatedParameters(keepJoinedOmitYearAsWritten(kept));
   }
   const { lines, begin } = splitAtBegin(card);
   if (begin === -1) throw new Error("not a vCard");
@@ -728,7 +752,7 @@ export function parseWithWrittenTypes(text: string): CardJCal {
   const read = parseReadingBareAs(lines.join(""), as21).jCal;
   if (!isCard(read)) throw new Error("not a vCard");
   read[1].shift();
-  return flattenRepeatedParameters(read);
+  return flattenRepeatedParameters(keepJoinedOmitYearAsWritten(read));
 }
 
 /**
@@ -750,6 +774,31 @@ function flattenRepeatedParameters<T extends readonly unknown[]>(jCal: T): T {
   }
   for (const component of Array.isArray(components) ? components : []) {
     if (Array.isArray(component)) flattenRepeatedParameters(component);
+  }
+  return jCal;
+}
+
+/**
+ * ical.js types a 3.0 `BDAY` by its value alone and drops its `VALUE`, so a
+ * save of another field would cut `VALUE=DATE,X-APPLE-OMIT-YEAR=1604`, a
+ * marker some cards join with a comma, down to `VALUE=DATE`. Hold such a
+ * `BDAY` as ical.js holds it in a 4.0 card, typed by its whole `VALUE`, with
+ * its value as written. See DECISIONS.md 078.
+ */
+function keepJoinedOmitYearAsWritten<T extends readonly unknown[]>(jCal: T): T {
+  const [, properties, components] = jCal;
+  for (const property of Array.isArray(properties) ? properties : []) {
+    const params: unknown = Array.isArray(property) ? property[1] : undefined;
+    if (typeof params !== "object" || params === null) continue;
+    const read = params as ReadParameters;
+    const written = read[WRITTEN_VALUE];
+    if (!written) continue;
+    delete read[WRITTEN_VALUE];
+    if (property[0] !== "bday") continue;
+    property.splice(2, Infinity, written.type.toLowerCase(), written.value);
+  }
+  for (const component of Array.isArray(components) ? components : []) {
+    if (Array.isArray(component)) keepJoinedOmitYearAsWritten(component);
   }
   return jCal;
 }
