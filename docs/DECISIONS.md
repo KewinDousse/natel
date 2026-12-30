@@ -1835,3 +1835,36 @@ page leaves out a time stored with a date; copying the date gives it. A date
 in the same group as a phone, an e-mail or a website still loses its label
 when the user chooses a type for that one (ADR 030). Dates in other
 properties, such as `X-ANNIVERSARY`, stay among the information not shown.
+
+## 081 — A new workaround reads malformed data as meant and repairs it when the user edits it
+
+**Context.** Cards hold lines that break their RFC or a client's convention:
+a marker joined with a comma (ADR 078, #73), a parameter without a value
+(ADR 068), a birthday in words (ADR 064). Natel can often tell what the
+writer meant. Each workaround has settled on its own whether a save of
+another field may then rewrite the line, and they differ: ADR 064 adds
+`VALUE=TEXT` to a birthday in words, ADR 078 keeps its line as written.
+
+**Decision.** A workaround added after this entry, for a malformed line that
+Natel can read:
+
+- shows what the line means when one reading is evident;
+- on a save of another field, writes the line back with the same value and
+  the same parameters: only the line's bytes and its place in the card may
+  change, as in ADR 054 and 070;
+- writes well formed what the user edits;
+- changes a line's value or parameters without the user only when the value
+  cannot be read from the line as written, the cause is known and the line
+  has one possible reading, as ADR 053 does for a photo.
+
+**Rejected.** Repairing a malformed line on any save: a repair is a guess,
+and a wrong one changes many cards without the user knowing and reaches every
+synced device.
+
+**Consequences.** A malformed card stays wrong for other clients until the
+user edits the field: someone with many such cards edits each one. Natel
+offers no repair of a whole address book. The earlier workarounds keep their
+behaviour, which this rule does not always match: ADR 064 retypes a birthday
+as text, ADR 068 adds an empty `TYPE` beside a parameter without a value, and
+a 3.0 save drops another parameter that a comma joins to a birthday's `VALUE`
+(ADR 078).
