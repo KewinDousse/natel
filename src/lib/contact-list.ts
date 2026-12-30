@@ -168,6 +168,14 @@ export function railIndexAt(
   return before + 1 + Math.min(hidden - 1, Math.floor((at - slot) * hidden));
 }
 
+/** The slot showing `letter` among `slots`: its own, or the dot that stands for it; -1 without one. */
+export function railSlotOf(slots: readonly (string | null)[], letter: string): number {
+  const index = RAIL_LETTERS.indexOf(letter);
+  if (index === -1) return -1;
+  const next = slots.findIndex((each) => each !== null && RAIL_LETTERS.indexOf(each) >= index);
+  return next === -1 || slots[next] === letter ? next : next - 1;
+}
+
 /**
  * A row's name in the order of the sort toggle: the part the list is sorted
  * by leads (and is set bold), so "Fortune Sarah" by last name, "Sarah Fortune"

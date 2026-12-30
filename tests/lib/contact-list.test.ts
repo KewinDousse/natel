@@ -21,6 +21,7 @@ import {
   RAIL_LETTERS,
   RAIL_SLOT_MIN,
   railIndexAt,
+  railSlotOf,
   railSlots,
   railTarget,
   searchTargetOf,
@@ -612,6 +613,29 @@ describe("N components holding several values", () => {
   it("finds the card by any of the values", () => {
     expect(matchesQuery(searchTargetOf(alix), "alix")).toBe(true);
     expect(buildGroups([alix], "family", "alix").flatMap((g) => g.contacts)).toEqual([alix]);
+  });
+});
+
+describe("railSlotOf", () => {
+  it("gives a letter its own slot, or the dot that hides it", () => {
+    expect(railSlotOf(RAIL_LETTERS, "M")).toBe(12);
+    // A • E • I • N • R • V • #
+    const short = railSlots(13 * RAIL_SLOT_MIN);
+    for (const [slot, letter] of short.entries()) {
+      if (letter !== null) expect(railSlotOf(short, letter)).toBe(slot);
+    }
+    for (const [index, letter] of RAIL_LETTERS.entries()) {
+      const slot = railSlotOf(short, letter);
+      expect(slot).toBeGreaterThanOrEqual(0);
+      if (short[slot] !== null) continue;
+      expect(RAIL_LETTERS.indexOf(short[slot - 1] ?? "")).toBeLessThan(index);
+      expect(RAIL_LETTERS.indexOf(short[slot + 1] ?? "")).toBeGreaterThan(index);
+    }
+  });
+
+  it("has none for an unknown letter or an empty rail", () => {
+    expect(railSlotOf(RAIL_LETTERS, "é")).toBe(-1);
+    expect(railSlotOf([], "A")).toBe(-1);
   });
 });
 

@@ -65,6 +65,8 @@ const PAIRS: [string, string, number][] = [
   ["highlight-foreground", "highlight", 4.5],
   ["selection-foreground", "selection", 4.5],
   ["muted-foreground", "selection", 4.5],
+  // The A–Z index's current letter.
+  ["selection-brand", "selection", 4.5],
   ["avatar-foreground", "avatar", 4.5],
   ...[1, 2, 3, 4, 5, 6].map((n): [string, string, number] => [
     "avatar-foreground",

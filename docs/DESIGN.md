@@ -22,7 +22,7 @@ Fonts come from Fontsource: no CDN, no Google Fonts URL, no remote images.
 ## Core rules
 
 1. **Directory grammar.** A contact row reads like a phone directory entry: the part the list sorts by in bold, the other after it, dotted leader, primary phone number right-aligned. The default sort is by first name (**Given** Family, ADR 026); by last name the row reads like a Swiss phone book, **Family** Given.
-2. **Red (`brand`) marks position, never action.** Allowed: wordmark, A–Z group letters, the 3px selection bar, the sign-in panel. Forbidden: buttons, links, error states, icons meaning "delete".
+2. **Red (`brand`) marks position, never action.** Allowed: wordmark, A–Z group letters, the A–Z rail's current letter, the 3px selection bar, the sign-in panel. Forbidden: buttons, links, error states, icons meaning "delete".
 3. **Primary action = ink pill.** Destructive actions use `destructive`, always with an icon and a text label.
 4. **Two typefaces, strict roles.** `font-display` (Big Shoulders 700) for the wordmark, the A–Z letters (group letters and rail), screen, state and dialog titles, and avatar initials; never for running text or labels. Everything else is `font-sans` (Work Sans): 400 for text, 600 for what this document calls bold, titles, labels, menu items and the other buttons, 500 for secondary buttons, the address-book switcher, the group filter, the sort pills and the conflict table's field names. Only the contact's name on its page takes 700.
 5. **Numbers are tabular.** Phone numbers, dates, counts.
@@ -113,8 +113,10 @@ the value under the name without leaders.
 
 ### A–Z rail
 Right edge, all 26 letters followed by "#"; absent groups are greyed, hidden from screen readers and out of the tab order. Jumps are instant. Hidden while a search is active. Contacts whose initial isn't A–Z share the "#" group at the end of the list.
-- Height: the 27 cells share the rail's full height, up to 32px each and centred beyond that. The letters take three quarters of a cell, up to 16px, outside the size tokens.
-- Short rail: when a cell would drop under 15px (letters under 11px), the rail shows letters alternating with dots, from A to #, the letters spread evenly over the alphabet, as iOS does. A finger sliding along it still maps onto all 27 letters; mouse and keyboard reach the shown ones only.
+- From `lg` it is the fore-edge of a thumb-indexed directory: a 32px band on `bg-pane` along the list pane's whole right edge, with no line between letters. On phones it has no background.
+- Current letter: the letter of the section at the top of the list turns red (`selection-brand`) on the current contact's background (`selection`), as wide as the band, and up to the screen's edge on phones. It follows the scroll. A letter jumped to stays marked until its section moves, even when the list ends before it reaches the top. On phones, coming back from a contact marks the letter at the top again. No letter is marked while the list loads.
+- Height: the 27 cells share the rail's full height, on phones up to 32px each and centred beyond that. The letters take three quarters of a cell, up to 16px on phones and 14px from `lg`, outside the size tokens.
+- Short rail: when a cell would drop under 15px (letters under 11px), the rail shows letters alternating with dots, from A to #, the letters spread evenly over the alphabet, as iOS does. A finger sliding along it still maps onto all 27 letters; mouse and keyboard reach the shown ones only. A dot takes the mark for the letters it hides, for the eye only: like the hidden letters, it doesn't exist for screen readers.
 - Touch: sliding a finger along the rail follows the letter under it, as native contact apps do; an absent letter lands on the next present one (or the last one before it). The page doesn't scroll meanwhile.
 - From `lg`, the rail sits outside the list's scrolling pane, so the whole scrollbar stays clickable.
 
@@ -155,7 +157,7 @@ Shown only when the book has a group (ADR 022: group cards and `CATEGORIES`). On
 ### Buttons
 `buttonClass({ variant, size })` gives every button and button-like link its classes. Variants: `primary` (the ink pill), `secondary` (a grey pill without a border), `destructive` (always icon + label), `ghost` (quiet; an icon-only one has a translated `aria-label`). Sizes `sm`, `md` (default), `lg`, `icon`, `icon-sm`.
 
-Touch targets are ≥ 40px (44–48px on mobile forms). Every interactive element shows keyboard focus: `FOCUS_RING` by default, an inset ring on contact rows, the muted background on menu items.
+Touch targets are ≥ 40px (44–48px on mobile forms). Every interactive element shows keyboard focus: `FOCUS_RING` by default, an inset ring on contact rows and the A–Z rail's letters, the muted background on menu items.
 
 ### Buttons inside a field
 The password's show button and the search's clear button are ghost buttons 32px high, centred vertically in the field, so they never touch its border. `FIELD_BUTTON_HIT_AREA` extends their touch target to 44px in height without drawing it, and never over the field's text.

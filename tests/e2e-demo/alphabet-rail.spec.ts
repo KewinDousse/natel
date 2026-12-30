@@ -25,6 +25,16 @@ async function openDemo(page: Page) {
   await expect(page.locator("#rail a").first()).toBeVisible();
 }
 
+/** The letter of the first section showing below the list's toolbar. */
+function letterAtTop(page: Page) {
+  return page.evaluate(() => {
+    const under = document.getElementById("list-toolbar")?.getBoundingClientRect().bottom ?? 0;
+    const sections = [...document.querySelectorAll('[id^="g-"]')];
+    const first = sections.find((each) => each.getBoundingClientRect().bottom > under + 28);
+    return first?.id.slice(2) ?? "";
+  });
+}
+
 test("spreads the A–Z rail over its height, from a phone to a large screen", async ({ page }) => {
   await openDemo(page);
   for (const [width, height] of [
@@ -42,18 +52,29 @@ test("spreads the A–Z rail over its height, from a phone to a large screen", a
       const last = rail.slots.at(-1);
       if (!first || !last) throw new Error("no letters on the rail");
 
-      // Up to 2rem a cell; beyond that the column stays centred in the rail.
-      const cell = Math.min(32, rail.height / 27);
+      // On phones, up to 2rem a cell, the column centred beyond that; from lg, the whole edge.
+      const phone = width < 1024;
+      const cell = phone ? Math.min(32, rail.height / 27) : rail.height / 27;
+      const maxFont = phone ? 16 : 14;
       for (const { height: h } of rail.slots) expect(Math.abs(h - cell), at).toBeLessThan(1);
       expect(Math.abs(first.top - rail.top - (rail.bottom - last.bottom)), at).toBeLessThan(1);
       expect(first.top, at).toBeGreaterThanOrEqual(rail.top - 0.5);
       expect(last.bottom, at).toBeLessThanOrEqual(rail.bottom + 0.5);
-      // Letters fill most of their cell without overflowing it, up to 16px.
+      // Letters fill most of their cell without overflowing it, up to a limit.
       for (const { font } of rail.slots) {
-        expect(font, at).toBeLessThanOrEqual(Math.min(16, cell));
-        expect(font, at).toBeGreaterThanOrEqual(Math.min(16, cell * 0.7));
+        expect(font, at).toBeLessThanOrEqual(Math.min(maxFont, cell));
+        expect(font, at).toBeGreaterThanOrEqual(Math.min(maxFont, cell * 0.7));
       }
     }).toPass();
+    if (width < 1024) continue;
+    // The band runs along the whole height of the list, beside its scrollbar.
+    const band = await page.locator("#rail").boundingBox();
+    const list = await page.locator("#list").boundingBox();
+    if (!band || !list) throw new Error("no rail beside the list");
+    expect(band.width, at).toBe(32);
+    expect(band.x, at).toBeCloseTo(list.x + list.width, 0);
+    expect(band.y, at).toBeCloseTo(list.y, 0);
+    expect(band.height, at).toBeCloseTo(list.height, 0);
   }
 });
 
@@ -165,4 +186,82 @@ test("collapses the A–Z rail on short screens, and a finger still reaches ever
     }
     await page.evaluate(() => window.scrollTo(0, 0));
   }
+});
+
+test("marks the letter at the top of the list, and the one jumped to", async ({
+  page,
+  isMobile,
+}) => {
+  await openDemo(page);
+  if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+  const current = page.locator('#rail [aria-current="location"]');
+  const letters = await page
+    .locator('[id^="g-"]')
+    .evaluateAll((sections) => sections.map((section) => section.id.slice(2)));
+  const [first, second, third] = letters;
+  const last = letters.at(-1);
+  if (!first || !second || !third || !last) throw new Error("not enough groups in the demo");
+  await expect(current).toHaveText(first);
+  if (isMobile) {
+    const box = await current.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBe(page.viewportSize()?.width);
+  }
+
+  // The page scrolls on phones, the list's pane from lg.
+  await page.evaluate((letter) => {
+    document.getElementById(`g-${letter}`)?.scrollIntoView();
+  }, third);
+  await expect(current).toHaveText(third);
+  // A sliver of the section above doesn't take the mark, a whole row does.
+  const scrollBack = (pixels: number) =>
+    page.evaluate((by) => {
+      document.getElementById("list")?.scrollBy(0, -by);
+      window.scrollBy(0, -by);
+    }, pixels);
+  await scrollBack(10);
+  await expect(current).toHaveText(third);
+  await scrollBack(50);
+  await expect(current).toHaveText(second);
+
+  // The last section can't reach the top of the list, yet its letter stays marked.
+  const link = page.locator(`#rail [data-letter="${last}"]`);
+  if (isMobile) await link.tap();
+  else await link.click();
+  await expect(page.locator(`[id="g-${last}"]`)).toBeInViewport();
+  await expect(current).toHaveText(last);
+
+  // Opening a contact keeps it on desktop. On phones, which hide the list
+  // meanwhile, the letter at the top is marked on the way back.
+  await page.locator(`[id="g-${last}"] a`).last().click();
+  await expect(page).toHaveURL(/contacts\/runeterra\/./);
+  if (isMobile) {
+    await expect(page.locator("#rail")).toBeHidden();
+    await page.goBack();
+    await expect(page.locator(`[id="g-${last}"]`)).toBeInViewport();
+    await expect(current).toHaveText(await letterAtTop(page));
+  } else {
+    await expect(current).toHaveText(last);
+  }
+  // A shorter list doesn't keep it.
+  await page.getByRole("button", { name: /^Filter by group/ }).click();
+  await page.getByRole("menuitemradio").nth(1).click();
+  await expect(current).not.toHaveText(last);
+  await page.getByRole("button", { name: /^Filter by group/ }).click();
+  await page.getByRole("menuitemradio").first().click();
+
+  await page.evaluate(() => {
+    document.getElementById("list")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  });
+  await expect(current).toHaveText(first);
+});
+
+test("marks the dot that hides the current letter on a short screen", async ({ page }) => {
+  await openDemo(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(() => document.getElementById("g-L")?.scrollIntoView());
+  const marked = page.locator("#rail > .bg-selection");
+  await expect(marked).toHaveText("•");
+  // The dot between J and N.
+  await expect(marked.locator("xpath=preceding-sibling::*[1]")).toHaveText("J");
 });
