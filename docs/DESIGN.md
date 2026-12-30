@@ -84,7 +84,7 @@ A two-column grid: the letter, sticky under the list toolbar, then the section's
 - From `sm`, a dotted leader runs to the trailing value. On phones the value drops under the name and the leader hides: single-line rows truncate names too much there.
 - Trailing value priority: first `TEL` with `TYPE=cell` → first `TEL` → first `EMAIL` → `ORG`. A phone number is in ink from `sm` (muted under the name on phones), the others muted.
 - The current contact takes the selection background and the red selection bar.
-- On desktop, the list scrolls just enough to show the open contact's row, as after a direct link or a step back in the history.
+- On desktop, opening a contact whose row is out of view, as from a direct link, brings the row to the middle of the list. The arrow keys scroll just enough to show the next one.
 
 ### Search match under the name
 
@@ -203,8 +203,8 @@ The page root is `<article data-mode="view|edit">` with a visually hidden `<h1>`
 - Keyboard shortcuts, desktop only.
 - About and help, last (see below).
 
-On phones, the top bar's back link returns to the selected book's list. On desktop, a
-cross at the title's right, the header's gear or `Esc` does.
+On phones, the top bar's back link returns to the selected book's list, where it
+was left. On desktop, a cross at the title's right, the header's gear or `Esc` does.
 
 ### App information and help
 In settings, an "About and help" section shows the version, and the source

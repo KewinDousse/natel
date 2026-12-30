@@ -12,6 +12,7 @@ import { UploadIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { useBookTransfer } from "@/hooks/use-book-transfer";
 import { useDemoArrival } from "@/hooks/use-demo-arrival";
+import { useListPosition } from "@/hooks/use-list-position";
 import { useVcfDrop } from "@/hooks/use-vcf-drop";
 import { useI18n } from "@/i18n/react";
 import { bookParam, findBook } from "@/lib/book-param";
@@ -54,6 +55,8 @@ export function ContactsScreen() {
   const setSortBy = usePreferences((state) => state.setSortBy);
   const groupFilter = useSessionStore((state) => state.groupFilter);
   const setGroupFilter = useSessionStore((state) => state.setGroupFilter);
+
+  useListPosition(!hasContact, JSON.stringify([selectedBook?.href, groupFilter, sortBy]));
 
   // A contact, a new contact or the settings name the tab themselves.
   useEffect(() => {

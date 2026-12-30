@@ -42,7 +42,7 @@ export const VIRTUAL_ABOVE = 1000;
  */
 export const LIST_TOOLBAR_ID = "list-toolbar";
 
-/** Brings a contact's row into view, mounting it if needed. */
+/** Brings the row of a contact far from the viewport to the middle of the list, mounting it. */
 export type ContactListHandle = { reveal: (contactId: string) => void };
 
 type Slot =
@@ -338,7 +338,7 @@ function Sections({
         // On a phone, an open contact hides the list and the page scrolls the contact.
         if (!isShown(containerRef.current)) return;
         const index = indexOf(contactId);
-        if (index !== -1) virtualizer.scrollToIndex(index, { align: "auto" });
+        if (index !== -1) virtualizer.scrollToIndex(index, { align: "center" });
       },
     }),
     [containerRef, indexOf, virtualizer],
