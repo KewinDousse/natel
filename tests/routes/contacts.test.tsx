@@ -361,6 +361,7 @@ describe("address books", () => {
     // The count line is announced and shows the full book size.
     const count = screen.getByText("5 contacts");
     expect(count.parentElement?.getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByText("Sélectionnez un contact")).toBeTruthy();
   });
 
   it("names the selected book in the URL", async () => {
@@ -373,6 +374,7 @@ describe("address books", () => {
     const router = await renderLoggedIn("/contacts/b");
 
     expect(await screen.findByText("Ce carnet est vide")).toBeTruthy();
+    expect(screen.queryByText("Sélectionnez un contact")).toBeNull();
     expect(useSessionStore.getState().selectedBook?.href).toBe(BOOK_B.href);
     expect(router.state.location.pathname).toBe("/contacts/b");
   });
@@ -408,6 +410,7 @@ describe("address books", () => {
     renderApp("/contacts");
 
     expect(await screen.findByText("Aucun carnet d’adresses trouvé sur ce serveur.")).toBeTruthy();
+    expect(screen.queryByText("Sélectionnez un contact")).toBeNull();
   });
 
   it("names the list in the top bar when the server has no book", async () => {
@@ -1080,6 +1083,7 @@ describe("while the book loads, fails or is empty", () => {
     expect(screen.getByRole("navigation", { name: "Contacts" }).getAttribute("aria-busy")).toBe(
       "true",
     );
+    expect(screen.getByText("Sélectionnez un contact")).toBeTruthy();
   });
 
   it("says the server isn't answering, and tries again", async () => {
@@ -1090,11 +1094,18 @@ describe("while the book loads, fails or is empty", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText("Impossible de charger les contacts")).toBeTruthy();
+    expect(screen.queryByText("Sélectionnez un contact")).toBeNull();
     // The list says it; the header doesn't warn about a book never shown.
     expect(screen.queryByRole("button", { name: "Synchronisation impossible" })).toBeNull();
+    mockListContacts.mockReturnValueOnce(new Promise((_, reject) => setTimeout(reject, 200)));
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Chargement des contacts…")).toBeTruthy();
+    expect(screen.queryByText("Sélectionnez un contact")).toBeNull();
+    expect(await screen.findByText("Impossible de charger les contacts")).toBeTruthy();
     loadBook(bookAContacts());
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("link", { name: /Lightshield Jarvan/ })).toBeTruthy();
+    expect(screen.getByText("Sélectionnez un contact")).toBeTruthy();
   });
 
   it("asks to sign in again when the session has expired", async () => {
@@ -1103,6 +1114,7 @@ describe("while the book loads, fails or is empty", () => {
     renderApp("/contacts");
 
     expect(await screen.findByText("Votre session a expiré")).toBeTruthy();
+    expect(screen.queryByText("Sélectionnez un contact")).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: "Se reconnecter" }));
     expect(await screen.findByRole("heading", { name: "Ouvrir le carnet" })).toBeTruthy();
   });

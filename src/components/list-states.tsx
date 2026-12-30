@@ -21,7 +21,9 @@ export function StateBox({
 }) {
   return (
     <div className="px-4 py-14 text-center">
-      <p className="font-display text-3xl font-bold leading-tight text-balance">{title}</p>
+      <p className="font-display text-3xl font-bold leading-tight text-balance break-words">
+        {title}
+      </p>
       {hint && (
         <p className="mx-auto mt-2 max-w-xs text-sm leading-snug text-muted-foreground">{hint}</p>
       )}

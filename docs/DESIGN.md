@@ -131,7 +131,8 @@ The count (announced politely) on the left, the group filter, and from `sm` the 
 - Failed: a state title, a hint and a retry button. An expired session offers to sign in again instead.
 - Empty book: offers a new contact and an import.
 - No book on the server, an empty group and no search result use the same state block, title and hint only.
-- The detail pane with no contact open shows the wordmark, and on desktop the `N` and `?` keys.
+- No search result in the chosen group, while another contact of the book matches: the title and the announced count name the group, and a button searches in all groups.
+- The detail pane with no contact open shows the wordmark, the invitation to select a contact and the `N` and `?` keys. When there is none to select (no book, an empty one, a failed load), it shows the wordmark alone.
 
 ### Incomplete address book
 A successful fetch can still leave cards unreadable or missing. Above the
@@ -279,6 +280,9 @@ above copy. Copy is drawn in the `input` colour until its row is pointed at or i
 takes the focus; on touch it has the usual muted colour. Birthday, groups and
 note form a separate area. Row labels such as Mobile and Work sit above their
 value below `xl` and to its left from `xl` (ADR 075).
+
+### Contact not found
+The state block of List states says the contact may have been deleted or moved, with a link back to the list.
 
 ### Other dates
 

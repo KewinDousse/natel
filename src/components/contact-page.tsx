@@ -8,7 +8,7 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useParams, useRouter } from "@tanstack/react-router";
+import { Link, useParams, useRouter } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -21,6 +21,7 @@ import {
 import { useContactGroupEdits } from "@/hooks/use-contact-group-edits";
 import { useContactNavigation } from "@/hooks/use-contact-navigation";
 import { useEditShortcuts } from "@/hooks/use-edit-shortcuts";
+import { useListLink } from "@/hooks/use-list-link";
 import { usePhotoChoice } from "@/hooks/use-photo-choice";
 import { type I18nContextValue, useI18n } from "@/i18n/react";
 import { bookParam } from "@/lib/book-param";
@@ -82,9 +83,11 @@ import { ContactManageMenu } from "./contact-manage-menu";
 import { ContactManageNotice, type ManageFailure } from "./contact-manage-notice";
 import { ContactView } from "./contact-view";
 import { GroupFormatDialog } from "./group-format-dialog";
+import { StateBox } from "./list-states";
 import { MobileTopBar } from "./mobile-top-bar";
 import { MoveDialog } from "./move-dialog";
 import { PhotoCropDialog } from "./photo-crop-dialog";
+import { buttonClass } from "./ui/button";
 import { SpinnerIcon, TrashIcon } from "./ui/icons";
 import { useToast } from "./ui/toast";
 import { writeErrorText } from "./write-error";
@@ -180,16 +183,16 @@ function nameOf(card: Contact, t: I18nContextValue["t"]): string {
 
 function NotFoundView() {
   const { t } = useI18n();
+  const list = useListLink();
   return (
     <>
       <MobileTopBar />
       <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
-        <div className="px-4 py-14 text-center">
-          <p className="font-display text-3xl font-bold leading-tight">{t("contact_not_found")}</p>
-          <p className="mt-2 text-sm leading-snug text-muted-foreground">
-            {t("contact_not_found_body")}
-          </p>
-        </div>
+        <StateBox title={t("contact_not_found")} hint={t("contact_not_found_body")}>
+          <Link {...list} activeOptions={{ exact: true }} className={buttonClass()}>
+            {t("back_to_list")}
+          </Link>
+        </StateBox>
       </div>
     </>
   );

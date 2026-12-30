@@ -740,11 +740,16 @@ describe("loading, not-found and mobile top bar", () => {
   });
 
   it("shows an honest not-found state for an id outside the book", async () => {
-    await renderLoggedIn("/contacts/a/unknown");
+    const router = await renderLoggedIn("/contacts/a/unknown");
 
     expect(await screen.findByText("Contact introuvable")).toBeTruthy();
-    expect(screen.getByText("Ce contact n’est pas dans ce carnet.")).toBeTruthy();
+    expect(screen.getByText(/^Ce contact n’est pas dans ce carnet\./)).toBeTruthy();
     expect(screen.queryByRole("article")).toBeNull();
+
+    const back = screen.getByRole("link", { name: "Retour aux contacts" });
+    expect(back.getAttribute("aria-current")).toBeNull();
+    await userEvent.setup().click(back);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/contacts/a"));
   });
 
   it("mobile top bar is a router Link back to the list, named after the book", async () => {

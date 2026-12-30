@@ -162,6 +162,13 @@ export function ContactList({
   const showEmptyBook = !searching && count === 0 && !showIncompleteBook;
   const showEmptyGroup = !searching && !showEmptyBook && listed.length === 0;
   const showNoResults = searching && shown === 0;
+  // Only a search with something to find in the other groups leads there.
+  const foundElsewhere =
+    showNoResults && activeGroup !== null && buildGroups(contacts ?? [], sortBy, query).length > 0;
+  const noResultsInGroup =
+    activeGroup === NO_GROUP
+      ? t("results_0_no_group")
+      : t("results_0_in_group", { group: activeGroup ?? "" });
   const rail = (
     <AlphabetRail
       letters={letters}
@@ -174,7 +181,10 @@ export function ContactList({
     <ListShell warning={warning} busy={loading}>
       <ListToolbar>
         <p className="mr-auto text-muted-foreground" aria-live="polite">
-          <span className="tabular">{countLabel}</span>
+          <span className="tabular" aria-hidden={foundElsewhere || undefined}>
+            {countLabel}
+          </span>
+          {foundElsewhere && <span className="sr-only">{noResultsInGroup}</span>}
         </p>
         {!loading && bookGroupList.length > 0 && (
           <GroupFilter
@@ -197,6 +207,20 @@ export function ContactList({
         <EmptyBook onImport={onImport} />
       ) : showEmptyGroup ? (
         <StateBox title={t(activeGroup === NO_GROUP ? "group_none_empty" : "group_empty")} />
+      ) : foundElsewhere ? (
+        <StateBox title={noResultsInGroup}>
+          <button
+            type="button"
+            onClick={() => {
+              onGroupFilter(null);
+              // The button goes with the filter.
+              document.getElementById("list")?.focus({ preventScroll: true });
+            }}
+            className={buttonClass()}
+          >
+            {t("search_all_groups")}
+          </button>
+        </StateBox>
       ) : showNoResults ? (
         <StateBox title={t("results_0")} hint={t("empty_hint")} />
       ) : (

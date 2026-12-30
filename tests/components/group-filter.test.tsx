@@ -167,6 +167,46 @@ describe("the group filter", () => {
     expect(screen.getByRole("link", { name: /Turing/ })).toBeTruthy();
   });
 
+  it("names the group a search finds nothing in, and searches in all groups", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Famille/ }));
+    await user.type(screen.getByRole("searchbox"), "turing");
+    expect(
+      await screen.findByText("Aucun résultat dans « Famille »", { selector: "p" }),
+    ).toBeTruthy();
+    // The count line announces it too.
+    expect(
+      screen
+        .getByText("Aucun résultat dans « Famille »", { selector: "span" })
+        .closest("[aria-live]"),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Chercher dans tous les groupes" }));
+    expect(screen.getByRole("link", { name: /Turing/ })).toBeTruthy();
+    expect(trigger().textContent).toBe("Tous les groupes");
+    expect(document.activeElement).toBe(document.getElementById("list"));
+  });
+
+  it("says a search finds nothing among the contacts without a group", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Sans groupe/ }));
+    await user.type(screen.getByRole("searchbox"), "lovelace");
+    expect(
+      await screen.findByText("Aucun résultat parmi les contacts sans groupe", { selector: "p" }),
+    ).toBeTruthy();
+  });
+
+  it("doesn't lead to the other groups when they have no result either", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Famille/ }));
+    await user.type(screen.getByRole("searchbox"), "zzz");
+    expect(await screen.findByText(/^La recherche porte aussi/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Chercher dans tous les groupes" })).toBeNull();
+  });
+
   it("moves through the menu with the arrows, and Escape gives the focus back", async () => {
     const user = await renderList();
     trigger().focus();

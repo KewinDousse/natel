@@ -125,6 +125,12 @@ export function ContactsScreen() {
       ? { kind: "loading" }
       : { kind: "failed", expired: loadError instanceof DavError && loadError.code === "AUTH" };
 
+  // A first load most likely brings contacts, so the invitation doesn't wait for
+  // them. Retrying a failed one clears its error, but not its count.
+  const canSelect =
+    books?.length !== 0 &&
+    (contacts ? contacts.length > 0 : (books ? contactsQuery : booksQuery).errorUpdateCount === 0);
+
   return (
     <>
       <div className="lg:grid lg:h-dvh lg:grid-rows-[auto_1fr]">
@@ -183,7 +189,7 @@ export function ContactsScreen() {
               onGroupFilter={setGroupFilter}
             />
           </div>
-          <ContactDetailPane hasContact={hasContact}>
+          <ContactDetailPane hasContact={hasContact} canSelect={canSelect}>
             <Outlet />
           </ContactDetailPane>
         </main>
