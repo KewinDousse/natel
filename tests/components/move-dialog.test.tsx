@@ -19,7 +19,14 @@ function renderDialog(books: DavAddressBook[]) {
   const onMove = vi.fn();
   render(
     <I18nProvider>
-      <MoveDialog books={books} running={false} spinner={null} onCancel={vi.fn()} onMove={onMove} />
+      <MoveDialog
+        name="Ada Lovelace"
+        books={books}
+        running={false}
+        spinner={null}
+        onCancel={vi.fn()}
+        onMove={onMove}
+      />
     </I18nProvider>,
   );
   return onMove;

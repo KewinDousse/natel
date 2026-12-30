@@ -1154,6 +1154,7 @@ function ContactFiche({
 
       {managing?.command === "move" && (
         <MoveDialog
+          name={pageName}
           books={otherBooks}
           running={saveStatus === "moving"}
           spinner={<SpinnerIcon />}

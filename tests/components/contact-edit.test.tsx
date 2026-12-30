@@ -1064,7 +1064,12 @@ describe("edit mode — conflict window (ADR 065)", () => {
     expect(document.activeElement).toBe(merge);
     expect(mockFetchCard).toHaveBeenCalledTimes(1);
     expect(mockUpdateCard).toHaveBeenCalledTimes(1);
-    expect(within(dialog).getByRole("button", { name: "Enregistrer la fusion" })).toBeTruthy();
+    // Only the way out and the confirmation, in that order.
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Revenir à l’édition", "Enregistrer la fusion"]);
   });
 
   it.each([

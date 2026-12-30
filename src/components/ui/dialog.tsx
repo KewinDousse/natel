@@ -108,13 +108,18 @@ export function Dialog({
 
 export function DialogTitle({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h2 id={id} className="font-display text-2xl font-bold leading-tight text-balance">
+    <h2 id={id} className="font-display text-2xl font-bold leading-tight text-balance break-words">
       {children}
     </h2>
   );
 }
 
-/** The actions row: stacked on phones, right-aligned from `sm`. */
+/**
+ * The actions row, the main action last: on top of the stack on phones, on the
+ * right from `sm`.
+ */
 export function DialogActions({ children }: { children: ReactNode }) {
-  return <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">{children}</div>;
+  return (
+    <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{children}</div>
+  );
 }

@@ -260,7 +260,7 @@
   "manage_contact": "Gérer",
   "export_contact": "Exporter",
   "move_contact": "Déplacer vers un autre carnet",
-  "move_title": "Déplacer ce contact\u00a0?",
+  "move_title": "Déplacer {name}\u00a0?",
   "move_to": "Carnet",
   "move_groups_hint": "Après le déplacement, ce contact peut ne plus figurer dans certains groupes. Vérifiez ses groupes dans le carnet de destination.",
   "move_confirm": "Déplacer",

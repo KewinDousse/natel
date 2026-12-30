@@ -149,7 +149,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "manage menu");
 
       await page.getByRole("menuitem", { name: "Move to another address book" }).click();
-      await expect(page.getByRole("dialog", { name: "Move this contact?" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Move Ada Lovelace?" })).toBeVisible();
       await expectNoViolations(page, "move dialog");
       await page.keyboard.press("Escape");
 

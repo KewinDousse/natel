@@ -260,7 +260,7 @@
   "manage_contact": "Manage",
   "export_contact": "Export",
   "move_contact": "Move to another address book",
-  "move_title": "Move this contact?",
+  "move_title": "Move {name}?",
   "move_to": "Address book",
   "move_groups_hint": "After moving, this contact may no longer appear in some groups. Check its groups in the destination address book.",
   "move_confirm": "Move",

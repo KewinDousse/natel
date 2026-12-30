@@ -181,7 +181,7 @@ async function confirmDelete(user: ReturnType<typeof userEvent.setup>) {
 
 async function confirmMove(user: ReturnType<typeof userEvent.setup>) {
   await choose(user, "Déplacer vers un autre carnet");
-  const dialog = screen.getByRole("dialog", { name: "Déplacer ce contact ?" });
+  const dialog = screen.getByRole("dialog", { name: "Déplacer John Doe ?" });
   await user.click(within(dialog).getByRole("button", { name: "Déplacer" }));
 }
 
@@ -639,7 +639,7 @@ describe("Manage — move", () => {
   it("moves the card as the server has it, then opens it in the target book", async () => {
     const { user, router } = await renderPage();
     await choose(user, "Déplacer vers un autre carnet");
-    const dialog = screen.getByRole("dialog", { name: "Déplacer ce contact ?" });
+    const dialog = screen.getByRole("dialog", { name: "Déplacer John Doe ?" });
     // The only other book is chosen already, and the groups warning describes the dialog.
     expect(within(dialog).getByRole("radio", { name: "Pro" })).toHaveProperty("checked", true);
     expect(dialog.getAttribute("aria-describedby")).toBeTruthy();
