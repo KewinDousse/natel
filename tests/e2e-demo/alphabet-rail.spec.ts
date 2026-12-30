@@ -86,6 +86,7 @@ test("collapses the A–Z rail on short screens, and a finger still reaches ever
   for (const [width, height] of [
     [844, 390],
     [568, 320],
+    [1280, 360],
   ] as const) {
     await page.setViewportSize({ width, height });
     const at = `${width}×${height}`;
@@ -100,10 +101,11 @@ test("collapses the A–Z rail on short screens, and a finger still reaches ever
         if (slot.letter !== null) expect(slot.font, at).toBeGreaterThanOrEqual(11);
         expect(slot.top, at).toBeGreaterThanOrEqual(rail.top - 0.5);
         expect(slot.bottom, at).toBeLessThanOrEqual(rail.bottom + 0.5);
+        expect(slot.bottom - slot.top, at).toBeGreaterThanOrEqual(15);
       }
     }).toPass();
 
-    if (!isMobile) continue;
+    if (!isMobile || width >= 1024) continue;
     const rail = await measure(page);
     const top = rail.slots[0]?.top ?? 0;
     const bottom = rail.slots.at(-1)?.bottom ?? 0;
@@ -264,4 +266,31 @@ test("marks the dot that hides the current letter on a short screen", async ({ p
   await expect(marked).toHaveText("•");
   // The dot between J and N.
   await expect(marked.locator("xpath=preceding-sibling::*[1]")).toHaveText("J");
+});
+
+test.describe("with a browser in Swedish", () => {
+  test.use({ locale: "sv-SE" });
+
+  test("adds the letters of other alphabets, and jumps to them", async ({ page }) => {
+    await openDemo(page);
+    const names = ["Åsa", "Öda", "Борис", "Анна", "김민준", "東京"];
+    await page.locator('input[type="file"][accept*="vcf"]').setInputFiles({
+      name: "alphabets.vcf",
+      mimeType: "text/vcard",
+      buffer: Buffer.from(
+        names
+          .map((name) => `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${name}\r\nFN:${name}\r\nEND:VCARD\r\n`)
+          .join(""),
+      ),
+    });
+    await page.getByRole("button", { name: "Import 6 contacts" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+
+    const shown = await page.locator("#rail [data-letter]").allTextContents();
+    expect(shown.join("")).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZÅÖАБㄱ#");
+
+    await page.locator('#rail [data-letter="А"]').press("Enter");
+    await expect(page.getByRole("link", { name: "Анна" })).toBeInViewport();
+    await expect(page.locator('#rail [aria-current="location"]')).toHaveText("А");
+  });
 });

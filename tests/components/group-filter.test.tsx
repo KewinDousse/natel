@@ -110,19 +110,22 @@ async function renderList() {
 const trigger = () => screen.getByRole("button", { name: /^Filtrer par groupe/ });
 
 describe("the group filter", () => {
-  it("includes the # section in the rail and updates it with the group filter", async () => {
+  it("includes the # section and other alphabets in the rail, and greys them with the group filter", async () => {
     const book = books[BOOK.href] ?? {};
     book[`${BOOK.href}numeric.vcf`] = card(["UID:numeric", "FN:6minutes"]);
+    book[`${BOOK.href}boris.vcf`] = card(["UID:boris", "FN:Борис"]);
     const user = await renderList();
     const rail = screen.getByRole("navigation", { name: "Index alphabétique" });
     const other = within(rail).getByRole("link", { name: "#" });
     expect(other.getAttribute("href")).toBe("#g-#");
     expect(document.getElementById("g-#")?.textContent).toContain("6minutes");
+    expect(within(rail).getByRole("link", { name: "Б" })).toBeTruthy();
 
     await user.click(trigger());
     await user.click(screen.getByRole("menuitemradio", { name: /Famille/ }));
     expect(within(rail).queryByRole("link", { name: "#" })).toBeNull();
     expect(within(rail).getByText("#").getAttribute("aria-hidden")).toBe("true");
+    expect(within(rail).getByText("Б").getAttribute("aria-hidden")).toBe("true");
 
     await user.click(screen.getByRole("button", { name: "Afficher tous les groupes" }));
     expect(within(rail).getByRole("link", { name: "#" })).toBeTruthy();

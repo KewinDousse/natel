@@ -13,7 +13,7 @@ import { useHeightVar } from "@/hooks/use-height-var";
 import { useOpenRowInView } from "@/hooks/use-open-row-in-view";
 import { useI18n } from "@/i18n/react";
 import { bookGroups, contactsInGroup, type GroupChoice, NO_GROUP } from "@/lib/contact-groups";
-import { buildGroups, type SortBy } from "@/lib/contact-list";
+import { buildGroups, railLettersOf, type SortBy } from "@/lib/contact-list";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/model/contact";
 import { AlphabetRail } from "./alphabet-rail";
@@ -91,6 +91,7 @@ export function ContactList({
     [contacts, groupCards, activeGroup],
   );
   const groups = useMemo(() => buildGroups(listed, sortBy, query), [listed, sortBy, query]);
+  const letters = useMemo(() => railLettersOf(contacts ?? [], sortBy), [contacts, sortBy]);
   // A group gone from the book ends the filter, which doesn't come back with it.
   useEffect(() => {
     if (contacts !== undefined && groupFilter !== null && activeGroup === null) {
@@ -161,7 +162,13 @@ export function ContactList({
   const showEmptyBook = !searching && count === 0 && !showIncompleteBook;
   const showEmptyGroup = !searching && !showEmptyBook && listed.length === 0;
   const showNoResults = searching && shown === 0;
-  const rail = <AlphabetRail present={new Set(groups.map((g) => g.letter))} hidden={searching} />;
+  const rail = (
+    <AlphabetRail
+      letters={letters}
+      present={new Set(groups.map((g) => g.letter))}
+      hidden={searching}
+    />
+  );
 
   return (
     <ListShell warning={warning} busy={loading}>

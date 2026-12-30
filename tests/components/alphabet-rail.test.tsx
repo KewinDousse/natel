@@ -17,7 +17,7 @@ function List() {
           <section key={letter} id={`g-${letter}`} />
         ))}
       </div>
-      <AlphabetRail present={new Set(letters)} hidden={false} />
+      <AlphabetRail letters={letters} present={new Set(letters)} hidden={false} />
     </I18nProvider>
   );
 }

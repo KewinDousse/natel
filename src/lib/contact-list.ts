@@ -1,12 +1,11 @@
 /**
  * Pure contact-list logic: folding, grouping, sorting, search matching,
  * highlighting, and route-id mapping. No React, no I/O — fully unit-tested.
- *
- * Initials outside A–Z share a "#" group at the end of the list and rail.
  */
 
 import { phoneDisplays } from "@/lib/format-phone";
 import { fnv1a } from "@/lib/hash";
+import { indexLetterOf, indexLetters, nameOrder, OTHER_GROUP } from "@/lib/index-letters";
 import { type Contact, type ContactField, typeValuesOf } from "@/model/contact";
 
 export type SortBy = "family" | "given";
@@ -19,11 +18,6 @@ export type ContactGroup = { letter: string; contacts: Contact[] };
 export type HighlightSegment = { text: string; hit: boolean };
 
 export type SearchTarget = { folded: string; digits: string };
-
-export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-/** Group letter for contacts outside A–Z (digits, symbols, empty sort key). */
-export const OTHER_GROUP = "#";
 
 // ---------------------------------------------------------------------------
 // Normalisation
@@ -41,12 +35,6 @@ export function fold(s: string): string {
     .replaceAll("ł", "l")
     .replaceAll("ø", "o")
     .replaceAll("đ", "d");
-}
-
-/** First letter of the folded sort key for grouping: "A"…"Z" or "#". */
-export function groupLetterOf(key: string): string {
-  const first = fold(key).charAt(0).toUpperCase();
-  return first.length > 0 && ALPHABET.includes(first) ? first : OTHER_GROUP;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,36 +111,42 @@ export function railTarget(
   );
 }
 
-/** The A–Z rail's letters, top to bottom. */
-export const RAIL_LETTERS: readonly string[] = [...ALPHABET, OTHER_GROUP];
+/** The A–Z rail's letters, top to bottom, for the whole book, so a group filter only greys some. */
+export function railLettersOf(contacts: Contact[], sortBy: SortBy, lang?: string): string[] {
+  return indexLetters(
+    contacts.map((contact) => indexLetterOf(sortKeyOf(contact, sortBy), lang)),
+    lang,
+  );
+}
 
 /** Height in px of a rail slot whose letter, at three quarters of it, stays at 11px. */
 export const RAIL_SLOT_MIN = 15;
 
 /**
- * What the A–Z rail shows in `height` px: every letter when they all fit a
- * slot of `RAIL_SLOT_MIN`, else letters alternating with dots (`null`), from A
- * to #, the letters spread evenly over the alphabet, as iOS collapses its index.
+ * What the A–Z rail shows of `letters` in `height` px: all of them when they
+ * fit a slot of `RAIL_SLOT_MIN`, else letters alternating with dots (`null`),
+ * from the first to the last, spread evenly, as iOS collapses its index.
  */
-export function railSlots(height: number): (string | null)[] {
+export function railSlots(letters: readonly string[], height: number): (string | null)[] {
   const fit = Math.floor(height / RAIL_SLOT_MIN);
-  if (fit >= RAIL_LETTERS.length) return [...RAIL_LETTERS];
+  if (fit >= letters.length) return [...letters];
   // An odd count, so the sequence starts and ends on a letter.
   const count = fit % 2 === 1 ? fit : fit - 1;
   if (count < 3) return [];
-  const letters = (count + 1) / 2;
-  const last = RAIL_LETTERS.length - 1;
+  const kept = (count + 1) / 2;
+  const last = letters.length - 1;
   return Array.from({ length: count }, (_, slot) =>
-    slot % 2 === 1 ? null : (RAIL_LETTERS[Math.round(((slot / 2) * last) / (letters - 1))] ?? null),
+    slot % 2 === 1 ? null : (letters[Math.round(((slot / 2) * last) / (kept - 1))] ?? null),
   );
 }
 
 /**
- * The index in `RAIL_LETTERS` of the letter at `fraction` (0 at the top, 1 at
+ * The index in `letters` of the letter at `fraction` (0 at the top, 1 at
  * the bottom) of a rail showing `slots`: a letter's slot gives that letter, and
  * a dot's slot spreads the letters it stands for, so a finger reaches them all.
  */
 export function railIndexAt(
+  letters: readonly string[],
   slots: readonly (string | null)[],
   fraction: number,
 ): number | undefined {
@@ -160,19 +154,23 @@ export function railIndexAt(
   const at = Math.min(Math.max(fraction, 0), 1) * slots.length;
   const slot = Math.min(slots.length - 1, Math.floor(at));
   const letter = slots[slot];
-  if (letter !== null && letter !== undefined) return RAIL_LETTERS.indexOf(letter);
-  const before = RAIL_LETTERS.indexOf(slots[slot - 1] ?? "");
-  const after = RAIL_LETTERS.indexOf(slots[slot + 1] ?? "");
+  if (letter !== null && letter !== undefined) return letters.indexOf(letter);
+  const before = letters.indexOf(slots[slot - 1] ?? "");
+  const after = letters.indexOf(slots[slot + 1] ?? "");
   const hidden = after - before - 1;
   if (before < 0 || hidden <= 0) return undefined;
   return before + 1 + Math.min(hidden - 1, Math.floor((at - slot) * hidden));
 }
 
 /** The slot showing `letter` among `slots`: its own, or the dot that stands for it; -1 without one. */
-export function railSlotOf(slots: readonly (string | null)[], letter: string): number {
-  const index = RAIL_LETTERS.indexOf(letter);
+export function railSlotOf(
+  letters: readonly string[],
+  slots: readonly (string | null)[],
+  letter: string,
+): number {
+  const index = letters.indexOf(letter);
   if (index === -1) return -1;
-  const next = slots.findIndex((each) => each !== null && RAIL_LETTERS.indexOf(each) >= index);
+  const next = slots.findIndex((each) => each !== null && letters.indexOf(each) >= index);
   return next === -1 || slots[next] === letter ? next : next - 1;
 }
 
@@ -373,50 +371,39 @@ export function splitByQuery(value: string, query: string): HighlightSegment[] {
 // Grouping / sorting
 // ---------------------------------------------------------------------------
 
-type SortedEntry = { contact: Contact; key: string; foldedKey: string };
-
 /**
- * Filter by query and group into letter sections. Sections are ordered A–Z,
- * with the "#" group last. Within a section, contacts sort by the folded sort
- * key, tie-broken by the raw key for a stable accent order.
+ * Filter by query and group into letter sections, both the sections and their
+ * contacts in the order of the browser's language, with the "#" group last.
  */
-export function buildGroups(contacts: Contact[], sortBy: SortBy, query: string): ContactGroup[] {
-  const entries: SortedEntry[] = contacts.map((contact) => {
-    const key = sortKeyOf(contact, sortBy);
-    return { contact, key, foldedKey: fold(key) };
-  });
+export function buildGroups(
+  contacts: Contact[],
+  sortBy: SortBy,
+  query: string,
+  lang?: string,
+): ContactGroup[] {
+  const order = nameOrder(lang);
   // Without a query every contact shows, so no search target is built.
   const visible =
     query.trim().length === 0
-      ? entries
-      : entries.filter((entry) => matchesQuery(searchTargetOf(entry.contact), query));
-  visible.sort((a, b) => {
-    if (a.foldedKey !== b.foldedKey) return a.foldedKey < b.foldedKey ? -1 : 1;
-    if (a.key !== b.key) return a.key < b.key ? -1 : 1;
-    return 0;
-  });
+      ? contacts
+      : contacts.filter((contact) => matchesQuery(searchTargetOf(contact), query));
+  const sorted = visible
+    .map((contact) => ({ contact, key: sortKeyOf(contact, sortBy) }))
+    .sort((a, b) => order(a.key, b.key));
 
   const byLetter = new Map<string, Contact[]>();
-  const other: Contact[] = [];
-  for (const entry of visible) {
-    const letter = groupLetterOf(entry.key);
-    if (letter === OTHER_GROUP) {
-      other.push(entry.contact);
-      continue;
-    }
+  for (const { contact, key } of sorted) {
+    const letter = indexLetterOf(key, lang);
     const list = byLetter.get(letter);
-    if (list) {
-      list.push(entry.contact);
-    } else {
-      byLetter.set(letter, [entry.contact]);
-    }
+    if (list) list.push(contact);
+    else byLetter.set(letter, [contact]);
   }
-
-  const groups: ContactGroup[] = [...byLetter.entries()].map(([letter, contacts]) => ({
-    letter,
-    contacts,
-  }));
-  if (other.length > 0) groups.push({ letter: OTHER_GROUP, contacts: other });
+  const other = byLetter.get(OTHER_GROUP);
+  byLetter.delete(OTHER_GROUP);
+  const groups = [...byLetter]
+    .map(([letter, contacts]) => ({ letter, contacts }))
+    .sort((a, b) => order(a.letter, b.letter));
+  if (other) groups.push({ letter: OTHER_GROUP, contacts: other });
   return groups;
 }
 

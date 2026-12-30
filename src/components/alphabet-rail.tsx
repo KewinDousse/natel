@@ -1,14 +1,15 @@
 import type { CSSProperties, PointerEvent } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/react";
-import { RAIL_LETTERS, railIndexAt, railSlotOf, railSlots, railTarget } from "@/lib/contact-list";
+import { railIndexAt, railSlotOf, railSlots, railTarget } from "@/lib/contact-list";
 import { cn } from "@/lib/utils";
 import { LIST_TOOLBAR_ID } from "./virtual-sections";
 
 // The slots share the rail's height (min-h-0 lets a cell shrink below its
-// text), and each letter takes three quarters of its slot.
+// text), and each letter takes three quarters of its slot. With few letters, a
+// slot stays as high as one of A–Z and #.
 const CELL =
-  "grid min-h-0 max-h-8 flex-1 place-items-center text-[length:min(100cqh/var(--rail-slots)*0.75,1rem)] lg:max-h-none lg:text-[length:min(100cqh/var(--rail-slots)*0.75,0.875rem)]";
+  "grid min-h-0 max-h-8 flex-1 place-items-center text-[length:min(100cqh/var(--rail-slots)*0.75,1rem)] lg:max-h-[max(100cqh/27,1.25rem)] lg:text-[length:min(100cqh/var(--rail-slots)*0.75,0.875rem)]";
 const LINK =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 const PRESENT = "text-foreground transition-colors hover:text-brand";
@@ -34,8 +35,9 @@ function topOf(letter: string): number | undefined {
 }
 
 /**
- * A–Z and # rail — absent entries are aria-hidden and out of the tab order; anchors
- * jump without smooth scrolling. Hidden entirely while a search is active.
+ * The index of the list's letters, A–Z and # for most books. Absent letters
+ * are aria-hidden and out of the tab order; anchors jump without smooth
+ * scrolling. Hidden entirely while a search is active.
  * On a short screen it shows some letters with a dot between two, as iOS does.
  * On touch, a tap or a finger sliding along the rail scrolls to the letter
  * under it, as native contact apps do, hidden letters included; the anchors
@@ -43,7 +45,15 @@ function topOf(letter: string): number | undefined {
  * The letter at the top of the list is marked. A letter jumped to stays marked
  * until its section moves: near the end of the list, it can't reach the top.
  */
-export function AlphabetRail({ present, hidden }: { present: Set<string>; hidden: boolean }) {
+export function AlphabetRail({
+  letters,
+  present,
+  hidden,
+}: {
+  letters: readonly string[];
+  present: ReadonlySet<string>;
+  hidden: boolean;
+}) {
   const { t } = useI18n();
   const nav = useRef<HTMLElement>(null);
   const shown = useRef<string | null>(null);
@@ -84,23 +94,28 @@ export function AlphabetRail({ present, hidden }: { present: Set<string>; hidden
     setCurrent(letter);
   }
 
-  const slots = height === null ? RAIL_LETTERS : railSlots(height);
+  const slots = height === null ? letters : railSlots(letters, height);
 
   // A dot's slot stands for the letters a short rail hides, so a finger still
-  // reaches all 27.
+  // reaches them all.
   function jumpTo(event: PointerEvent<HTMLElement>) {
     const first = event.currentTarget.firstElementChild?.getBoundingClientRect();
     const last = event.currentTarget.lastElementChild?.getBoundingClientRect();
     if (!first || !last || last.bottom <= first.top) return;
-    const index = railIndexAt(slots, (event.clientY - first.top) / (last.bottom - first.top));
+    const index = railIndexAt(
+      letters,
+      slots,
+      (event.clientY - first.top) / (last.bottom - first.top),
+    );
     if (index === undefined) return;
-    const target = railTarget(RAIL_LETTERS, present, index);
+    const target = railTarget(letters, present, index);
     if (!target || target === shown.current) return;
     shown.current = target;
     jump(target);
   }
 
-  const marked = current !== null && present.has(current) ? railSlotOf(slots, current) : -1;
+  const marked =
+    current !== null && present.has(current) ? railSlotOf(letters, slots, current) : -1;
 
   return (
     <nav
