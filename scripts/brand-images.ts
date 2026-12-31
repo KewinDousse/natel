@@ -24,7 +24,7 @@ const brand = resolve(root, "docs/brand");
 
 /** Headline per language. */
 const HEADLINES: Record<string, string> = {
-  en: "The contact editor your CardDAV server is missing.",
+  en: "Edit your self-hosted contacts from any browser.",
 };
 
 const RED = "#D8261D";
@@ -39,6 +39,11 @@ async function dataUrl(path: string, type: string): Promise<string> {
 
 function escapeHtml(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+}
+
+/** A hyphenated word stays on one line: "self-" alone at a line's end reads badly. */
+function headlineHtml(headline: string): string {
+  return escapeHtml(headline).replace(/\S+-\S+/g, '<span style="white-space:nowrap">$&</span>');
 }
 
 type Assets = { font: string; favicon: string; wordmark: string; screen: string };
@@ -69,9 +74,9 @@ body{background:${red};color:#fff;font-family:"Work Sans";position:relative;over
  * left, the wordmark at the bottom left, and a whole browser window on the
  * app's list and a contact's page on the right. No thumb-index tabs: they
  * would leave the window too little room. A desktop rather than a phone: Natel
- * is the editor a CardDAV server lacks in the browser, and a phone alone reads
- * as a rival to the phone's own contacts app. No subline: shared previews are
- * shown a third of their size or less, where it can't be read.
+ * is a web app, and a phone alone reads as a rival to the phone's own contacts
+ * app. No subline: shared previews are shown a third of their size or less,
+ * where it can't be read.
  */
 function social(assets: Assets, headline: string) {
   const margin = 64;
@@ -79,7 +84,7 @@ function social(assets: Assets, headline: string) {
   return page(
     assets,
     RED,
-    `<h1 class="abs trim boxed" style="left:${margin}px;top:${margin}px;width:${wordmark.width}px;bottom:${margin + wordmark.height + 40}px;font-size:46px;line-height:54px;text-wrap:balance">${escapeHtml(headline)}</h1>
+    `<h1 class="abs trim boxed" style="left:${margin}px;top:${margin}px;width:${wordmark.width}px;bottom:${margin + wordmark.height + 40}px;font-size:46px;line-height:54px;text-wrap:balance">${headlineHtml(headline)}</h1>
 <img class="abs" src="${assets.wordmark}" style="left:${margin}px;bottom:${margin}px;width:${wordmark.width}px;height:${wordmark.height}px">
 <div class="abs" style="left:${2 * margin + wordmark.width}px;right:${margin}px;top:${margin}px;bottom:${margin}px;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 24px 60px rgb(0 0 0 / 30%)">
   <div style="flex:none;height:34px;display:flex;align-items:center;gap:7px;padding:0 14px;background:#E9E9EC">
@@ -102,7 +107,7 @@ function banner(assets: Assets, headline: string, red: string) {
     `${tabs(red, 17, 1)}
 <img class="abs" src="${assets.wordmark}" style="left:80px;top:90px;width:336px;height:141.58px">
 <div class="abs" style="left:464px;top:90px;width:640px;height:141.58px;display:flex;align-items:center">
-  <h1 class="trim" style="font-size:44px;line-height:54px;text-wrap:balance">${escapeHtml(headline)}</h1></div>`,
+  <h1 class="trim" style="font-size:44px;line-height:54px;text-wrap:balance">${headlineHtml(headline)}</h1></div>`,
   );
 }
 
