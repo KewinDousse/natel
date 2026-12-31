@@ -1373,7 +1373,7 @@ or `timestamp` value only when all of these hold:
 
 Natel keeps any other such value as the string written. Amending ADR 012 for
 every version, Natel retypes as text a birthday whose date ical.js does not
-read as written. iCalendar values stay as ical.js reads them.
+read as written. iCalendar values stay as ical.js reads them. ADR 088 adds a condition.
 
 **Consequences.**
 - An untouched value that ical.js does not read as a date survives a save
@@ -2041,3 +2041,19 @@ reads the same. ical.js still writes `VALUE` in upper case, and a caret or a
 quote written without its escape is saved escaped, as in any other parameter:
 `VALUE=a^b` becomes `VALUE=A^^B`. The limits of ADR 086 on a 3.0 birthday
 whose `VALUE` needs quotes stay.
+
+## 088 — A date that opens with a single `-` is no date
+
+**Context.** ical.js reads `BDAY:-19` as the year -19, and ADR 064 let it,
+since the digits match. The edit form can't hold that year, so every save of
+the contact failed, whichever field the user edited (#83). RFC 6350 writes a
+year in four digits and opens a date without one with `--`.
+
+**Decision.** Amending ADR 064, Natel reads no `date`, `date-time` or
+`date-and-or-time` value that opens with a single `-` as a date. Such a value
+is kept as written, and such a birthday is shown as text. A `time` may open
+with a single `-`, for the hour it leaves out, and is read as before.
+
+**Consequences.** The contact can be edited again, and `BDAY:-19` stays on the
+card until the user enters a date. Natel shows `-19`, whose meaning only the
+client that wrote it knows.

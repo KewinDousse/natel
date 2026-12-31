@@ -563,7 +563,7 @@ const separatorsLeftOut = (short: string, long: string): boolean => {
  * reading or writing only of a value made of a date's characters, whose
  * reading only adds `-` and `:`, reads back unchanged from its write and
  * makes a date object of the same day. Hold and write any other value as
- * written. See DECISIONS.md 064.
+ * written. See DECISIONS.md 064 and 088.
  */
 export function keepNonDatesAsWritten(): void {
   // The 3.0 time codec, iCalendar's, makes no date object; the 4.0 one reads
@@ -599,6 +599,9 @@ export function keepNonDatesAsWritten(): void {
       // fixed places too: `1987-4-12` as 1987, `--0--00` as `--00-00`.
       const decorate = codec.decorate ?? timeObject;
       const sameDayAsDate = (read: string): boolean => {
+        // A time may open with one `-` for the hour it leaves out. A date
+        // opens with two, and ical.js takes `-19` as the year -19.
+        if (type !== "time" && /^-(?!-)/.test(read)) return false;
         try {
           return digitsOfDay(String(decorate(read))) === digitsOfDay(read);
         } catch {

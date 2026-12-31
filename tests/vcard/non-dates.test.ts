@@ -4,6 +4,7 @@
  */
 import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
+import { applyDraft, buildDraft } from "@/lib/contact-edit";
 import { unshownLinesOf } from "@/model/contact";
 import { parse, serialise } from "@/vcard";
 import { keepNonDatesAsWritten } from "@/vcard/ical-workarounds";
@@ -79,6 +80,34 @@ describe.each(["3.0", "4.0"])("%s birthday in free text", (version) => {
     const again = parse(first);
     again.fields.org = "edited";
     expect(serialise(again)).toContain(`\r\nBDAY:${value}\r\n`);
+  });
+
+  // ical.js reads `-19` as the year -19, which the edit form can't hold, and
+  // moves the characters of `-10:22` on a save.
+  it.each(["-19", "-19T10", "-19T102200Z", "-10:22"])("shows %s as text and keeps it", (value) => {
+    expect(card(version, [`BDAY:${value}`]).fields.bday).toMatchObject({
+      source: value,
+      valueType: "text",
+      year: null,
+    });
+    const contact = card(version, [`BDAY:${value}`]);
+    const first = serialise(applyDraft(contact, { ...buildDraft(contact), org: "edited" }));
+    expect(first).toContain(`\r\nBDAY:${value}\r\n`);
+    const again = parse(first);
+    const second = serialise(applyDraft(again, { ...buildDraft(again), org: "again" }));
+    expect(second).toContain(`\r\nBDAY:${value}\r\n`);
+  });
+
+  it("replaces -19 with the date the user enters", () => {
+    const contact = card(version, ["BDAY:-19"]);
+    if (contact.fields.bday)
+      contact.fields.bday = { ...contact.fields.bday, year: 1990, month: 5, day: 6 };
+    const bday = serialise(contact).match(/^BDAY.*$/m)?.[0];
+    expect(bday).toBe(version === "3.0" ? "BDAY;VALUE=DATE:19900506" : "BDAY:19900506");
+  });
+
+  it("keeps a time that leaves the hour out", () => {
+    expect(saved(version, ["BDAY;VALUE=TIME:-1910"])).toContain("\r\nBDAY;VALUE=TIME:-1910\r\n");
   });
 
   it("keeps a list of dates as one text", () => {
