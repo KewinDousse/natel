@@ -115,7 +115,7 @@ the value under the name without leaders.
 Right edge, A–Z followed by "#" for most books; absent groups are greyed, hidden from screen readers and out of the tab order. Jumps are instant. Hidden while a search is active. Names that start with a digit, a symbol or a Chinese character share the "#" group at the end of the list.
 - Other alphabets: the initials the book holds outside A–Z join the rail, in the order of the browser's language. A–Z is there only when a name starts with a Latin letter, or while the book loads. A group filter only greys letters.
 - Accents: letters the browser's language holds equal when it sorts share a section, under the plain one: É is under E, but Å is a letter of its own in Swedish. Letter pairs such as the Czech Ch stay under their first letter.
-- From `lg` it is the fore-edge of a thumb-indexed directory: a 32px band on `bg-pane` along the list pane's whole right edge, with no line between letters. On phones it has no background.
+- From `lg` it is the fore-edge of a thumb-indexed directory: a 32px band along the list pane's whole right edge, on the list's own background, with no line between letters.
 - Current letter: the letter of the section at the top of the list turns red (`selection-brand`) on the current contact's background (`selection`), as wide as the band, and up to the screen's edge on phones. It follows the scroll. A letter jumped to stays marked until its section moves, even when the list ends before it reaches the top. On phones, coming back from a contact marks the letter at the top again. No letter is marked while the list loads.
 - Height: the cells share the rail's full height, up to 32px each on phones and a 27th of the rail from `lg` (20px at least), and centred beyond that. The letters take three quarters of a cell, up to 16px on phones and 14px from `lg`, outside the size tokens.
 - Short rail: when a cell would drop under 15px (letters under 11px), the rail shows letters alternating with dots, from the first to #, the letters spread evenly, as iOS does. A finger sliding along it still maps onto every letter; mouse and keyboard reach the shown ones only. A dot takes the mark for the letters it hides, for the eye only: like the hidden letters, it doesn't exist for screen readers.
@@ -250,7 +250,8 @@ status. A check never prevents contact use or asks for a reload.
 ### Manual update check
 
 A secondary "Check for updates" button follows the release status in About and
-help, hidden when checks are disabled and in the demo. It keeps focus while
+help, at the default size like the settings' other buttons, and hidden when
+checks are disabled and in the demo. It keeps focus while
 checking, with `aria-disabled`; a polite status region announces the result or error.
 
 ### New contact

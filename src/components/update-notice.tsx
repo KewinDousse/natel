@@ -126,7 +126,7 @@ export function UpdateStatus() {
         <div className="space-y-2">
           <button
             type="button"
-            className={buttonClass({ variant: "secondary", size: "sm" })}
+            className={buttonClass({ variant: "secondary" })}
             aria-disabled={check.isPending}
             onClick={() => {
               if (!check.isPending) check.mutate();

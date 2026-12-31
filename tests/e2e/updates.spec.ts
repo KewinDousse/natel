@@ -113,6 +113,8 @@ test("checks immediately from settings and reports unavailable checks without ex
   await expect(page.getByRole("heading", { name: "Group format" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Latest release: 0.0.1" })).toBeVisible();
   const button = page.getByRole("button", { name: "Check for updates", exact: true });
+  const signOut = await page.getByRole("button", { name: "Sign out", exact: true }).boundingBox();
+  expect((await button.boundingBox())?.height).toBe(signOut?.height);
   const status = page
     .getByRole("status")
     .filter({ hasText: /Natel 999|Could not check|Please wait/ });

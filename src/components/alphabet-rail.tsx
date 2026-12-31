@@ -149,7 +149,7 @@ export function AlphabetRail({
         if (event.currentTarget.hasPointerCapture(event.pointerId)) jumpTo(event);
       }}
       style={{ "--rail-slots": slots.length } as CSSProperties}
-      className="fixed bottom-6 right-0 top-[calc(var(--header-h)+0.875rem)] z-10 flex touch-none select-none flex-col [-webkit-touch-callout:none] @container-size w-6 justify-center font-display font-bold leading-none lg:absolute lg:inset-y-0 lg:w-8 lg:bg-pane"
+      className="fixed bottom-6 right-0 top-[calc(var(--header-h)+0.875rem)] z-10 flex touch-none select-none flex-col [-webkit-touch-callout:none] @container-size w-6 justify-center font-display font-bold leading-none lg:absolute lg:inset-y-0 lg:w-8"
     >
       {slots.map((letter, slot) => {
         const isCurrent = slot === marked;
