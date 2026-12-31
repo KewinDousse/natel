@@ -1,19 +1,16 @@
 /**
  * GroupFilter — the list's group filter (DESIGN.md "Group filter", ADR 022): a
- * pill opening a menu of the book's groups, built like the book switcher's.
- * Escape closes and restores focus to the trigger, arrow keys move between
- * items, the chosen entry is marked with aria-checked (menuitemradio), and
- * clicking outside closes the menu. Once filtered, the pill names the group
- * (or "No group") and a × goes back to every group.
+ * pill opening a menu of the book's groups, the chosen one checked. Once
+ * filtered, the pill names the group (or "No group") and a × goes back to
+ * every group.
  */
 
-import type { KeyboardEvent } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/react";
 import { type BookGroup, type GroupChoice, NO_GROUP } from "@/lib/contact-groups";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "./ui/button";
-import { CheckIcon, ChevronDownIcon, XSmallIcon } from "./ui/icons";
+import { ChevronDownIcon, XSmallIcon } from "./ui/icons";
+import { Menu, MenuItem, useMenu } from "./ui/menu";
 
 type GroupFilterProps = {
   groups: BookGroup[];
@@ -24,126 +21,34 @@ type GroupFilterProps = {
   onSelect: (choice: GroupChoice | null) => void;
 };
 
-const ITEMS = '[role="menuitemradio"]';
-
 export function GroupFilter({ groups, noGroupCount, selected, onSelect }: GroupFilterProps) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [focusedIndex, setFocusedIndex] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menu = useMenu();
   // "All groups" and "No group" come first, then each group in order.
   const entries: { choice: GroupChoice | null; count?: number }[] = [
     { choice: null },
     { choice: NO_GROUP, count: noGroupCount },
     ...groups.map((group) => ({ choice: group.name, count: group.count })),
   ];
-  // A choice no longer in the menu leaves the focus on "All groups".
-  const currentIndex = Math.max(
-    entries.findIndex((entry) => entry.choice === selected),
-    0,
-  );
-
-  const close = useCallback(() => {
-    setOpen(false);
-    triggerRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    setFocusedIndex(currentIndex);
-    rootRef.current?.querySelectorAll<HTMLButtonElement>(ITEMS)[currentIndex]?.focus();
-  }, [open, currentIndex]);
-
-  function menuItems(): HTMLButtonElement[] {
-    if (!rootRef.current) return [];
-    return Array.from(rootRef.current.querySelectorAll<HTMLButtonElement>(ITEMS));
-  }
-
-  function focusItem(index: number) {
-    const items = menuItems();
-    if (items.length === 0) return;
-    const next = (index + items.length) % items.length;
-    setFocusedIndex(next);
-    items[next]?.focus();
-  }
-
-  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const at = menuItems().indexOf(document.activeElement as HTMLButtonElement);
-    const from = at === -1 ? focusedIndex : at;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      focusItem(from + 1);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      focusItem(from - 1);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      focusItem(0);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      focusItem(-1);
-    } else if (event.key === "Tab") {
-      close();
-    }
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: MouseEvent) {
-      const target = event.target as Node | null;
-      if (rootRef.current && !rootRef.current.contains(target)) close();
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open, close]);
-
-  function choose(choice: GroupChoice | null) {
-    onSelect(choice);
-    close();
-  }
-
   const nameOf = (choice: GroupChoice | null) =>
     choice === null ? t("group_all") : choice === NO_GROUP ? t("group_none") : choice;
   const label = nameOf(selected);
   const keyOf = (choice: GroupChoice | null) =>
     choice === null ? "all" : choice === NO_GROUP ? "none" : `group:${choice}`;
-  const item = ({ choice, count }: (typeof entries)[number], index: number) => {
-    const checked = choice === selected;
-    return (
-      <div key={keyOf(choice)} role="none">
-        <button
-          type="button"
-          role="menuitemradio"
-          aria-checked={checked}
-          tabIndex={index === focusedIndex ? 0 : -1}
-          onMouseEnter={() => setFocusedIndex(index)}
-          onClick={() => choose(choice)}
-          className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-        >
-          <span className="truncate">{nameOf(choice)}</span>
-          {checked ? (
-            <span className="ml-auto shrink-0 text-success" aria-hidden="true">
-              <CheckIcon />
-            </span>
-          ) : (
-            count !== undefined && (
-              <span className="ml-auto shrink-0 text-sm font-normal text-muted-foreground tabular">
-                {count}
-              </span>
-            )
-          )}
-        </button>
-      </div>
-    );
-  };
+  const item = ({ choice, count }: (typeof entries)[number]) => (
+    <MenuItem
+      key={keyOf(choice)}
+      checked={choice === selected}
+      detail={count}
+      onSelect={() => onSelect(choice)}
+    >
+      <span className="block truncate">{nameOf(choice)}</span>
+    </MenuItem>
+  );
 
   return (
     // On phones the menu spans the toolbar, which positions it.
-    <div ref={rootRef} className="min-w-0 sm:relative">
+    <div ref={menu.rootRef} className="min-w-0 sm:relative">
       <div
         className={cn(
           "inline-flex h-8 max-w-full items-center rounded-full",
@@ -151,19 +56,8 @@ export function GroupFilter({ groups, noGroupCount, selected, onSelect }: GroupF
         )}
       >
         <button
-          ref={triggerRef}
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-controls="group-menu"
+          {...menu.triggerProps}
           aria-label={t("group_filter_label", { name: label })}
-          onClick={() => setOpen((value) => !value)}
-          onKeyDown={(event) => {
-            if (!open && event.key === "ArrowDown") {
-              event.preventDefault();
-              setOpen(true);
-            }
-          }}
           className={cn(
             "inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors",
             FOCUS_RING,
@@ -175,7 +69,7 @@ export function GroupFilter({ groups, noGroupCount, selected, onSelect }: GroupF
           <span className="truncate">{label}</span>
           {selected === null && (
             <ChevronDownIcon
-              className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")}
+              className={cn("size-4 shrink-0 transition-transform", menu.open && "rotate-180")}
             />
           )}
         </button>
@@ -186,7 +80,7 @@ export function GroupFilter({ groups, noGroupCount, selected, onSelect }: GroupF
             onClick={() => {
               onSelect(null);
               // The × goes with the filter: the focus stays on the trigger.
-              triggerRef.current?.focus();
+              menu.close();
             }}
             className={cn(
               "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:bg-muted hover:text-foreground",
@@ -198,18 +92,16 @@ export function GroupFilter({ groups, noGroupCount, selected, onSelect }: GroupF
         )}
       </div>
 
-      {open && (
-        <div
-          id="group-menu"
-          role="menu"
-          aria-label={t("group_filter_menu")}
-          onKeyDown={onMenuKeyDown}
-          className="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 max-h-[60vh] overflow-y-auto rounded-lg bg-popover py-1 shadow-float sm:inset-x-auto sm:right-0 sm:min-w-[13rem]"
+      {menu.open && (
+        <Menu
+          menu={menu}
+          label={t("group_filter_menu")}
+          className="absolute inset-x-0 top-[calc(100%+0.375rem)] max-h-[60vh] overflow-y-auto sm:inset-x-auto sm:right-0 sm:min-w-[13rem]"
         >
           {entries.slice(0, 2).map(item)}
           <hr className="my-1 border-t" />
-          {entries.slice(2).map((entry, index) => item(entry, index + 2))}
-        </div>
+          {entries.slice(2).map(item)}
+        </Menu>
       )}
     </div>
   );

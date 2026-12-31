@@ -60,8 +60,9 @@ test("opens a menu that takes the keyboard, fits the screen and passes axe", asy
   if (!box) throw new Error("Missing menu bounds");
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  const height = (page.viewportSize()?.width ?? 0) < 1024 ? 44 : 40;
   for (const item of await items.all()) {
-    expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(height);
     expect(
       await item.evaluate((button) => {
         const rect = button.getBoundingClientRect();

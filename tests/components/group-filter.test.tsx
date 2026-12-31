@@ -226,6 +226,51 @@ describe("the group filter", () => {
     expect(document.activeElement).toBe(trigger());
   });
 
+  it("opens with the up arrow too", async () => {
+    const user = await renderList();
+    trigger().focus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menu")).toBeTruthy();
+  });
+
+  it("stays open on a press on its rule, and Escape closes it wherever the focus is", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(within(screen.getByRole("menu")).getByRole("separator"));
+    expect(screen.getByRole("menu")).toBeTruthy();
+    const entry = screen.getByRole("menuitemradio", { name: "Tous les groupes" });
+    expect(document.activeElement).toBe(entry);
+
+    act(() => entry.blur());
+    const reachedPage = vi.fn();
+    window.addEventListener("keydown", reachedPage);
+    await user.keyboard("{Escape}");
+    window.removeEventListener("keydown", reachedPage);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(reachedPage).not.toHaveBeenCalled();
+  });
+
+  it("leaves Escape to a dialog opened over the menu", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    act(() => (document.activeElement as HTMLElement).blur());
+    await user.keyboard("?");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes the open menu when × clears the filter", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Club/ }));
+    await user.click(trigger());
+    expect(screen.getByRole("menu")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Afficher tous les groupes" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
   it("keeps the focus on the trigger when × clears the filter", async () => {
     const user = await renderList();
     await user.click(trigger());

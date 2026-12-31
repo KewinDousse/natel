@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "Pressing Esc in the address book or group menu closes only the menu, not the contact being edited."
+}

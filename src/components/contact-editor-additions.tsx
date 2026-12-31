@@ -1,22 +1,18 @@
-import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import { buttonClass } from "./ui/button";
 import { ChevronDownIcon, PlusIcon } from "./ui/icons";
+import { Menu, MenuItem, useMenu } from "./ui/menu";
 
 type InformationOption = { label: TranslationKey; onClick: () => void };
 
-const isOutside = (node: EventTarget | null, ...parts: (Element | null)[]) =>
-  node instanceof Node && !parts.some((part) => part?.contains(node));
-
 export function ContactEditorAdditions({ options }: { options: InformationOption[] }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  const menu = useRef<HTMLDivElement>(null);
+  // The menu scrolls internally; focusing it must not move the form.
+  const menu = useMenu({ preventScroll: true });
+  const { open, triggerRef, menuRef } = menu;
   const [position, setPosition] = useState<{
     left: number;
     top: number;
@@ -26,8 +22,8 @@ export function ContactEditorAdditions({ options }: { options: InformationOption
 
   useLayoutEffect(() => {
     if (!open) return;
-    const button = trigger.current;
-    const panel = menu.current;
+    const button = triggerRef.current;
+    const panel = menuRef.current;
     if (!button || !panel) return;
     const bar = button.closest("article")?.querySelector("[data-contact-edit-bar]");
     const viewport = window.visualViewport;
@@ -52,8 +48,6 @@ export function ContactEditorAdditions({ options }: { options: InformationOption
       });
     };
     place();
-    // The menu scrolls internally; focusing it must not move the form.
-    panel.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     viewport?.addEventListener("resize", place);
@@ -67,63 +61,15 @@ export function ContactEditorAdditions({ options }: { options: InformationOption
       viewport?.removeEventListener("scroll", place);
       observer?.disconnect();
     };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (isOutside(event.target, root.current, menu.current)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(
-      menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
-    );
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    } else if (event.key === "Tab") {
-      setOpen(false);
-      trigger.current?.focus();
-    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-      event.preventDefault();
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? items.length - 1
-            : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-      items[next]?.focus();
-    }
-  }
+  }, [open, triggerRef, menuRef]);
 
   if (options.length === 0) return null;
   return (
-    <div ref={root} className="relative w-fit max-w-full">
+    <div ref={menu.rootRef} className="relative w-fit max-w-full">
       <button
-        ref={trigger}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
+        {...menu.triggerProps}
         // Blur validation can move this control before its click.
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          if (open) trigger.current?.focus();
-          setOpen((value) => !value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
         className={buttonClass(
           { variant: "ghost" },
           "-ml-3.5 h-11 justify-start rounded-md pl-3.5",
@@ -135,38 +81,19 @@ export function ContactEditorAdditions({ options }: { options: InformationOption
       </button>
       {open &&
         createPortal(
-          <div
-            ref={menu}
+          <Menu
+            menu={menu}
+            label={t("add_information")}
             style={position ?? { left: 0, top: 0 }}
-            id={menuId}
-            role="menu"
-            aria-label={t("add_information")}
-            onKeyDown={onKeyDown}
-            // Closes when a dialog takes the focus. A press in the menu on
-            // Safari moves it nowhere, which must not close it before the
-            // item's click.
-            onBlur={(event) => {
-              if (isOutside(event.relatedTarget, root.current, menu.current)) setOpen(false);
-            }}
-            className="fixed z-40 overflow-y-auto rounded-lg bg-popover p-1 shadow-float"
+            className="fixed z-40 overflow-y-auto"
           >
             {options.map((option) => (
-              <button
-                key={option.label}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                onClick={() => {
-                  setOpen(false);
-                  option.onClick();
-                }}
-                className="flex min-h-11 w-full items-center rounded-sm px-3 py-2 text-left text-sm font-semibold hover:bg-muted focus:bg-muted focus:outline-none"
-              >
+              <MenuItem key={option.label} onSelect={option.onClick}>
                 {t(option.label)}
-              </button>
+              </MenuItem>
             ))}
-          </div>,
-          root.current?.closest("article") ?? document.body,
+          </Menu>,
+          menu.rootRef.current?.closest("article") ?? document.body,
         )}
     </div>
   );

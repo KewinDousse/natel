@@ -888,3 +888,33 @@ describe("the group format question (ADR 052, rule 4)", () => {
     expect(mocks.updateCard).not.toHaveBeenCalled();
   });
 });
+
+describe("the list's menus while a contact is edited", () => {
+  const ADA = `${BOOK.href}ada.vcf`;
+  const FAMILY = `${BOOK.href}family.vcf`;
+
+  beforeEach(() => {
+    cards[ADA] = card(["UID:ada", "FN:Ada Lovelace", "N:Lovelace;Ada;;;"]);
+    cards[FAMILY] = card(["UID:family", "FN:Famille", "X-ADDRESSBOOKSERVER-KIND:group"]);
+  });
+
+  it.each([
+    [/^Carnet d’adresses/, "x"],
+    [/^Carnet d’adresses/, ""],
+    [/^Filtrer par groupe/, "x"],
+    [/^Filtrer par groupe/, ""],
+  ])("closes only the %s menu on Esc, with “%s” typed", async (name, typed) => {
+    await renderEdit(ADA);
+    const user = userEvent.setup();
+    if (typed) await user.type(screen.getByRole("textbox", { name: "Prénom" }), typed);
+    const trigger = screen.getByRole("button", { name });
+    await user.click(trigger);
+    expect(screen.getByRole("menu")).toBeTruthy();
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Prénom" })).toHaveProperty("value", `Ada${typed}`);
+    expect(document.activeElement).toBe(trigger);
+  });
+});

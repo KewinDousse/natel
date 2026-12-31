@@ -171,6 +171,9 @@ The password's show button and the search's clear button are ghost buttons 32px 
 ### Error boxes
 `ErrorNotice` is the box that says what failed, on the sign-in screen, in the form's bottom bar and above a contact: a red border on a light red ground, its text in red. An icon at the left, a bold title and a small button at the right of the message are optional; the button goes below when they don't fit.
 
+### Menus
+`useMenu`, `Menu` and `MenuItem` make every menu that a button opens. Entries are 44px high, 40px from `lg`. The menu opens on its checked entry, else on the first; choosing an entry closes it and gives the focus back to the button, unless the entry moves it elsewhere. The keyboard is under Accessibility.
+
 ### Selects
 A select keeps the platform's control, with its list, keyboard and touch behaviour, and draws the chevron of the book switcher and the group filter at its right, in its own text colour.
 
@@ -443,9 +446,9 @@ a filled pill; its confirmation dialog keeps the destructive button.
 ### Contact management
 
 What is done to a whole card sits in the reading view's "Manage" menu, built
-like the book menu, with 44px entries: "Export", "Move to another address
-book", a rule, then "Delete contact". The form offers none of them. The
-availability and confirmation dialogs of move and delete follow States below.
+like the book menu: "Export", "Move to another address book", a rule, then
+"Delete contact". The form offers none of them. The availability and
+confirmation dialogs of move and delete follow States below.
 
 "Export" saves the card as `<the page's name>.vcf`, with the characters file
 systems refuse replaced as in a book's export. The card is fetched again and
@@ -698,7 +701,7 @@ The shortcuts dialog shows `⌘` on Apple devices and `Ctrl` elsewhere, and on p
 - List = `<nav aria-label>` + `<ul role="list">`; the current contact has `aria-current`.
 - A retry that runs in place, in the sync warning or the incomplete-book box, keeps the focus with `aria-disabled`; when its box goes away, the focus it held moves to the settings link or to the list.
 - Dialogs and panels give the focus back to what opened them.
-- Menus take the arrow keys and Home/End; `Esc` closes them and returns to the trigger, a click outside closes them.
+- Menus take the arrow keys and Home/End; `Esc` closes only the menu, wherever the focus is, and returns to the trigger; a click outside closes them.
 - The result count is announced (`aria-live="polite"`).
 - `<html lang>` follows the language in use.
 - The toasts' live region (`role="status"`) is always in the page, so a toast's text is read when it appears.

@@ -1,7 +1,7 @@
 /**
  * The app's icons, drawn on a 24px grid with a 2px round stroke. Decorative:
- * the control that holds one carries the accessible name. `className` replaces
- * the default size.
+ * the control that holds one carries the accessible name. A size in
+ * `className` replaces the default one.
  */
 
 import type { ReactNode } from "react";
@@ -17,7 +17,7 @@ function Icon({
 }: IconProps & { size?: string; strokeWidth?: number; children: ReactNode }) {
   return (
     <svg
-      className={cn("shrink-0", className ?? size)}
+      className={cn("shrink-0", size, className)}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -303,7 +303,7 @@ export function RefreshIcon({ className }: IconProps) {
 export function SpinnerIcon({ className }: IconProps) {
   return (
     <svg
-      className={cn("shrink-0 animate-spin", className ?? "size-4")}
+      className={cn("size-4 shrink-0 animate-spin", className)}
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
