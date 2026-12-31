@@ -189,6 +189,7 @@
   "err_delete_network": "Erreur réseau\u00a0: le contact a peut-être quand même été supprimé.",
   "err_save_timeout": "Le serveur n’a pas répondu à temps\u00a0: la modification a peut-être quand même été enregistrée.",
   "err_delete_timeout": "Le serveur n’a pas répondu à temps\u00a0: le contact a peut-être quand même été supprimé.",
+  "err_save_expired": "Votre session a expiré. Reconnectez-vous dans un nouvel onglet, puis enregistrez ici.",
   "err_save_auth": "Session expirée\u00a0: reconnectez-vous.",
   "err_save_unexpected": "Erreur inattendue\u00a0: réessayez.",
   "err_save_too_large": "Le serveur a refusé ce contact pour sa taille ({size}). Sa limite de taille des requêtes peut être relevée.",

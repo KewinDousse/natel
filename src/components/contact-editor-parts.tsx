@@ -73,14 +73,14 @@ export function ErrorText({ id, children }: { id: string; children: ReactNode })
   );
 }
 
-const LEAVES_FORM = "[data-leaves-form], a[href]";
+const LEAVES_FORM = "[data-leaves-form], a[href]:not([target='_blank'])";
 
 /**
  * Groups in edit mode (DESIGN.md): the chips gain a ×, and an "Ajouter un
  * groupe" input ends the line, suggesting the book's other group names.
  * Enter adds the typed name; leaving the field adds it only when
  * `joinsOnBlur` says so, and otherwise leaves it typed. A name still typed
- * when the form is left, through a link, a control marked
+ * when the form is left, through a link opening in this tab, a control marked
  * `data-leaves-form` or a dialog taking the focus (the discard dialog asks
  * about leaving), is dropped rather than added.
  */

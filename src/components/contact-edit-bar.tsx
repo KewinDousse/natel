@@ -4,6 +4,7 @@
  * moves.
  */
 
+import { Link } from "@tanstack/react-router";
 import type { Ref } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
@@ -11,9 +12,13 @@ import { DavError, type GroupFailure } from "@/queries";
 import { Notice } from "./contact-notice";
 import { buttonClass } from "./ui/button";
 import { SpinnerIcon } from "./ui/icons";
+import { isExpired } from "./write-error";
 
 /** The same column as the form, so the buttons line up with its right edge. */
 const COLUMN = "mx-auto w-full max-w-[44rem] px-5 sm:px-8 lg:px-10 xl:px-14";
+
+/** What stopped a save; an expired session comes with a way to sign in again. */
+export type SaveError = { kind: "error"; text: string } | { kind: "expired" };
 
 export function ContactEditBar({
   groupFailures,
@@ -29,7 +34,7 @@ export function ContactEditBar({
   onGroupOverwrite,
 }: {
   groupFailures: GroupFailure[];
-  saveError: string | null;
+  saveError: SaveError | null;
   /** Fields a save attempt found to correct, 0 when none. */
   invalidCount: number;
   saving: boolean;
@@ -45,6 +50,7 @@ export function ContactEditBar({
   const groupConflict = groupFailures.some(
     (f) => f.error instanceof DavError && f.error.code === "CONFLICT",
   );
+  const expired = saveError?.kind === "expired" || groupFailures.some((f) => isExpired(f.error));
 
   return (
     <div
@@ -88,12 +94,31 @@ export function ContactEditBar({
           </Notice>
         )}
 
-        {saveError !== null && (
+        {expired && (
+          <div
+            role="alert"
+            className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2"
+          >
+            <p className="min-w-0 flex-1 basis-40 text-sm text-destructive">
+              {t("err_save_expired")}
+            </p>
+            {/* Another tab: this one keeps the form, and its next save follows the new session. */}
+            <Link
+              to="/login"
+              target="_blank"
+              className={buttonClass({ variant: "secondary", size: "sm" }, "ml-auto")}
+            >
+              {t("sign_in_again")}
+            </Link>
+          </div>
+        )}
+
+        {saveError?.kind === "error" && (
           <div
             role="alert"
             className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2"
           >
-            <p className="text-sm text-destructive">{saveError}</p>
+            <p className="text-sm text-destructive">{saveError.text}</p>
           </div>
         )}
 
@@ -140,6 +165,6 @@ function groupErrorKey(err: unknown): TranslationKey {
   if (err instanceof DavError && err.code === "CONFLICT") return "group_err_conflict";
   if (err instanceof DavError && err.code === "NETWORK") return "group_err_network";
   if (err instanceof DavError && err.code === "TIMEOUT") return "group_err_timeout";
-  if (err instanceof DavError && err.code === "AUTH") return "group_err_auth";
+  if (isExpired(err)) return "group_err_auth";
   return "group_err_refused";
 }

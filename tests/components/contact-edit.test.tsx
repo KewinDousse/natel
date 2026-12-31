@@ -981,6 +981,25 @@ describe("edit mode — save error", () => {
     await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
   });
 
+  it("offers to sign in again in a new tab, then saves the form kept here", async () => {
+    mockUpdateCard.mockRejectedValueOnce(new DavError("Expired", "AUTH"));
+    await renderEditView("editable");
+    const user = userEvent.setup();
+
+    await user.type(screen.getByDisplayValue("John"), "x");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText(/^Votre session a expiré/)).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Se reconnecter" });
+    expect(link.getAttribute("href")).toBe("/login");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(screen.getByDisplayValue("Johnx")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText(/^Votre session a expiré/)).toBeNull());
+  });
+
   it("says the server refused a card for its size, and how large it was", async () => {
     mockUpdateCard.mockRejectedValueOnce(
       new DavError("Too large", "TOO_LARGE", undefined, 7_000_000),
@@ -1227,6 +1246,15 @@ describe("edit mode — conflict window (ADR 065)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByDisplayValue("Johnx")).toBeTruthy();
     expect(mockUpdateCard).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to sign in again when the session expires before the card is read again", async () => {
+    mockFetchCard.mockRejectedValue(new DavError("Expired", "AUTH"));
+    await saveTheGivenName();
+
+    expect(await screen.findByRole("link", { name: "Se reconnecter" })).toBeTruthy();
+    expect(screen.queryByText(/Natel n’a pas pu le relire/)).toBeNull();
+    expect(screen.getByDisplayValue("Johnx")).toBeTruthy();
   });
 
   it("keeps saving while it reads the card again", async () => {

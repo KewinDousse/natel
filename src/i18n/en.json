@@ -189,6 +189,7 @@
   "err_delete_network": "Network error: the contact may have been deleted anyway.",
   "err_save_timeout": "The server didn’t answer in time: the change may have been saved anyway.",
   "err_delete_timeout": "The server didn’t answer in time: the contact may have been deleted anyway.",
+  "err_save_expired": "Your session has expired. Sign in again in a new tab, then save here.",
   "err_save_auth": "Session expired: sign in again.",
   "err_save_unexpected": "Unexpected error: try again.",
   "err_save_too_large": "The server refused this card for its size ({size}). Its request size limit can be raised.",

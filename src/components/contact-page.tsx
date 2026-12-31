@@ -77,7 +77,7 @@ import { usePreferences } from "@/store/preferences";
 import { useAuth, useSelectedBook, useSessionStore } from "@/store/session";
 import { ConflictDialog } from "./conflict-dialog";
 import { ConfirmDialog, UnshownPropertiesDialog } from "./contact-dialogs";
-import { ContactEditBar } from "./contact-edit-bar";
+import { ContactEditBar, type SaveError } from "./contact-edit-bar";
 import { ContactEditor } from "./contact-editor";
 import { ContactManageMenu } from "./contact-manage-menu";
 import { ContactManageNotice, type ManageFailure } from "./contact-manage-notice";
@@ -90,7 +90,7 @@ import { PhotoCropDialog } from "./photo-crop-dialog";
 import { buttonClass } from "./ui/button";
 import { SpinnerIcon, TrashIcon } from "./ui/icons";
 import { useToast } from "./ui/toast";
-import { writeErrorText } from "./write-error";
+import { isExpired, writeErrorText } from "./write-error";
 
 const NO_GROUPS: BookGroupFormats = { cards: new Set(), categories: new Set(), complete: true };
 
@@ -294,7 +294,7 @@ function ContactFiche({
     () => (booksQuery.data ?? []).filter((book) => book.href !== selectedBook?.href),
     [booksQuery.data, selectedBook],
   );
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<SaveError | null>(null);
   const showToast = useToast();
   const [showUnshown, setShowUnshown] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -599,7 +599,7 @@ function ContactFiche({
       };
       if (hasGroupChanges(pending) && !selectedBook) {
         keepEditing();
-        setSaveError(t("err_save_unexpected"));
+        setSaveError({ kind: "error", text: t("err_save_unexpected") });
         setSaveStatus("idle");
         return;
       }
@@ -640,10 +640,14 @@ function ContactFiche({
           let fetched: Contact;
           try {
             fetched = await refetchCard(editBase.href);
-          } catch {
+          } catch (readErr) {
             if (session !== editSession.current) return;
             setConflict(null);
-            setSaveError(t("conflict_unread"));
+            setSaveError(
+              isExpired(readErr)
+                ? { kind: "expired" }
+                : { kind: "error", text: t("conflict_unread") },
+            );
             setSaveStatus("idle");
             return;
           }
@@ -656,9 +660,15 @@ function ContactFiche({
           // likely an earlier attempt whose answer was lost: the list should
           // be reloaded instead.
           setSaveError(
-            err instanceof DavError && err.code === "CONFLICT"
-              ? t("err_create_exists")
-              : writeErrorText(err, "save", t, locale),
+            isExpired(err)
+              ? { kind: "expired" }
+              : {
+                  kind: "error",
+                  text:
+                    err instanceof DavError && err.code === "CONFLICT"
+                      ? t("err_create_exists")
+                      : writeErrorText(err, "save", t, locale),
+                },
           );
         }
         setSaveStatus("idle");
