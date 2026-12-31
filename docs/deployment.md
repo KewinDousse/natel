@@ -62,7 +62,7 @@ across the instance, including failures.
 | `NATEL_TRUSTED_PROXIES` | (none) | The reverse proxies in front of Natel, as addresses or ranges separated by spaces (`172.16.0.0/12`), or `private_ranges` if nothing on those networks reaches Natel directly. The CardDAV server then sees each client's own address instead of the proxy's (see below). Only list your proxies: an address listed here can claim to be any client. |
 | `NATEL_HTTPS_ONLY_COOKIE` | `false` | Set it to `true` for HTTPS access: see [HTTPS session cookies](#https-session-cookies). |
 | `NATEL_UPDATE_CHECKS` | `true` | Set it to `false` to turn off every release check: see [Update checks](#update-checks). |
-| `NATEL_AUTH_MODE`, `NATEL_SSO_*` | `natel_login` | How users sign in: see [Sign-in from an SSO proxy](#sign-in-from-an-sso-proxy). |
+| `NATEL_AUTH_MODE`, `NATEL_SSO_*` | `carddav` | How users sign in: see [Sign-in from an SSO proxy](#sign-in-from-an-sso-proxy). |
 | `NATEL_ROOT` | `/usr/share/caddy` | The folder holding the contents of `dist/`, and nothing else. The image already has them there. |
 | `NATEL_ADMIN` | (off) | Caddy's admin API, which reconfigures Caddy without authentication, for anyone on the machine. Leave it off: nothing in Natel needs it. Only an unset variable or `off` keeps it off; an empty value turns it on at `localhost:2019`. |
 | `NATEL_SESSION_ADDR` | `127.0.0.1:2020` | Where `natel-session`, which holds sign-in sessions, listens for Caddy: a loopback address and a port. Change the port only if another service in the same network namespace uses it, as in [Host network, sidecars and pods](#host-network-sidecars-and-pods). |
@@ -75,7 +75,7 @@ user (`chown -R 10001:10001`).
 ### What 1.x keeps
 
 From 1.0.0 on, an install keeps working across 1.x releases without changing
-its configuration. That covers:
+its configuration (ADR 083). That covers:
 
 - the settings this page documents;
 - the image's ports, 8080 and 8443, its `/data` and its UID;
@@ -239,8 +239,9 @@ Behind a proxy that signs users in, such as Authentik, Authelia or
 oauth2-proxy, Natel can take the user from the header the proxy sets
 instead of asking for a password (ADR 071). `NATEL_AUTH_MODE` chooses:
 
-- `natel_login`, the default: the sign-in form only. Natel refuses to
-  start if a `NATEL_SSO_*` variable is set to a value.
+- `carddav`, the default: the sign-in form only, where users type their
+  CardDAV server's username and password. Natel refuses to start if a
+  `NATEL_SSO_*` variable is set to a value.
 - `sso`: the header only. A user the accounts file doesn't list sees that
   no address book is set up for them.
 - `mixed`: the header for the users the accounts file lists, the form for

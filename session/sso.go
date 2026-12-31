@@ -24,7 +24,7 @@ const (
 	// request on, which Caddy sets over anything the client sent.
 	peerHeader        = "Natel-Peer"
 	minProxySecret    = 32
-	authModeLogin     = "natel_login"
+	authModeCardDAV   = "carddav"
 	authModeSSO       = "sso"
 	authModeMixed     = "mixed"
 	ssoVariablePrefix = "NATEL_SSO_"
@@ -45,7 +45,7 @@ type account struct {
 }
 
 // ssoConfig is how sso and mixed read the proxy's header. A nil one is
-// natel_login: the form only.
+// carddav: the form only.
 type ssoConfig struct {
 	// formToo is mixed: the form for users the accounts file doesn't map.
 	formToo bool
@@ -75,11 +75,11 @@ var reservedHeaderPrefixes = []string{"Content-", "Natel-", "Sec-", "X-Forwarded
 // name a variable, never the value of the file, the header or the secret.
 func loadSSO(getenv func(string) string, environ []string, readFile func(string) ([]byte, error), httpsOnlyCookie bool) (*ssoConfig, error) {
 	switch mode := getenv("NATEL_AUTH_MODE"); mode {
-	case "", authModeLogin:
+	case "", authModeCardDAV:
 		for _, entry := range environ {
 			name, value, _ := strings.Cut(entry, "=")
 			if strings.HasPrefix(name, ssoVariablePrefix) && value != "" {
-				return nil, errors.New(name + " is set, but NATEL_AUTH_MODE is natel_login: set NATEL_AUTH_MODE to sso or mixed, or unset " + name)
+				return nil, errors.New(name + " is set, but NATEL_AUTH_MODE is carddav: set NATEL_AUTH_MODE to sso or mixed, or unset " + name)
 			}
 		}
 		return nil, nil
@@ -136,7 +136,7 @@ func loadSSO(getenv func(string) string, environ []string, readFile func(string)
 		}
 		return config, nil
 	default:
-		return nil, errors.New("NATEL_AUTH_MODE must be natel_login, sso or mixed")
+		return nil, errors.New("NATEL_AUTH_MODE must be carddav, sso or mixed")
 	}
 }
 
