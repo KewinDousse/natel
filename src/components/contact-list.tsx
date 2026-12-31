@@ -16,6 +16,7 @@ import { bookGroups, contactsInGroup, type GroupChoice, NO_GROUP } from "@/lib/c
 import { buildGroups, railLettersOf, type SortBy } from "@/lib/contact-list";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/model/contact";
+import { usePreferences } from "@/store/preferences";
 import { AlphabetRail } from "./alphabet-rail";
 import { GroupSection } from "./contact-row";
 import { GroupFilter } from "./group-filter";
@@ -90,7 +91,11 @@ export function ContactList({
         : contactsInGroup(contacts ?? [], groupCards, activeGroup),
     [contacts, groupCards, activeGroup],
   );
-  const groups = useMemo(() => buildGroups(listed, sortBy, query), [listed, sortBy, query]);
+  const phoneCountry = usePreferences((state) => state.phoneCountry);
+  const groups = useMemo(
+    () => buildGroups(listed, sortBy, query, phoneCountry),
+    [listed, sortBy, query, phoneCountry],
+  );
   const letters = useMemo(() => railLettersOf(contacts ?? [], sortBy), [contacts, sortBy]);
   // A group gone from the book ends the filter, which doesn't come back with it.
   useEffect(() => {
@@ -164,7 +169,9 @@ export function ContactList({
   const showNoResults = searching && shown === 0;
   // Only a search with something to find in the other groups leads there.
   const foundElsewhere =
-    showNoResults && activeGroup !== null && buildGroups(contacts ?? [], sortBy, query).length > 0;
+    showNoResults &&
+    activeGroup !== null &&
+    buildGroups(contacts ?? [], sortBy, query, phoneCountry).length > 0;
   const noResultsInGroup =
     activeGroup === NO_GROUP
       ? t("results_0_no_group")

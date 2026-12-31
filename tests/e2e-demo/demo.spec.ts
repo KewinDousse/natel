@@ -109,11 +109,11 @@ test("forgets an edit on reload", async ({ page }) => {
   await page.locator('input[type="tel"]').first().fill("+41 79 000 99 99");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "079 000 99 99" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "+41 79 000 99 99" }).first()).toBeVisible();
 
   await page.reload();
   await expect(page).toHaveURL(/\/contacts\/runeterra\/p01$/);
-  await expect(page.getByRole("link", { name: "079 000 00 01" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "+41 79 000 00 01" }).first()).toBeVisible();
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

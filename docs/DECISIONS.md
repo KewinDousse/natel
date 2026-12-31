@@ -857,7 +857,8 @@ cards the list has loaded, so a card it can't parse is never flagged. Two
 cards of the same file that look alike aren't flagged; duplicate merging
 stays out of scope. A foreign number written without its country
 code reads as Swiss, and may flag an unrelated contact: the box is
-unticked by default for such misses.
+unticked by default for such misses. Amended by ADR 085, which reads such a
+number with the country the user chooses.
 
 ## 043 — The address book in the path of every page's address
 
@@ -1943,3 +1944,33 @@ This amends ADR 030, 036 and 080.
 properties a client may have meant to go with it. When the others are ones
 Natel doesn't show, the label stays on the card among the information not
 shown.
+
+## 085 — A phone number shows its country code unless it is from the chosen country
+
+**Context.** Showing a number in a country's format, or comparing two
+numbers, needs a country. A number stored without a country code doesn't say
+which, and Natel read them all as Swiss: a French mobile, 06 12 34 56 78,
+showed as a Basel landline, 061 234 56 78. The Local format dropped every
+number's country code, so a Rome landline, 06 1234 5678, looked French.
+
+**Decision.** Natel assumes no country: the user chooses one in the
+settings. This amends ADR 042.
+- A number stored without a country code (+ or a leading 00) reads as one of
+  that country in the display, in search and in the import's look-alikes.
+  Without a country chosen, it shows as stored.
+- A number with a leading 00 that is one valid number as the chosen country
+  dials it, and another with 00 read as +, shows as stored.
+- Local leaves out the country code only when the rest, read in the chosen
+  country, is still the same number. Without a country chosen, every country
+  code stays.
+- Search finds a number by its national and its international digits,
+  whichever the format shows.
+- No choice changes the card.
+
+**Rejected.** Guessing the country from the browser's language or region: a
+wrong guess shows a wrong number, as Switzerland did.
+
+**Consequences.** Everyone, in Switzerland too, chooses their country once in
+each browser to see its numbers without their country code. Until then, a
+search with the country code misses a number stored without one, and the
+import's preview doesn't match the two.

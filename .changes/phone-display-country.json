@@ -1,0 +1,4 @@
+{
+  "type": "Added",
+  "text": "Settings add a default country for phone numbers stored without a country code, and an As stored phone format."
+}
