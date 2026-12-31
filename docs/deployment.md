@@ -310,6 +310,11 @@ networks:
 Authentik's forward-auth middleware lists `X-authentik-username` in its
 `authResponseHeaders`, which replaces the client's.
 
+With the `sign_out` address above, Natel's sign-out leaves the user signed in
+to Authentik: opening Natel again signs them back in without a password. To
+end that session too, they choose "Log out of authentik" on the page
+Authentik then shows.
+
 #### Without the proxy's secret
 
 The secret is the recommended setup. Where the proxy can't add it,

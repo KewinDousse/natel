@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Documentation only: the deployment guide says that signing out of Natel leaves the Authentik session open."
+}
