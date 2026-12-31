@@ -9,8 +9,8 @@ import type { Ref } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import { DavError, type GroupFailure } from "@/queries";
-import { Notice } from "./contact-notice";
 import { buttonClass } from "./ui/button";
+import { ErrorNotice } from "./ui/error-notice";
 import { SpinnerIcon } from "./ui/icons";
 import { isExpired } from "./write-error";
 
@@ -59,8 +59,8 @@ export function ContactEditBar({
     >
       <div className={COLUMN}>
         {groupFailures.length > 0 && (
-          <Notice title={t("groups_not_saved")} className="mb-3">
-            <ul className="mt-1 text-sm text-destructive">
+          <ErrorNotice title={t("groups_not_saved")} className="mb-3">
+            <ul className="mt-1">
               {groupFailures
                 .filter(
                   (f, i, all) => all.findIndex((g) => g.name === f.name && g.kind === f.kind) === i,
@@ -91,35 +91,29 @@ export function ContactEditBar({
                 </button>
               </div>
             )}
-          </Notice>
+          </ErrorNotice>
         )}
 
         {expired && (
-          <div
-            role="alert"
-            className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2"
+          <ErrorNotice
+            className="mb-3"
+            // Another tab: this one keeps the form, and its next save follows the new session.
+            action={
+              <Link
+                to="/login"
+                target="_blank"
+                className={buttonClass({ variant: "secondary", size: "sm" })}
+              >
+                {t("sign_in_again")}
+              </Link>
+            }
           >
-            <p className="min-w-0 flex-1 basis-40 text-sm text-destructive">
-              {t("err_save_expired")}
-            </p>
-            {/* Another tab: this one keeps the form, and its next save follows the new session. */}
-            <Link
-              to="/login"
-              target="_blank"
-              className={buttonClass({ variant: "secondary", size: "sm" }, "ml-auto")}
-            >
-              {t("sign_in_again")}
-            </Link>
-          </div>
+            {t("err_save_expired")}
+          </ErrorNotice>
         )}
 
         {saveError?.kind === "error" && (
-          <div
-            role="alert"
-            className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2"
-          >
-            <p className="text-sm text-destructive">{saveError.text}</p>
-          </div>
+          <ErrorNotice className="mb-3">{saveError.text}</ErrorNotice>
         )}
 
         <div className="flex items-center gap-3">

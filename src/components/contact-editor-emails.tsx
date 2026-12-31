@@ -3,9 +3,10 @@ import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
 import type { DraftAction } from "@/lib/draft-reducer";
-import { EditRow, ErrorText } from "./contact-editor-parts";
+import { EditRow } from "./contact-editor-parts";
 import { AddFieldButton, kindText, RemoveButton, Section, TypeSelect } from "./contact-fields";
 import { fieldClass } from "./ui/button";
+import { ErrorText } from "./ui/field";
 import { MailIcon } from "./ui/icons";
 
 export function ContactEditorEmails({

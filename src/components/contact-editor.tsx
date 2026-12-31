@@ -15,11 +15,12 @@ import { ContactEditorAddresses } from "./contact-editor-addresses";
 import { ContactEditorBirthday } from "./contact-editor-birthday";
 import { ContactEditorEmails } from "./contact-editor-emails";
 import { ContactEditorIdentity } from "./contact-editor-identity";
-import { EditRow, ErrorText, GroupsEditor } from "./contact-editor-parts";
+import { EditRow, GroupsEditor } from "./contact-editor-parts";
 import { ContactEditorPhones } from "./contact-editor-phones";
 import { ContactEditorPhoto, type EditorPhoto } from "./contact-editor-photo";
 import { Section, TypeSelect } from "./contact-fields";
 import { fieldClass } from "./ui/button";
+import { ErrorText } from "./ui/field";
 import { GlobeIcon, NoteIcon, TagIcon, UsersIcon } from "./ui/icons";
 
 /** Optional sections the form shows only once they have something, or are asked for. */

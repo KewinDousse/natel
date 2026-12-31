@@ -1,6 +1,6 @@
 /**
- * The edit form's building blocks: a labelled field, a value row with its
- * type menu and remove button, an error line, and the groups editor.
+ * The edit form's building blocks: a value row with its type menu and remove
+ * button, and the groups editor.
  */
 
 import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
@@ -8,18 +8,6 @@ import { useI18n } from "@/i18n/react";
 import { cn } from "@/lib/utils";
 import { fieldClass } from "./ui/button";
 import { XSmallIcon } from "./ui/icons";
-
-export function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-sm font-semibold">
-        {label}
-      </label>
-      {children(id)}
-    </div>
-  );
-}
 
 /**
  * A value with its type menu and its remove button, on one line when the
@@ -62,14 +50,6 @@ export function EditRow({
         <div aria-hidden="true" className="hidden w-10 shrink-0 sm:block" />
       )}
     </div>
-  );
-}
-
-export function ErrorText({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className="mt-1 text-sm text-destructive">
-      {children}
-    </p>
   );
 }
 

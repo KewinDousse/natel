@@ -168,6 +168,9 @@ The password's show button and the search's clear button are ghost buttons 32px 
 ### Form fields
 `fieldClass()`. Labels above, in bold; hints and error messages below, linked with `aria-describedby`. Invalid fields take `aria-invalid="true"` and a red border. A focused field's border turns ink, doubled by a 1px ring (red when invalid), with the mouse as with the keyboard. Mobile inputs stay at 16px so iOS doesn't zoom.
 
+### Error boxes
+`ErrorNotice` is the box that says what failed, on the sign-in screen, in the form's bottom bar and above a contact: a red border on a light red ground, its text in red. An icon at the left, a bold title and a small button at the right of the message are optional; the button goes below when they don't fit.
+
 ### Selects
 A select keeps the platform's control, with its list, keyboard and touch behaviour, and draws the chevron of the book switcher and the group filter at its right, in its own text colour.
 
@@ -181,7 +184,7 @@ The form has two fields, username and password. There is no server field: the Ca
 
 Outside a secure context (plain HTTP, except on `localhost`), a warning line says the password can be read on the network. It doesn't block the sign-in: a trusted network over HTTP is a legitimate use, and the browser already flags the page.
 
-Connection errors appear above the form, saying what failed and what to do: wrong credentials, or the CardDAV server not answering behind the proxy.
+Connection errors appear above the form, saying what failed and what to do: wrong credentials, or the CardDAV server not answering behind the proxy. Under the red title, what to do is in the text colour.
 
 An empty field shows its error on blur or on submit; a submit puts the focus on the first field in error, and the error clears as soon as the field is filled in.
 

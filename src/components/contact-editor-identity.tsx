@@ -5,8 +5,8 @@ import type { TranslationKey } from "@/i18n/setup";
 import { type ContactDraft, nameOrderOf, type ValidationErrors } from "@/lib/contact-edit";
 import type { DraftAction } from "@/lib/draft-reducer";
 import { usePreferences } from "@/store/preferences";
-import { Field } from "./contact-editor-parts";
 import { fieldClass } from "./ui/button";
+import { ErrorText, Field } from "./ui/field";
 
 export function ContactEditorIdentity({
   firstFieldRef,
@@ -53,9 +53,9 @@ export function ContactEditorIdentity({
         </Field>
       ))}
       {nameInvalid && (
-        <p id={nameErrorId} className="col-span-2 -mt-1 text-sm text-destructive">
+        <ErrorText id={nameErrorId} className="col-span-2 -mt-1">
           {t(errors.name as TranslationKey)}
-        </p>
+        </ErrorText>
       )}
       <Field label={t("label_org")}>
         {(id) => (
