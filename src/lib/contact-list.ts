@@ -3,6 +3,7 @@
  * highlighting, and route-id mapping. No React, no I/O — fully unit-tested.
  */
 
+import type { CountryCode } from "libphonenumber-js";
 import { phoneDisplays } from "@/lib/format-phone";
 import { fnv1a } from "@/lib/hash";
 import { indexLetterOf, indexLetters, nameOrder, OTHER_GROUP } from "@/lib/index-letters";
@@ -227,7 +228,7 @@ export function primaryNumberOf(phones: ContactField[]): ContactField | null {
 // Search
 // ---------------------------------------------------------------------------
 
-const searchTargets = new WeakMap<Contact, SearchTarget>();
+const searchTargets = new WeakMap<Contact, { country: CountryCode | null; target: SearchTarget }>();
 
 /**
  * Precomputed search text. `folded`: the folded name, emails and org.
@@ -236,9 +237,9 @@ const searchTargets = new WeakMap<Contact, SearchTarget>();
  * they match only digit queries of 3 digits or more. Cached per contact, since
  * the list filters on every keystroke and parsing numbers is costly.
  */
-export function searchTargetOf(contact: Contact): SearchTarget {
+export function searchTargetOf(contact: Contact, country: CountryCode | null): SearchTarget {
   const cached = searchTargets.get(contact);
-  if (cached !== undefined) return cached;
+  if (cached?.country === country) return cached.target;
   const parts = namePartsOf(contact);
   // Both orders, since the list shows "Given Family" when sorted by first name.
   const reversed = parts.family && parts.given ? `${parts.given} ${parts.family}` : "";
@@ -254,10 +255,10 @@ export function searchTargetOf(contact: Contact): SearchTarget {
   const phones = contact.fields.tel
     .map((tel) => tel.value)
     .filter((value) => value.length > 0)
-    .map((value) => `|${phoneDigitsOf(value)}`)
+    .map((value) => `|${phoneDigitsOf(value, country)}`)
     .join("");
   const target = { folded: fold(text), digits: `${digitsOf(text)}${phones}` };
-  searchTargets.set(contact, target);
+  searchTargets.set(contact, { country, target });
   return target;
 }
 
@@ -267,15 +268,15 @@ function digitsOf(text: string): string {
 }
 
 /**
- * A number's digits as stored, as shown in local format, and as shown in
- * international format with its + written 00, so a number is found by the
- * digits it is stored with and by those the list shows in either format.
+ * A number's digits as stored, in its country's national format, and in
+ * international format with its + written 00, so a number is found by any of
+ * them, whichever the settings show.
  */
-export function phoneDigitsOf(value: string): string {
-  const { local, international } = phoneDisplays(value);
+export function phoneDigitsOf(value: string, country: CountryCode | null): string {
+  const { national, international } = phoneDisplays(value, country);
   const plus = international.startsWith("+") ? "00" : "";
   // "|" keeps the forms apart, so no match spans two of them.
-  return `${digitsOf(value)}|${local.replace(/\D/g, "")}|${plus}${international.replace(/\D/g, "")}`;
+  return `${digitsOf(value)}|${national.replace(/\D/g, "")}|${plus}${international.replace(/\D/g, "")}`;
 }
 
 /**
@@ -312,12 +313,16 @@ export function textMatches(text: string, query: string): boolean {
  * name nor the trailing value on its row does. Null when they do, without a
  * query, or when the match spans several values.
  */
-export function hiddenMatchOf(contact: Contact, query: string): RowValue | null {
+export function hiddenMatchOf(
+  contact: Contact,
+  query: string,
+  country: CountryCode | null,
+): RowValue | null {
   // Null for a text query, so that no number is parsed then: it is costly.
   const digits = digitQueryOf(query);
   const matches = ({ kind, value }: RowValue) =>
     kind === "tel"
-      ? digits !== null && phoneDigitsOf(value).includes(digits)
+      ? digits !== null && phoneDigitsOf(value, country).includes(digits)
       : textMatches(value, query);
   const { family, given, display } = namePartsOf(contact);
   if (textMatches(display, query) || textMatches(`${given} ${family}`, query)) return null;
@@ -379,6 +384,7 @@ export function buildGroups(
   contacts: Contact[],
   sortBy: SortBy,
   query: string,
+  country: CountryCode | null,
   lang?: string,
 ): ContactGroup[] {
   const order = nameOrder(lang);
@@ -386,7 +392,7 @@ export function buildGroups(
   const visible =
     query.trim().length === 0
       ? contacts
-      : contacts.filter((contact) => matchesQuery(searchTargetOf(contact), query));
+      : contacts.filter((contact) => matchesQuery(searchTargetOf(contact, country), query));
   const sorted = visible
     .map((contact) => ({ contact, key: sortKeyOf(contact, sortBy) }))
     .sort((a, b) => order(a.key, b.key));

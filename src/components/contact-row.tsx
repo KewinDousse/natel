@@ -86,7 +86,11 @@ function ContactRowContent({
   const { family, given } = namePartsOf(contact);
   const { lead, rest, display } = orderedNameOf(contact, sortBy);
   const trailing = trailingValueOf(contact);
-  const match = useMemo(() => hiddenMatchOf(contact, query), [contact, query]);
+  const phoneCountry = usePreferences((state) => state.phoneCountry);
+  const match = useMemo(
+    () => hiddenMatchOf(contact, query, phoneCountry),
+    [contact, query, phoneCountry],
+  );
   const id = contactIdOf(contact);
   const orgCard = isOrgCard(contact);
   const unnamed = isUnnamed(contact);
@@ -287,11 +291,18 @@ function Marked({ value, query }: { value: string; query: string }) {
  */
 function TelMarked({ value, query }: { value: string; query: string }) {
   const phoneFormat = usePreferences((state) => state.phoneFormat);
-  const formatted = useMemo(() => formatPhone(value, phoneFormat), [value, phoneFormat]);
+  const phoneCountry = usePreferences((state) => state.phoneCountry);
+  const formatted = useMemo(
+    () => formatPhone(value, phoneFormat, phoneCountry),
+    [value, phoneFormat, phoneCountry],
+  );
   const qDigits = digitQueryOf(query);
   const digitQuery = qDigits !== null;
   // Parsed only while a digit query is typed, and once per number then.
-  const digits = useMemo(() => (digitQuery ? phoneDigitsOf(value) : ""), [value, digitQuery]);
+  const digits = useMemo(
+    () => (digitQuery ? phoneDigitsOf(value, phoneCountry) : ""),
+    [value, digitQuery, phoneCountry],
+  );
   const segments = splitByQuery(formatted, query);
   if (segments.length > 1 || (segments[0]?.hit ?? false)) {
     return <MarkedSegments segments={segments} />;
