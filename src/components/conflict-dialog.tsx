@@ -4,15 +4,7 @@
  * one kept checked, then confirms. Nothing is written before that.
  */
 
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import {
@@ -75,21 +67,8 @@ export function ConflictDialog({
   const { t } = i18n;
   const titleId = useId();
   const legendId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
   const checkedRef = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<ConflictOutcome>(choice.initial);
-
-  useEffect(() => {
-    checkedRef.current?.focus();
-  }, []);
-
-  // While the outcome is written every control is disabled; the panel keeps the focus.
-  useEffect(() => {
-    if (saving) panelRef.current?.focus();
-  }, [saving]);
-  const keepFocus = (event: KeyboardEvent) => {
-    if (saving && event.key === "Tab") event.preventDefault();
-  };
 
   const refusal: Partial<Record<ConflictOutcome, string>> = {
     merge: t("conflict_merge_refused", {
@@ -121,10 +100,10 @@ export function ConflictDialog({
     <Dialog
       titleId={titleId}
       describedBy={legendId}
-      panelRef={panelRef}
+      initialFocus={checkedRef}
+      returnFocusTo={null}
       onDismiss={saving ? undefined : onBack}
       busy={saving}
-      onKeyDown={keepFocus}
       className="sm:max-w-lg"
     >
       <DialogTitle id={titleId}>{t("conflict_dialog_title")}</DialogTitle>

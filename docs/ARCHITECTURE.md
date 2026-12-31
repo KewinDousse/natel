@@ -110,8 +110,8 @@ src/
                  composes the directory screen
     ui/          the shared controls: button.ts, icons.tsx, dialog.tsx,
                  toast.tsx, native-select.tsx, field.tsx (label, error line),
-                 error-notice.tsx, menu.tsx. A shadcn component, when one
-                 is needed, goes here too, added with
+                 error-notice.tsx, menu.tsx, page-column.ts. A shadcn
+                 component, when one is needed, goes here too, added with
                  `pnpm dlx shadcn@latest add` (the CLI is not a dependency)
   hooks/         UI orchestration: navigation, keyboard shortcuts, contact
                  group edits, book import/export, sign-out and photo choice

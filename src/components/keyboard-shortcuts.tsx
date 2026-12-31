@@ -52,18 +52,9 @@ export function KeyboardShortcuts() {
 function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const desktop = isDesktop();
   const mod = isApple() ? "⌘" : "Ctrl";
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    closeRef.current?.focus();
-    return () => {
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, []);
 
   function onKeyDown(event: KeyboardEvent) {
     // The page's own shortcuts must not act behind the dialog.
@@ -106,7 +97,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <Dialog titleId={titleId} panelRef={panelRef} onDismiss={onClose} onKeyDown={onKeyDown}>
+    <Dialog titleId={titleId} initialFocus={closeRef} onDismiss={onClose} onKeyDown={onKeyDown}>
       <DialogTitle id={titleId}>{t("shortcuts_title")}</DialogTitle>
       <dl className="mt-4 space-y-2 text-sm leading-snug">
         {rows.map(({ keys, label }) => (

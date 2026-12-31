@@ -1,0 +1,4 @@
+{
+  "type": "None",
+  "text": "Internal refactor: the dialog component gives and returns the focus for every dialog, and the page column and other repeated parts are defined once, with no change on screen."
+}

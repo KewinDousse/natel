@@ -20,6 +20,7 @@ import type { GroupFormat } from "@/lib/group-format";
 import { MAP_APPS, type MapApp } from "@/lib/map-link";
 import { foreignExample, ownExample } from "@/lib/phone-example";
 import type { Theme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { bookName } from "@/lib/vcf-file";
 import { useAddressBooks } from "@/queries";
 import { bookFormatKey, useGroupFormats } from "@/store/group-formats";
@@ -34,6 +35,7 @@ import { MobileTopBar } from "./mobile-top-bar";
 import { buttonClass, FOCUS_RING, fieldClass } from "./ui/button";
 import { LogoutIcon, XIcon } from "./ui/icons";
 import { NativeSelect } from "./ui/native-select";
+import { PAGE_COLUMN } from "./ui/page-column";
 import { Switch } from "./ui/switch";
 import { UpdateStatus } from "./update-notice";
 
@@ -104,7 +106,7 @@ export function SettingsPage() {
   return (
     <>
       <MobileTopBar label={t("settings")} />
-      <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
+      <div className={cn(PAGE_COLUMN, "pb-10 pt-6 lg:pt-10")}>
         <div className="flex items-center justify-between gap-4">
           <h1 className="font-display text-title-sm font-bold leading-none sm:text-page">
             {t("settings")}

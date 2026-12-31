@@ -69,20 +69,9 @@ export function PhotoCropDialog({
   const [frame, setFrame] = useState(0);
   const [error, setError] = useState<PhotoError | null>("error" in chosen ? chosen.error : null);
   const [working, setWorking] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const applyRef = useRef<HTMLButtonElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    (frameRef.current ?? cancelRef.current)?.focus();
-    return () => {
-      const target = returnFocusTo.current ?? previous;
-      if (target instanceof HTMLElement && target.isConnected) target.focus();
-    };
-  }, [returnFocusTo]);
 
   // Set while the dialog is shown, so a photo prepared after it closed is dropped.
   const closed = useRef(false);
@@ -181,7 +170,13 @@ export function PhotoCropDialog({
   const scale = frame > 0 ? scaleOf(size, crop, frame) : 0;
 
   return (
-    <Dialog titleId={titleId} panelRef={panelRef} busy={working} onDismiss={onCancel}>
+    <Dialog
+      titleId={titleId}
+      initialFocus={image ? frameRef : cancelRef}
+      returnFocusTo={returnFocusTo}
+      busy={working}
+      onDismiss={onCancel}
+    >
       <DialogTitle id={titleId}>{t("photo_crop_title")}</DialogTitle>
       {image && (
         <>
@@ -259,13 +254,7 @@ export function PhotoCropDialog({
           {t("cancel")}
         </button>
         {image && (
-          <button
-            ref={applyRef}
-            type="button"
-            onClick={use}
-            disabled={working}
-            className={buttonClass()}
-          >
+          <button type="button" onClick={use} disabled={working} className={buttonClass()}>
             {t("photo_use")}
           </button>
         )}

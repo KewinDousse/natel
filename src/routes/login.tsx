@@ -94,12 +94,7 @@ function LoginRoute() {
           <div className="w-full max-w-[24rem]">
             {signIn === "form" ? (
               <>
-                <h1 className="font-display text-title-sm font-bold sm:text-title tracking-[-0.005em] text-balance">
-                  {t("title")}
-                </h1>
-                <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-                  {t(IS_DEMO ? "lede_demo" : "lede")}
-                </p>
+                <Heading title={t("title")} body={t(IS_DEMO ? "lede_demo" : "lede")} />
 
                 <LoginForm next={next ?? "/contacts"} />
               </>
@@ -110,6 +105,17 @@ function LoginRoute() {
         </div>
       </main>
     </div>
+  );
+}
+
+function Heading({ title, body }: { title: string; body: string }) {
+  return (
+    <>
+      <h1 className="font-display text-title-sm font-bold sm:text-title tracking-[-0.005em] text-balance">
+        {title}
+      </h1>
+      <p className="mt-3 text-base leading-relaxed text-muted-foreground">{body}</p>
+    </>
   );
 }
 
@@ -134,10 +140,7 @@ function SignInElsewhere({ signIn, next }: { signIn: keyof typeof ELSEWHERE; nex
 
   return (
     <>
-      <h1 className="font-display text-title-sm font-bold sm:text-title tracking-[-0.005em] text-balance">
-        {t(text.title)}
-      </h1>
-      <p className="mt-3 text-base leading-relaxed text-muted-foreground">{t(text.body)}</p>
+      <Heading title={t(text.title)} body={t(text.body)} />
       <button
         type="button"
         onClick={() => globalThis.location.assign(next)}

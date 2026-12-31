@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useBookParam } from "@/store/session";
 import { buttonClass } from "./ui/button";
 import { PlusIcon, UploadIcon } from "./ui/icons";
+import { VcfFileInput } from "./vcf-file-input";
 
 export function StateBox({
   title,
@@ -65,17 +66,7 @@ export function EmptyBook({ onImport }: { onImport?: (file: File) => void }) {
             <UploadIcon />
             {t("import_vcf")}
           </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".vcf,text/vcard,text/x-vcard"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) onImport(file);
-            }}
-          />
+          <VcfFileInput ref={fileRef} onFile={onImport} />
         </>
       )}
     </StateBox>

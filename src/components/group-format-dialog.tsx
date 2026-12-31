@@ -3,7 +3,7 @@
  * rule 4): asked when a group added in the form gets no format from rules
  * 1 to 3, and opened from settings to change a book's format.
  */
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import { type FormatQuestion, GROUP_FORMATS, type GroupFormat } from "@/lib/group-format";
@@ -153,17 +153,6 @@ export function GroupFormatDialog(
     "question" in props ? props.question.preselected : (props.current ?? "auto");
   const [chosen, setChosen] = useState<Choice>(initial);
   const checkedRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  // In settings the focus goes back to what opened the dialog; while a group
-  // is being added, the contact page decides where it goes.
-  const settings = asking === null;
-  useEffect(() => {
-    const previous = document.activeElement;
-    checkedRef.current?.focus();
-    return () => {
-      if (settings && previous instanceof HTMLElement) previous.focus();
-    };
-  }, [settings]);
   const choices: Choice[] = asking ? [...GROUP_FORMATS] : ["auto", ...GROUP_FORMATS];
   const confirm = () => {
     if (!("question" in props)) props.onConfirm(chosen === "auto" ? null : chosen);
@@ -181,7 +170,9 @@ export function GroupFormatDialog(
     <Dialog
       titleId={titleId}
       describedBy={introId}
-      panelRef={panelRef}
+      initialFocus={checkedRef}
+      // While a group is being added, the contact page decides where the focus goes.
+      returnFocusTo={asking ? null : undefined}
       onDismiss={onCancel}
       onKeyDown={onKeyDown}
       className="sm:max-w-xl"

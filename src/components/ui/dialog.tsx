@@ -1,11 +1,19 @@
 /**
  * Dialog — the modal shell every dialog shares (DESIGN.md "States", Dialogs):
  * dimmed backdrop, bottom sheet on phones and centred panel from `sm`, a
- * `font-display` title, and Tab kept inside the panel. Each dialog keeps its
- * own initial focus, Esc handling and actions.
+ * `font-display` title, Tab kept inside the panel, and the focus given on
+ * opening and given back on closing. Each dialog keeps its own Esc handling
+ * and actions.
  */
 
-import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+} from "react";
 import { cn } from "@/lib/utils";
 
 const TABBABLE =
@@ -30,7 +38,7 @@ function tabbables(root: HTMLElement): HTMLElement[] {
 }
 
 /** Keeps Tab and Shift+Tab cycling through the panel's controls. */
-export function trapTab(event: KeyboardEvent, panel: HTMLElement | null) {
+function trapTab(event: KeyboardEvent, panel: HTMLElement | null) {
   if (event.key !== "Tab" || panel === null) return;
   const stops = tabbables(panel);
   const first = stops[0];
@@ -56,7 +64,8 @@ export function trapTab(event: KeyboardEvent, panel: HTMLElement | null) {
 export function Dialog({
   titleId,
   describedBy,
-  panelRef,
+  initialFocus,
+  returnFocusTo,
   onDismiss,
   onKeyDown,
   busy = false,
@@ -66,15 +75,39 @@ export function Dialog({
   titleId: string;
   /** The id of the text that says what the dialog is about, when there is one. */
   describedBy?: string;
-  panelRef: RefObject<HTMLDivElement | null>;
+  /** What takes the focus when the dialog opens; the panel by default. */
+  initialFocus?: RefObject<HTMLElement | null>;
+  /**
+   * Takes the focus when the dialog closes. Omitted, or with an empty ref:
+   * what had it before. Null: the page decides.
+   */
+  returnFocusTo?: RefObject<HTMLElement | null> | null;
   /** A click on the backdrop; without it, the backdrop does nothing. */
   onDismiss?: () => void;
-  /** Runs before Tab is trapped; may call preventDefault to keep the focus. */
+  /** Runs before Tab is trapped. */
   onKeyDown?: (event: KeyboardEvent) => void;
+  /** Nothing in the dialog responds: the panel holds the focus, Tab included. */
   busy?: boolean;
   className?: string;
   children: ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only opening and closing move the focus.
+  useEffect(() => {
+    const previous = document.activeElement;
+    (initialFocus ?? panelRef).current?.focus();
+    return () => {
+      if (returnFocusTo === null) return;
+      const target = returnFocusTo?.current ?? previous;
+      if (target instanceof HTMLElement) target.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (busy) panelRef.current?.focus();
+  }, [busy]);
+
   return (
     <div
       role="dialog"
@@ -84,6 +117,7 @@ export function Dialog({
       aria-busy={busy || undefined}
       onKeyDown={(event) => {
         onKeyDown?.(event);
+        if (busy && event.key === "Tab") event.preventDefault();
         if (!event.defaultPrevented) trapTab(event, panelRef.current);
       }}
       onClick={(event) => {
@@ -121,5 +155,24 @@ export function DialogTitle({ id, children }: { id: string; children: ReactNode 
 export function DialogActions({ children }: { children: ReactNode }) {
   return (
     <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{children}</div>
+  );
+}
+
+/** A radio button or a checkbox of a dialog, on a line of its own. */
+export function DialogOption({
+  className,
+  children,
+  ...input
+}: ComponentProps<"input"> & { type: "radio" | "checkbox" }) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-semibold hover:bg-muted",
+        className,
+      )}
+    >
+      <input {...input} className="size-4 shrink-0 accent-primary" />
+      <span className="min-w-0">{children}</span>
+    </label>
   );
 }

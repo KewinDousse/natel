@@ -11,7 +11,7 @@ import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import type { ImportFailure, ImportFailureReason } from "@/queries";
 import { buttonClass } from "./ui/button";
-import { Dialog, DialogActions, DialogTitle } from "./ui/dialog";
+import { Dialog, DialogActions, DialogOption, DialogTitle } from "./ui/dialog";
 
 const REASON_KEYS: Record<ImportFailureReason, TranslationKey> = {
   unreadable: "import_reason_unreadable",
@@ -41,7 +41,6 @@ export function ImportDialog({
 }) {
   const { t } = useI18n();
   const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [skipSimilar, setSkipSimilar] = useState(false);
   const previewing = state.phase === "preview";
@@ -58,17 +57,7 @@ export function ImportDialog({
         : t("import_start", { n: String(toImport) });
 
   useEffect(() => {
-    const previous = document.activeElement;
-    panelRef.current?.focus();
-    return () => {
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, []);
-
-  // While cards are sent the panel holds the focus, so keys stay in the dialog.
-  useEffect(() => {
     if (finished || previewing) closeRef.current?.focus();
-    else panelRef.current?.focus();
   }, [finished, previewing]);
 
   function onKeyDown(event: KeyboardEvent) {
@@ -83,7 +72,6 @@ export function ImportDialog({
   return (
     <Dialog
       titleId={titleId}
-      panelRef={panelRef}
       busy={state.phase === "running"}
       onDismiss={dismiss}
       onKeyDown={onKeyDown}
@@ -138,19 +126,16 @@ export function ImportDialog({
               </li>
             ))}
           </ul>
-          <label className="mt-2 flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-semibold hover:bg-muted">
-            <input
-              type="checkbox"
-              checked={skipSimilar}
-              onChange={(event) => setSkipSimilar(event.target.checked)}
-              className="size-4 shrink-0 accent-primary"
-            />
-            <span>
-              {state.similar.length === 1
-                ? t("import_skip_similar_1")
-                : t("import_skip_similar", { n: String(state.similar.length) })}
-            </span>
-          </label>
+          <DialogOption
+            type="checkbox"
+            checked={skipSimilar}
+            onChange={(event) => setSkipSimilar(event.target.checked)}
+            className="mt-2"
+          >
+            {state.similar.length === 1
+              ? t("import_skip_similar_1")
+              : t("import_skip_similar", { n: String(state.similar.length) })}
+          </DialogOption>
         </div>
       )}
       {state.phase === "preview" && state.plan.failed.length > 0 && (

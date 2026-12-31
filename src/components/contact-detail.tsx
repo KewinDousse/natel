@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/react";
 import { cn } from "@/lib/utils";
 import { Key } from "./keyboard-shortcuts";
+import { PAGE_COLUMN } from "./ui/page-column";
 
 type ContactDetailPaneProps = {
   /** True when a contact, a new contact or the settings are open. */
@@ -29,7 +30,7 @@ export function ContactDetailPane({ hasContact, canSelect, children }: ContactDe
       {hasContact ? (
         children
       ) : (
-        <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:h-full lg:px-10 lg:pt-10 xl:px-14">
+        <div className={cn(PAGE_COLUMN, "pb-10 pt-6 lg:h-full lg:pt-10")}>
           <EmptyDetail canSelect={canSelect} />
         </div>
       )}

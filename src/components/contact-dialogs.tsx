@@ -3,7 +3,7 @@
  * properties of the card it doesn't show.
  */
 
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { useI18n } from "@/i18n/react";
 import { buttonClass } from "./ui/button";
 import { Dialog, DialogActions, DialogTitle } from "./ui/dialog";
@@ -33,22 +33,13 @@ export function ConfirmDialog({
 }) {
   const titleId = useId();
   const bodyId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    continueRef.current?.focus();
-    return () => {
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, []);
 
   return (
     <Dialog
       titleId={titleId}
       describedBy={body ? bodyId : undefined}
-      panelRef={panelRef}
+      initialFocus={continueRef}
       onDismiss={onContinue}
     >
       <DialogTitle id={titleId}>{title}</DialogTitle>
@@ -92,19 +83,10 @@ export function UnshownPropertiesDialog({
 }) {
   const { t } = useI18n();
   const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const previous = document.activeElement;
-    closeRef.current?.focus();
-    return () => {
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, []);
-
   return (
-    <Dialog titleId={titleId} panelRef={panelRef} onDismiss={onClose} className="sm:max-w-xl">
+    <Dialog titleId={titleId} initialFocus={closeRef} onDismiss={onClose} className="sm:max-w-xl">
       <DialogTitle id={titleId}>{t("unshown_title")}</DialogTitle>
       <p className="mt-3 text-sm leading-snug text-muted-foreground">{t("unshown_body")}</p>
       <section aria-label={t("unshown_lines")} className="mt-4">

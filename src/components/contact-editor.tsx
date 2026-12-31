@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
 import type { DraftAction } from "@/lib/draft-reducer";
+import { cn } from "@/lib/utils";
 import type { Contact } from "@/model/contact";
 import { ContactEditorAdditions } from "./contact-editor-additions";
 import { ContactEditorAddresses } from "./contact-editor-addresses";
@@ -22,6 +23,7 @@ import { Section, TypeSelect } from "./contact-fields";
 import { fieldClass } from "./ui/button";
 import { ErrorText } from "./ui/field";
 import { GlobeIcon, NoteIcon, TagIcon, UsersIcon } from "./ui/icons";
+import { PAGE_COLUMN } from "./ui/page-column";
 
 /** Optional sections the form shows only once they have something, or are asked for. */
 type Optional = "url" | "nickname" | "note";
@@ -115,10 +117,7 @@ export function ContactEditor({
   ];
 
   return (
-    <div
-      ref={formRef}
-      className="mx-auto w-full max-w-[44rem] px-5 pb-28 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14"
-    >
+    <div ref={formRef} className={cn(PAGE_COLUMN, "pb-28 pt-6 lg:pt-10")}>
       <ContactEditorPhoto
         contact={contact}
         draft={draft}

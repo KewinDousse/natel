@@ -52,6 +52,7 @@ import {
   membershipFormat,
 } from "@/lib/group-format";
 import { isDesktop } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 import { bookName, contactFileName, downloadText } from "@/lib/vcf-file";
 import { type Contact, unshownLinesOf } from "@/model/contact";
 import {
@@ -89,6 +90,7 @@ import { MoveDialog } from "./move-dialog";
 import { PhotoCropDialog } from "./photo-crop-dialog";
 import { buttonClass } from "./ui/button";
 import { SpinnerIcon, TrashIcon } from "./ui/icons";
+import { PAGE_COLUMN } from "./ui/page-column";
 import { useToast } from "./ui/toast";
 import { isExpired, writeErrorText } from "./write-error";
 
@@ -187,7 +189,7 @@ function NotFoundView() {
   return (
     <>
       <MobileTopBar />
-      <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
+      <div className={cn(PAGE_COLUMN, "pb-10 pt-6 lg:pt-10")}>
         <StateBox title={t("contact_not_found")} hint={t("contact_not_found_body")}>
           <Link {...list} activeOptions={{ exact: true }} className={buttonClass()}>
             {t("back_to_list")}

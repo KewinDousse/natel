@@ -38,6 +38,7 @@ import { ReadingRow as Row, ReadingSection as Section } from "./contact-reading-
 import { BuildingAvatar, InitialsAvatar, PhotoAvatar } from "./photo-avatar";
 import { buttonClass, FOCUS_RING } from "./ui/button";
 import { MailIcon, MessageIcon, PhoneIcon } from "./ui/icons";
+import { PAGE_COLUMN } from "./ui/page-column";
 
 export function ContactView({
   contact,
@@ -96,7 +97,7 @@ export function ContactView({
   const age = birthday ? ageOf(birthday, new Date()) : null;
 
   return (
-    <div className="@container mx-auto w-full max-w-[44rem] px-5 pb-16 pt-4 sm:px-8 sm:pt-6 lg:px-10 lg:pt-10 xl:px-14">
+    <div className={cn("@container", PAGE_COLUMN, "pb-16 pt-4 sm:pt-6 lg:pt-10")}>
       {notice}
       <div data-contact-identity className="contact-identity">
         <div className="col-span-2 row-start-1 hidden h-(--commands) items-start gap-2 justify-self-end lg:flex">

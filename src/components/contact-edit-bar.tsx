@@ -12,10 +12,8 @@ import { DavError, type GroupFailure } from "@/queries";
 import { buttonClass } from "./ui/button";
 import { ErrorNotice } from "./ui/error-notice";
 import { SpinnerIcon } from "./ui/icons";
+import { PAGE_COLUMN } from "./ui/page-column";
 import { isExpired } from "./write-error";
-
-/** The same column as the form, so the buttons line up with its right edge. */
-const COLUMN = "mx-auto w-full max-w-[44rem] px-5 sm:px-8 lg:px-10 xl:px-14";
 
 /** What stopped a save; an expired session comes with a way to sign in again. */
 export type SaveError = { kind: "error"; text: string } | { kind: "expired" };
@@ -57,7 +55,7 @@ export function ContactEditBar({
       data-contact-edit-bar
       className="sticky bottom-0 z-30 mt-auto border-t bg-background py-3 shadow-float"
     >
-      <div className={COLUMN}>
+      <div className={PAGE_COLUMN}>
         {groupFailures.length > 0 && (
           <ErrorNotice title={t("groups_not_saved")} className="mb-3">
             <ul className="mt-1">
