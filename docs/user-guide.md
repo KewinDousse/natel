@@ -59,6 +59,12 @@ dates** to show, at the foot of a contact's page, the day its card was created
 and last modified, when the card records them. The choice is remembered in
 this browser.
 
+## Anniversaries and other dates
+
+A contact's page shows its wedding anniversary and its other dates, such as
+those added in Apple Contacts, each under its label. Natel can't edit them
+yet; saving the contact keeps them.
+
 ## Edit, create, move or delete
 
 Open a contact, then choose **Edit**. Changes are sent when you choose

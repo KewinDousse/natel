@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "A birthday whose `VALUE` holds something unknown, such as `BDAY;VALUE=DATE,X-OTHER=1:1987-05-03`, now shows as a date in every vCard version, and saving another field no longer drops that part."
+}

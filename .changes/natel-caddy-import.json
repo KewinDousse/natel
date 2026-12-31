@@ -1,4 +1,0 @@
-{
-  "type": "Added",
-  "text": "Without Docker, a Caddy that serves other sites can import Natel's new `natel.caddy`, replaced at each update, instead of holding a copy of Natel's site: see [bare metal](docs/bare-metal.md#in-a-caddy-that-serves-other-sites)."
-}

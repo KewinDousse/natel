@@ -1,4 +1,0 @@
-{
-  "type": "Fixed",
-  "text": "Saving another field no longer rewrites a birthday that is not a date, such as `BDAY:Mai 1987`, a vCard 3.0 birthday whose `VALUE` holds another parameter, or a parameter written without a value."
-}

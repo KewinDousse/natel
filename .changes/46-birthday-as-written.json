@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "Saving another field no longer rewrites a birthday that is not a date, such as `BDAY:Mai 1987`."
+}

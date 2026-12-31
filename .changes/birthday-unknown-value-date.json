@@ -1,4 +1,0 @@
-{
-  "type": "Fixed",
-  "text": "A birthday whose `VALUE` names no value type of its card's version, such as `BDAY;VALUE=DATE,X-OTHER=1:1987-05-03`, now shows as a date, and editing it writes a plain date without a time of day."
-}

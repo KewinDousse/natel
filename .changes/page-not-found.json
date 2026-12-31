@@ -1,4 +1,0 @@
-{
-  "type": "Changed",
-  "text": "Opening an address that doesn't exist in Natel shows \"Page not found\" in your language with a link back to your contacts, instead of only \"Not Found\"."
-}

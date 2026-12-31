@@ -1,0 +1,4 @@
+{
+  "type": "Changed",
+  "text": "natel.app now counts release checks, without identifying installations; `NATEL_UPDATE_CHECKS=false` turns them off."
+}
