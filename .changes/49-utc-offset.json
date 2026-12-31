@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "Saving another field no longer changes a line with `VALUE=UTC-OFFSET`, such as `TZ;VALUE=UTC-OFFSET:Europe/Zurich`, which was cut to `Europe/`, and a contact with such a note or phone number in words opens again."
+}

@@ -39,11 +39,10 @@ import {
   keepNumbersAndBooleansAsWritten,
   keepTimestampsAsWritten,
   keepUrisAsWritten,
-  keepVcard3OffsetsAsWritten,
+  keepUtcOffsetsAsWritten,
   parseWithWrittenTypes,
   readContentLinesAsRfc6350,
-  retypeEditedNumbersAndBooleans,
-  retypeUnreadableBirthdays,
+  retypeEditedValuesHeldAsWritten,
   unescapeDataUriSemicolons,
   writeBareParametersAlone,
   writeValueAsParameter,
@@ -94,7 +93,7 @@ keepTimestampsAsWritten();
 keepNonDatesAsWritten();
 keepNumbersAndBooleansAsWritten();
 encodeVcard3Semicolons();
-keepVcard3OffsetsAsWritten();
+keepUtcOffsetsAsWritten();
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -109,7 +108,6 @@ keepVcard3OffsetsAsWritten();
  */
 export function parse(text: string, href = "", etag = ""): Contact {
   const raw = new ICAL.Component(parseWithWrittenTypes(text));
-  retypeUnreadableBirthdays(raw);
   unescapeDataUriSemicolons(raw);
   retypeEditedProperties(raw);
 
@@ -183,7 +181,7 @@ const EDITED_ALL = ["tel", "email", "adr", "categories"];
 const EDITED_FIRST = ["fn", "n", "nickname", "org", "title", "url", "note"];
 
 function retypeEditedProperties(raw: RawComponent): void {
-  retypeEditedNumbersAndBooleans([
+  retypeEditedValuesHeldAsWritten([
     ...EDITED_ALL.flatMap((name) => raw.getAllProperties(name)),
     ...EDITED_FIRST.flatMap((name) => raw.getFirstProperty(name) ?? []),
   ]);

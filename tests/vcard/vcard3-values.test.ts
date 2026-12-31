@@ -1,7 +1,6 @@
 /**
  * Tests for vCard 3.0 TZ and GEO values, held as written (ADR 060 and 061).
  */
-import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
 import { unshownLinesOf } from "@/model/contact";
 import { parse, serialise } from "@/vcard";
@@ -32,10 +31,5 @@ describe("3.0 TZ and GEO values", () => {
   it("lists them as written among the card's unshown properties", () => {
     const unshown = ["TZ:Europe/Zurich", "GEO:geo:46.5,6.6", "GEO:46.50;6.60"];
     expect(unshownLinesOf(card(unshown).unshown, { datesShown: false })).toEqual(unshown);
-  });
-
-  it("leaves the 4.0 and iCalendar utc-offset codecs as they are", () => {
-    expect(ICAL.design.vcard.value["utc-offset"]?.toICAL("+02:00")).toBe("+0200");
-    expect(ICAL.design.icalendar.value["utc-offset"]?.toICAL("+02:00")).toBe("+0200");
   });
 });

@@ -1256,7 +1256,9 @@ default type (`NOTE:0042`), even when its field is not edited, so an edit is
 escaped as text. In a card with VERSION 2.1 or none, a `GEO` is still written
 as one 4.0 float list (`GEO;VALUE=FLOAT:46.50,6.60`). `VALUE=float` is still
 written `VALUE=FLOAT`, as ical.js writes every VALUE type. Code that reads
-one of these values gets a string, not a number or a boolean.
+one of these values gets a string, not a number or a boolean. ADR 089 extends
+this to `utc-offset`, and renames the second function
+`retypeEditedValuesHeldAsWritten`.
 
 ## 061 — A vCard 3.0 TZ is kept as written
 
@@ -1276,7 +1278,8 @@ value as written on save, as does any 3.0 property written with
 properties. Code that one day shows or edits it reads a string, not a parsed
 offset. Related to ADR 053, which keeps a 4.0 `uri` as written. Amended by
 ADR 062 for a card with `VERSION:2.1`, none or a grouped `VERSION:4.0`, whose
-untyped `TZ` is kept as written.
+untyped `TZ` is kept as written. ADR 089 extends this to every version, as
+`keepUtcOffsetsAsWritten`.
 
 ## 062 — Natel reads a card that opens with neither VERSION 3.0 nor 4.0 with the 4.0 types
 
@@ -2057,3 +2060,22 @@ with a single `-`, for the hour it leaves out, and is read as before.
 **Consequences.** The contact can be edited again, and `BDAY:-19` stays on the
 card until the user enters a date. Natel shows `-19`, whose meaning only the
 client that wrote it knows.
+
+## 089 — A UTC offset is kept as written in every vCard version
+
+**Context.** ADR 061 keeps a `utc-offset` value as written in a 3.0 card only.
+In any other card, ical.js still read and wrote it by moving characters at
+fixed places: `TZ;VALUE=UTC-OFFSET:Europe/Zurich` was cut to `Europe/`, and an
+empty value, such as a nested card's `BDAY;VALUE=UTC-OFFSET:`, gained a `:` on
+every save (#82). A card with a note in words of that type did not open.
+
+**Decision.** Amending ADR 061, Natel's save writes every `utc-offset` value it
+doesn't edit as the card holds it, in every vCard version and in a nested card.
+Amending ADR 060, a property Natel edits as text takes its version's default
+type when its `VALUE` is `utc-offset`, as when it is `integer`, `float` or
+`boolean`, so an edit is escaped. iCalendar values stay as ical.js reads them.
+
+**Consequences.** Saving a contact writes `NOTE;VALUE=UTC-OFFSET:a` as `NOTE:a`,
+even when the note is not edited. RFC 6350 doesn't allow that type there. In a
+3.0 card, ical.js still writes `TZ` without a `VALUE` that names its default
+type, and a birthday stays typed as ADR 012 and 086 say.

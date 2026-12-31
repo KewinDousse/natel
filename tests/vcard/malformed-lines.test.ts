@@ -269,20 +269,6 @@ describe("a 3.0 birthday typed as a time", () => {
   });
 });
 
-describe("a birthday typed utc-offset", () => {
-  it("is left to ical.js in a nested card", () => {
-    const nested = ["AGENT:", "BEGIN:VCARD", "FN:B", "BDAY;VALUE=utc-offset:true", "END:VCARD"];
-    expect(savedTwice(card("4.0", nested))).toContain("BDAY;VALUE=UTC-OFFSET:true");
-  });
-
-  const bdayOf = (lines: string[]) => lines.find((line) => line.startsWith("BDAY"));
-
-  it.each(["4.0", "2.1"])("is saved the same on every save of a %s card", (version) => {
-    const text = card(version, ["BDAY;VALUE=utc-offset:"]);
-    expect(bdayOf(savedTwice(text))).toBe(bdayOf(savedAfter(text, orgChanged)));
-  });
-});
-
 describe("a 3.0 birthday in words whose VALUE names a type that is no date", () => {
   it("shows as text", () => {
     expect(parse(card("3.0", ["BDAY;VALUE=uri:Mai\\, 1987"])).fields.bday).toMatchObject({

@@ -662,14 +662,17 @@ export function dateIn(
 }
 
 /**
- * In a 3.0 card, ical.js reads `TZ` as a UTC offset, which would cut an
- * untouched `TZ:Europe/Zurich`, the 4.0 form some clients write there. Natel
- * doesn't show it: hold it as written. See DECISIONS.md 061.
+ * ical.js reads and writes a UTC offset by moving characters at fixed places:
+ * it would cut `TZ:Europe/Zurich`, the 4.0 form some clients write in a 3.0
+ * card, and add a `:` to an empty 4.0 offset on each save. Hold each as
+ * written, in both versions. See DECISIONS.md 061 and 089.
  */
-export function keepVcard3OffsetsAsWritten(): void {
-  const values = ICAL.design.vcard3.value;
-  if (!values["utc-offset"]) throw new Error("ical.js has no vCard 3.0 utc-offset value");
-  values["utc-offset"] = { fromICAL: (value: string) => value, toICAL: (value: string) => value };
+export function keepUtcOffsetsAsWritten(): void {
+  const asWritten = (value: string) => value;
+  for (const values of [ICAL.design.vcard.value, ICAL.design.vcard3.value]) {
+    if (!values["utc-offset"]) throw new Error("ical.js has no vCard utc-offset value");
+    values["utc-offset"] = { fromICAL: asWritten, toICAL: asWritten };
+  }
 }
 
 /**
@@ -690,15 +693,15 @@ export function keepNumbersAndBooleansAsWritten(): void {
 }
 
 /**
- * Held as written, an `integer`, `float` or `boolean` value is also written
- * unescaped, so an edited line break would cut the card. Give each property
- * Natel edits its version's default type, with its value decoded as that
- * type reads it. See DECISIONS.md 060.
+ * Held as written, an `integer`, `float`, `boolean` or `utc-offset` value is
+ * also written unescaped, so an edited line break would cut the card. Give
+ * each property Natel edits its version's default type, with its value decoded
+ * as that type reads it. See DECISIONS.md 060 and 089.
  */
-export function retypeEditedNumbersAndBooleans(edited: RawProperty[]): void {
+export function retypeEditedValuesHeldAsWritten(edited: RawProperty[]): void {
   for (const prop of edited) {
     const type = (prop.toJSON() as [string, unknown, string])[2];
-    if (type !== "integer" && type !== "float" && type !== "boolean") continue;
+    if (!["integer", "float", "boolean", "utc-offset"].includes(type)) continue;
     const defaultType = prop.getDefaultType();
     // A uri is held as written too (ADR 053). 3.0 and 4.0 decode the other
     // default types alike.
@@ -752,24 +755,6 @@ export function holdsNoDate(raw: RawComponent, prop: RawProperty): boolean {
   const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
   const readsAsDate = codecsOf(raw)[type]?.[READS_AS_DATE];
   return readsAsDate !== undefined && !readsAsDate(String(value ?? ""));
-}
-
-/**
- * The card's own `BDAY` whose `VALUE` names a type that is no date, of which
- * ical.js cannot make its object, such as an empty `utc-offset`: ical.js
- * would write it otherwise on each save. Retype it as text.
- */
-export function retypeUnreadableBirthdays(raw: RawComponent): void {
-  for (const prop of raw.getAllProperties("bday")) {
-    const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
-    if (type === "text" || codecsOf(raw)[type]?.[READS_AS_DATE]) continue;
-    try {
-      prop.getFirstValue();
-    } catch {
-      prop.resetType("text");
-      prop.setValue(ICAL.design.vcard.value.text.fromICAL(String(value ?? ""), ";"));
-    }
-  }
 }
 
 /** The value types ical.js knows in a card of this version. */

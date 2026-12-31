@@ -109,10 +109,11 @@ export function readBirthday(raw: RawComponent): Birthday | null {
     };
     return { source, valueType, ...parts, year: appleOmittedYear(raw, jcal[1], parts) };
   }
-  if (valueType === undefined || knowsType(raw, valueType)) return { source, valueType, ...noDate };
+  if (valueType === undefined) return { source, valueType, ...noDate };
   // A `VALUE` that names no value type, such as `DATE,X-OTHER=1`: the date its
-  // value holds, or the value as written.
-  const date = isCommaJoinedOmitYear(valueType) ? undefined : dateIn(source);
+  // value holds. Without one, or under a type that is no date, the value as text.
+  const date =
+    knowsType(raw, valueType) || isCommaJoinedOmitYear(valueType) ? undefined : dateIn(source);
   if (!date) return { source: unescapeText(source), valueType: "text", ...noDate };
   return { ...date, valueType, year: appleOmittedYear(raw, jcal[1], date) };
 }
