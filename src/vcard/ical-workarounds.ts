@@ -89,6 +89,8 @@ type ContentLineParser = {
 type ScannedParameter = { name: string; values: string[]; quoted: boolean; start: number };
 /** The bare names that end a parameter list, from the `;` before them. */
 type TrailingBare = { names: string; start: number };
+/** A parameter list as scanParameters reads it, to the `:` at `end`. */
+type ScannedList = { parameters: ScannedParameter[]; trailing?: TrailingBare; end: number };
 
 const READS_CONTENT_LINES = Symbol.for("natel.vcard.readsContentLines");
 // On the parameters the reader returns, which ical.js puts in the property
@@ -141,18 +143,19 @@ const bareParametersAsTypes = (
   return met && line[pos] === ":" ? { line: rewritten + line.slice(pos), end: pos } : undefined;
 };
 
+/** Where ical.js starts the property value, after the parameters it read. */
+const valueColon = (line: string, [, value, valuePos]: ReturnType<ParseParameters>): number =>
+  valuePos === -1 ? -1 : line.indexOf(":", valuePos + [value].flat().map(String).join("").length);
+
 /**
  * Records, on the parameters read from `line`, its `VALUE` with the property
  * value as written.
  */
-const recordWrittenValue = (
-  line: string,
-  [params, value, valuePos]: ReturnType<ParseParameters>,
-): void => {
+const recordWrittenValue = (line: string, read: ReturnType<ParseParameters>): void => {
+  const [params] = read;
   const type = params.value;
-  if (typeof type !== "string" || valuePos === -1) return;
-  // ical.js takes the property value after the first `:` past the parameters.
-  const colon = line.indexOf(":", valuePos + [value].flat().map(String).join("").length);
+  if (typeof type !== "string") return;
+  const colon = valueColon(line, read);
   if (colon !== -1) params[WRITTEN_VALUE] = { type, value: line.slice(colon + 1) };
 };
 
@@ -175,15 +178,17 @@ function unescapedIndexOf(buffer: string, delim: string, from: number): number {
  * list as written between its commas, quoted or not. A bare
  * parameter joins the next name, as ical.js reads `TEL;HOME;TYPE=a` as
  * `home;type`; bare names that end the list, as in `TEL;TYPE=a;HOME:`, come
- * back on their own. Undefined for a malformed list.
+ * back on their own. Undefined for a malformed list. `lenient` lets a value
+ * hold a quote past its start and text after its closing quote: enough to
+ * find where each parameter starts in a malformed list, not to read it.
  */
-const scanParameters = (
-  line: string,
-  start: number,
-): { parameters: ScannedParameter[]; trailing?: TrailingBare; end: number } | undefined => {
+const scanParameters = (line: string, start: number, lenient = false): ScannedList | undefined => {
   const name = /;([^=:"]+)=/y;
   const bare = /;([^=:";]+(?:;[^=:";]+)*)(?=:)/y;
-  const value = /"([^"]*)"|[^,;:"]*/y;
+  const value = lenient ? /"[^"]*"[^,;:]*|[^,;:]*/y : /"([^"]*)"|[^,;:"]*/y;
+  // ical.js takes a quote for the start of a quoted value only where the
+  // parameter's value starts: past a comma, the lenient scan reads it as text.
+  const later = lenient ? /[^,;:]*/y : value;
   const parameters: ScannedParameter[] = [];
   let pos = start;
   while (line[pos] === ";") {
@@ -198,13 +203,13 @@ const scanParameters = (
     }
     const parameter: ScannedParameter = { name: named[1], values: [], quoted: false, start: pos };
     pos = name.lastIndex;
-    for (;;) {
-      value.lastIndex = pos;
-      const read = value.exec(line);
+    for (let pattern = value; ; pattern = later) {
+      pattern.lastIndex = pos;
+      const read = pattern.exec(line);
       if (!read) return undefined;
       parameter.values.push(read[1] ?? read[0]);
       parameter.quoted ||= read[1] !== undefined;
-      pos = value.lastIndex;
+      pos = pattern.lastIndex;
       if (line[pos] !== ",") break;
       pos += 1;
     }
@@ -217,13 +222,14 @@ const scanParameters = (
  * The line with its trailing bare names moved before the last parameter, not
  * ENCODING or VALUE, whose joined name would hide them: ical.js joins them to
  * that name, as it reads a bare parameter written earlier. With no such
- * parameter, they go first, joined to a TYPE the line doesn't hold, named in
- * `added`. Undefined when no bare name ends the list.
+ * parameter, they go first, joined to a TYPE the line doesn't hold. Returns
+ * `key`, the joined name ical.js then reads, and `from`, the parameter
+ * joined, undefined for that TYPE. Undefined when no bare name ends the list.
  */
 const trailingMovedFirst = (
   line: string,
-  scanned: { parameters: ScannedParameter[]; trailing?: TrailingBare; end: number },
-): { line: string; added?: string } | undefined => {
+  scanned: ScannedList,
+): { line: string; key: string; from?: string } | undefined => {
   const { parameters, trailing, end } = scanned;
   if (!trailing) return undefined;
   const target = [...parameters].reverse().find(({ name }) => !/^(encoding|value)$/i.test(name));
@@ -234,7 +240,11 @@ const trailingMovedFirst = (
     line.slice(at, trailing.start),
     line.slice(end),
   ].join("");
-  return target ? { line: moved } : { line: moved, added: `${trailing.names};type`.toLowerCase() };
+  return {
+    line: moved,
+    key: `${trailing.names};${target?.name ?? "type"}`.toLowerCase(),
+    from: target?.name.toLowerCase(),
+  };
 };
 
 /**
@@ -252,6 +262,81 @@ const holdsBare = (line: string, start: number): boolean => {
       .some((parameter) => !parameter.includes("="))
   );
 };
+
+/**
+ * Whether two readings hold the same parameters, whatever their order. A
+ * list counts as its values joined: ical.js reads `a,b` as one or the other,
+ * by the design its name has when the line is read.
+ */
+const sameParameters = (a: Record<string, unknown>, b: Record<string, unknown>): boolean => {
+  const sorted = (params: Record<string, unknown>) =>
+    JSON.stringify(
+      Object.entries(params)
+        .map(([name, value]) => [
+          name,
+          Array.isArray(value) ? value.flat(Number.POSITIVE_INFINITY).join(",") : value,
+        ])
+        .sort(([x], [y]) => (String(x) < String(y) ? -1 : 1)),
+    );
+  return sorted(a) === sorted(b);
+};
+
+/**
+ * A line with the bare names that end its list written where ical.js reads
+ * them, and `expected`: what that line holds when ical.js reads its other
+ * parameters as in the line as written. On a 3.0 or 4.0 card, `key` is the
+ * joined name it reads them under, and `addsType` tells that they join a
+ * `TYPE` the line doesn't hold.
+ */
+type TrailingKept = { line: string; expected: ReadParameters; key?: string; addsType?: boolean };
+
+/**
+ * The line with each of its `trailing` names, which end at `end`, as a 2.1
+ * `TYPE`, beside the parameters `written` read from it. Undefined when one
+ * of them names an encoding or a value kind, or is blank.
+ */
+const trailingAsTypes = (
+  line: string,
+  trailing: TrailingBare,
+  end: number,
+  written: ReadParameters,
+): TrailingKept | undefined => {
+  const types = trailing.names.split(";").map((type) => type.trim());
+  if (types.some((type) => !type || bareParameterName(type) !== "TYPE")) return undefined;
+  const typed = types.map((type) => `;TYPE=${type}`).join("");
+  return {
+    line: line.slice(0, trailing.start) + typed + line.slice(end),
+    expected: { ...written, type: [written.type ?? [], types] },
+  };
+};
+
+/**
+ * The line with its trailing names moved as trailingMovedFirst says, beside
+ * the parameters `written` read from it. Undefined when they would join a
+ * name the line already holds, and hide that parameter.
+ */
+const trailingJoined = (
+  line: string,
+  scanned: ScannedList,
+  written: ReadParameters,
+): TrailingKept | undefined => {
+  const moved = trailingMovedFirst(line, scanned);
+  if (!moved || moved.key in written) return undefined;
+  const { key, from } = moved;
+  if (from === undefined) {
+    return { line: moved.line, key, addsType: true, expected: { ...written, [key]: "" } };
+  }
+  const { [from]: joined, ...others } = written;
+  return { line: moved.line, key, expected: { ...others, [key]: joined } };
+};
+
+/**
+ * Whether the reader gives a `TYPE` the line doesn't hold an empty list,
+ * where a `TYPE=` it holds is an empty string: when the writer can leave
+ * that `TYPE` out again, so not beside a `VALUE` that needs quotes.
+ */
+const leavesTypeOut = (params: ReadParameters): boolean =>
+  params.value === undefined || WRITABLE_TYPE.test(String(params.value));
 
 /** Whether a parameter list needs Natel's own scan. */
 const needsScan = (line: string, start: number): boolean =>
@@ -405,7 +490,10 @@ const bareParametersAlone = (write: WriteProperty): WriteProperty => {
  * - it drops a bare parameter that ends the list, so `TEL;TYPE=a;HOME` loses
  *   `HOME`. With VERSION 2.1 or none, read a bare parameter by its 2.1 name,
  *   `TEL;TYPE=a;TYPE=HOME`; with 3.0 or 4.0, where it is malformed, as the
- *   same parameter written first, `TEL;HOME;TYPE=a`.
+ *   same parameter written first, `TEL;HOME;TYPE=a`. In a list ical.js reads
+ *   alone, because a value holds a quote past its start or text after its
+ *   closing quote, keep such a parameter the same way, but only where ical.js
+ *   then reads the other parameters as before.
  *
  * One function replaces the three readers, so none wraps another. Every
  * other line reads as before. See DECISIONS.md 068.
@@ -475,11 +563,55 @@ export function readContentLinesAsRfc6350(): void {
 
   const readParameters: ParseParameters = (line, start, designSet) => {
     const bare = parser[BARE_PARAMETERS];
-    const read = bare?.asTypes
-      ? readAs21(line, start, designSet, bare)
-      : readWritten(line, start, designSet);
+    const reader: ParseParameters = bare?.asTypes
+      ? (text, from, designs) => readAs21(text, from, designs, bare)
+      : readWritten;
+    const written = reader(line, start, designSet);
+    // Without a quote, the reader has the trailing names: this only skips
+    // the work.
+    const kept = line.includes('"', start)
+      ? keepingTrailing(line, start, designSet, reader, written)
+      : undefined;
+    // The property value stays where ical.js finds it in the line as written.
+    const read: ReturnType<ParseParameters> = kept ? [kept, written[1], written[2]] : written;
     recordWrittenValue(line, read);
     return read;
+  };
+
+  /**
+   * The parameters of a list with the bare names ical.js drops at its end.
+   * Undefined when the list ends with none, or when ical.js then reads
+   * another parameter otherwise than in `written`, the line as written.
+   */
+  const keepingTrailing = (
+    line: string,
+    start: number,
+    designSet: ParameterDesignSet,
+    reader: ParseParameters,
+    written: ReturnType<ParseParameters>,
+  ): ReadParameters | undefined => {
+    const scanned = scanParameters(line, start, true);
+    // Where ical.js starts the property value at another `:` than the one
+    // that ends the scanned list, the names are part of the value it reads.
+    if (!scanned?.trailing || scanned.end !== valueColon(line, written)) return undefined;
+    const bare = parser[BARE_PARAMETERS];
+    // The 3.0 or 4.0 reading may keep names the 2.1 one drops, or keep them
+    // otherwise: the card is read again once its version is known.
+    if (bare?.asTypes) bare.met = true;
+    const rewritten = bare?.asTypes
+      ? trailingAsTypes(line, scanned.trailing, scanned.end, written[0])
+      : trailingJoined(line, scanned, written[0]);
+    if (!rewritten) return undefined;
+    const { key, addsType, expected } = rewritten;
+    // Read on a copy of the designs, so a joined name that is not kept stays
+    // out of them.
+    const designs = { ...designSet, param: { ...designSet.param } };
+    if (key) joinedDesign(designs, key);
+    const [kept] = reader(rewritten.line, start, designs);
+    if (!sameParameters(expected, kept)) return undefined;
+    if (key) joinedDesign(designSet, key);
+    if (key && addsType && leavesTypeOut(kept)) kept[key] = [];
+    return kept;
   };
 
   const readWritten: ParseParameters = (line, start, designSet) => {
@@ -488,12 +620,7 @@ export function readContentLinesAsRfc6350(): void {
     const moved = scanned && trailingMovedFirst(line, scanned);
     if (scanned && moved) {
       const [params] = readWritten(moved.line, start, designSet);
-      // An empty list, where a `TYPE=` the line holds is an empty string, when
-      // the writer can leave that `TYPE` out again: not beside a `VALUE` that
-      // needs quotes.
-      const type = params.value;
-      if (moved.added && (type === undefined || WRITABLE_TYPE.test(String(type))))
-        params[moved.added] = [];
+      if (moved.from === undefined && leavesTypeOut(params)) params[moved.key] = [];
       return [params, "", scanned.end];
     }
     const designs =

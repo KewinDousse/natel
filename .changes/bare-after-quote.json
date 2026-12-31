@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "Saving another field no longer drops a parameter written without a value, last among a line's parameters, when an earlier one holds a quote, as in `TEL;X-A=a\"b;VOICE:1`."
+}
