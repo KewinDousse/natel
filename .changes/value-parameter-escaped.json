@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "A contact whose card holds a `VALUE` parameter with an escaped line break, such as `TEL;VALUE=a^nb:1`, still opens after a save, and one with a quoted `:` keeps its value."
+}

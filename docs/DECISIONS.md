@@ -2017,3 +2017,27 @@ out a `VALUE` that names the property's default type. In a 3.0 card, Natel's
 save still drops a birthday's `VALUE` that needs quotes, one holding `:`,
 `;`, `"` or a line break. A 3.0 birthday that is a date is still typed by
 its value: `BDAY:1987-05-03` is saved as `BDAY;VALUE=DATE:19870503`.
+
+## 087 — A save writes `VALUE` escaped and quoted like any other parameter
+
+**Context.** ical.js writes the `VALUE` of a type that is not the property's
+default as it holds it, where it escapes and quotes any other parameter. A
+card that holds `TEL;VALUE=a^nb:1`, whose `^n` is the RFC 6868 escape of a
+line break, no longer opened once Natel had saved it: the save wrote the line
+break itself (#76). The save wrote `TEL;VALUE="a:b":1` without its quotes, so
+Natel then read `b:1` as the phone number.
+
+**Decision.** In every vCard version and in a nested card, Natel's save writes
+a `VALUE` so that Natel reads the same `VALUE` and the same value from the
+saved card:
+
+- a line break, a quote and a caret are written as their RFC 6868 escapes;
+- a `VALUE` that holds a `:` or a `;` is written between quotes;
+- a comma stays without quotes, which keeps the lines of ADR 078 and ADR 086
+  as written.
+
+**Consequences.** A card with such a `VALUE` still opens after a save, and
+reads the same. ical.js still writes `VALUE` in upper case, and a caret or a
+quote written without its escape is saved escaped, as in any other parameter:
+`VALUE=a^b` becomes `VALUE=A^^B`. The limits of ADR 086 on a 3.0 birthday
+whose `VALUE` needs quotes stay.

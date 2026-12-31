@@ -257,13 +257,65 @@ const holdsBare = (line: string, start: number): boolean => {
 const needsScan = (line: string, start: number): boolean =>
   line.includes('"', start) || holdsBare(line, start);
 
-/** A `VALUE` ical.js writes as it holds it: one that needs no quotes. */
+/** A `VALUE` without a quote, a `:`, a `;` or a line break. */
 const WRITABLE_TYPE = /^[^":;\r\n]+$/;
 
-const WRITES_BARE = Symbol.for("natel.vcard.writesBare");
+const WRAPPED_BY = Symbol.for("natel.vcard.writerWrappedBy");
 type WriteProperty = ((property: unknown[], designSet?: unknown, noFold?: boolean) => string) & {
-  [WRITES_BARE]?: true;
+  [WRAPPED_BY]?: readonly string[];
 };
+
+/**
+ * Wraps ical.js's property writer with the workaround `name`, once: called
+ * again when index.ts is re-evaluated (hot reload, tests), it finds the
+ * writer already wrapped.
+ */
+const wrapPropertyWriter = (name: string, wrap: (write: WriteProperty) => WriteProperty): void => {
+  const stringify = ICAL.stringify as unknown as { property: WriteProperty };
+  if (typeof stringify.property !== "function") throw new Error("ical.js has no property writer");
+  const write = stringify.property;
+  const wrappedBy = write[WRAPPED_BY] ?? [];
+  if (wrappedBy.includes(name)) return;
+  const wrapped = wrap(write);
+  wrapped[WRAPPED_BY] = [...wrappedBy, name];
+  stringify.property = wrapped;
+};
+
+/**
+ * A `VALUE` as a parameter value that reads back the same: escaped as
+ * RFC 6868 says, and quoted around a `:` or a `;`. A comma stays bare, as
+ * ical.js reads it back and as the lines of DECISIONS.md 078 hold it.
+ */
+const valueAsParameter = (type: string): string => {
+  const escaped = type.replace(/[\n^"]/g, (char) =>
+    char === "\n" ? "^n" : char === '"' ? "^'" : "^^",
+  );
+  return /[:;]/.test(escaped) ? `"${escaped}"` : escaped;
+};
+
+/**
+ * ical.js writes the `VALUE` of a type that isn't the property's default as
+ * it holds it, where it escapes and quotes any other parameter. A `VALUE`
+ * read from `a^nb` is then saved with a raw line break, after which the card
+ * no longer opens, and one read from `"a:b"` without its quotes, after which
+ * the value starts at the wrong `:`. Write it as a parameter value. See
+ * DECISIONS.md 087.
+ */
+export function writeValueAsParameter(): void {
+  wrapPropertyWriter("value", (write) => (property, designSet, noFold) => {
+    const type = String(property[2]).toUpperCase();
+    const asParameter = valueAsParameter(type);
+    if (property.length === 3 || asParameter === type) return write(property, designSet, noFold);
+    const line = write(property, designSet, true);
+    // Where ical.js writes the `VALUE`: after the name and the parameters.
+    const at = write(property.slice(0, 3), designSet, true).length - 1;
+    const held = `;VALUE=${type}:`;
+    const written = line.startsWith(held, at)
+      ? `${line.slice(0, at)};VALUE=${asParameter}:${line.slice(at + held.length)}`
+      : line;
+    return noFold ? written : ICAL.helpers.foldline(written);
+  });
+}
 
 /**
  * The line ical.js wrote with the `;NAMES;TYPE=` of the joined name `key`,
@@ -280,7 +332,7 @@ const bareNamesLast = (
 ): string | undefined => {
   const bare = `;${key.slice(0, -";type".length).toUpperCase()}`;
   const joined = `${bare};TYPE=`;
-  const value = line[end] === ":" ? "" : `;VALUE=${type}`;
+  const value = line[end] === ":" ? "" : `;VALUE=${valueAsParameter(type)}`;
   if (!line.startsWith(joined, start) || !line.startsWith(`${value}:`, end)) return undefined;
   if (value && !WRITABLE_TYPE.test(type)) return undefined;
   const last = end + value.length;
@@ -293,21 +345,19 @@ const bareNamesLast = (
  * read with a `TYPE` it doesn't hold under the joined name `cell;type`, would
  * be saved as `TEL;CELL;TYPE=:1`. Where that `TYPE` is the empty list the
  * reader gives it, write the bare names alone and last, as long as the
- * reader finds them there again: beside `ENCODING` and a `VALUE` that needs
- * no quotes only. See DECISIONS.md 086.
+ * reader finds them there again: beside `ENCODING` and a `VALUE` without a
+ * quote, a `:`, a `;` or a line break only. See DECISIONS.md 086.
  */
 export function writeBareParametersAlone(): void {
-  const stringify = ICAL.stringify as unknown as { property: WriteProperty };
-  if (typeof stringify.property !== "function") throw new Error("ical.js has no property writer");
-  // Called again when index.ts is re-evaluated (hot reload, tests), it finds
-  // the writer already patched.
-  if (stringify.property[WRITES_BARE]) return;
-  const write = stringify.property;
+  wrapPropertyWriter("bare", bareParametersAlone);
+}
+
+const bareParametersAlone = (write: WriteProperty): WriteProperty => {
   // The length of what ical.js writes of the name and of these parameters,
   // without `VALUE`: where it writes what follows them.
   const lengthOf = (property: unknown[], params: Record<string, unknown>, designSet: unknown) =>
     write([property[0], params, property[2]], designSet, true).length - 1;
-  const writeBare: WriteProperty = (property, designSet, noFold) => {
+  return (property, designSet, noFold) => {
     const params = property[1] as Record<string, unknown>;
     const entries = Object.entries(params);
     const at = entries.findIndex(
@@ -336,9 +386,7 @@ export function writeBareParametersAlone(): void {
       : undefined;
     return noFold ? (written ?? line) : ICAL.helpers.foldline(written ?? line);
   };
-  writeBare[WRITES_BARE] = true;
-  stringify.property = writeBare;
-}
+};
 
 /**
  * ical.js reads four parts of a content line otherwise than RFC 6350, so

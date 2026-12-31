@@ -46,6 +46,7 @@ import {
   retypeUnreadableBirthdays,
   unescapeDataUriSemicolons,
   writeBareParametersAlone,
+  writeValueAsParameter,
 } from "./ical-workarounds";
 import { setParameter } from "./joined-types";
 import { readPhoto, readPhotoWritable, updatePhotoProperty } from "./photo";
@@ -86,6 +87,8 @@ ICAL.foldLength = 74;
 decodeEscapedSemicolons();
 keepUrisAsWritten();
 readContentLinesAsRfc6350();
+// First: the writer of bare parameters measures the line this one writes.
+writeValueAsParameter();
 writeBareParametersAlone();
 keepTimestampsAsWritten();
 keepNonDatesAsWritten();

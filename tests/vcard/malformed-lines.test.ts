@@ -236,10 +236,10 @@ describe("a 4.0 birthday whose VALUE names a type that is no date", () => {
   );
 });
 
-describe("a bare parameter after a VALUE that needs quotes", () => {
+describe("a bare parameter after a VALUE that holds a quote", () => {
   it.each(["3.0", "4.0"])("is kept on every save of a %s card", (version) => {
     const saved = savedTwice(card(version, ["TEL;VALUE=a^'b;CELL:1"]));
-    expect(saved).toContain('TEL;CELL;TYPE=;VALUE=A"B:1');
+    expect(saved).toContain("TEL;CELL;TYPE=;VALUE=A^'B:1");
   });
 });
 
