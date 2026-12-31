@@ -58,7 +58,7 @@ export function ContactsScreen() {
 
   useListPosition(!hasContact, JSON.stringify([selectedBook?.href, groupFilter, sortBy]));
 
-  // A contact, a new contact or the settings name the tab themselves.
+  // The page beside the list names the tab itself.
   useEffect(() => {
     if (!hasContact) document.title = t("contacts_doc_title");
   }, [t, hasContact]);
@@ -164,7 +164,7 @@ export function ContactsScreen() {
           hiddenOnMobile={hasContact}
         />
         <main className="lg:grid lg:min-h-0 lg:grid-cols-[minmax(26rem,clamp(34rem,100%_-_56rem,44rem))_1fr]">
-          {/* A contact, the settings or a new contact bring their own h1. */}
+          {/* The page beside the list brings its own h1. */}
           {!hasContact && (
             <h1 className="sr-only">{selectedBook ? bookName(selectedBook) : t("list_label")}</h1>
           )}

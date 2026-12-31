@@ -15,7 +15,7 @@ import { Key } from "./keyboard-shortcuts";
 import { PAGE_COLUMN } from "./ui/page-column";
 
 type ContactDetailPaneProps = {
-  /** True when a contact, a new contact or the settings are open. */
+  /** True when a page is open beside the list. */
   hasContact: boolean;
   /** False when the book has no contact to select. */
   canSelect: boolean;

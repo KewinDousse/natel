@@ -613,6 +613,9 @@ A book's pages sit under its own path, the last segment of its href (ADR 043): t
 ### Pages outside a book
 The settings, at `/settings`, belong to no book: beside them, the list shows the selected book, and switching books there changes the list and leaves the page open.
 
+### Page not found
+An address that is no page of Natel shows the state block of List states, which says so, with a link back to the list. Under `/settings` or a book's path it sits where a contact would, beside the list on a wide screen; outside the directory it is alone on the page.
+
 ### Signing in to a page
 Opening a page under `/contacts` or `/settings` while signed out goes to `/login?redirect=<that page>`, and signing in opens it. "Sign in again", after the session expired, does the same for the page it was on, except in the edit form, whose own tab stays on the form. Only a path under `/contacts` or `/settings` is followed; anything else opens the list.
 

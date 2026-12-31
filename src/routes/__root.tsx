@@ -1,8 +1,14 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { lazy } from "react";
+import { PageNotFound } from "@/components/not-found";
 
 export const Route = createRootRoute({
   component: RootRoute,
+  notFoundComponent: () => (
+    <main>
+      <PageNotFound />
+    </main>
+  ),
 });
 
 /**

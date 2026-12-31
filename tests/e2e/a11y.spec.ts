@@ -269,6 +269,18 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "settings");
     });
 
+    test("page not found, alone and beside the list", async ({ page }) => {
+      const title = page.getByRole("heading", { level: 1, name: "Page not found" });
+      await page.goto("/nowhere");
+      await expect(title).toBeVisible();
+      await expectNoViolations(page, "page not found");
+      await page.goto("/");
+      await signIn(page);
+      await page.goto("/settings/help");
+      await expect(title).toBeVisible();
+      await expectNoViolations(page, "page not found beside the list");
+    });
+
     test("keyboard shortcuts", async ({ page, isMobile }) => {
       test.skip(isMobile, "keyboard shortcuts are a desktop matter");
       await page.goto("/");

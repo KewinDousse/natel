@@ -14,17 +14,21 @@ import { VcfFileInput } from "./vcf-file-input";
 export function StateBox({
   title,
   hint,
+  pageTitle = false,
   children,
 }: {
   title: string;
   hint?: string;
+  /** True when the block stands for a page: its title is then the page's heading. */
+  pageTitle?: boolean;
   children?: ReactNode;
 }) {
+  const Title = pageTitle ? "h1" : "p";
   return (
     <div className="px-4 py-14 text-center">
-      <p className="font-display text-3xl font-bold leading-tight text-balance break-words">
+      <Title className="font-display text-3xl font-bold leading-tight text-balance break-words">
         {title}
-      </p>
+      </Title>
       {hint && (
         <p className="mx-auto mt-2 max-w-xs text-sm leading-snug text-muted-foreground">{hint}</p>
       )}

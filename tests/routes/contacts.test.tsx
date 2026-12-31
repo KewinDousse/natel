@@ -349,6 +349,43 @@ describe("route guard", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Unknown address
+// ---------------------------------------------------------------------------
+
+describe("unknown address", () => {
+  it.each(["/settings/help", "/contacts/b/ada/more"])(
+    "says %s is no page, beside the list, and links back to it",
+    async (path) => {
+      const router = await renderLoggedIn(path);
+
+      expect(await screen.findByRole("heading", { name: "Page introuvable" })).toBeTruthy();
+      expect(document.title).toBe("Page introuvable · Natel");
+      expect(await screen.findByRole("searchbox")).toBeTruthy();
+
+      await userEvent.click(screen.getByRole("link", { name: "Retour aux contacts" }));
+
+      await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/contacts\/[^/]+$/));
+      expect(screen.queryByText("Page introuvable")).toBeNull();
+      expect(document.title).toBe("Contacts · Natel");
+    },
+  );
+
+  it.each([
+    ["signed out", null],
+    ["signed in", AUTH],
+  ])("shows the page alone outside the directory, %s", async (_, auth) => {
+    useSessionStore.setState({ auth });
+    renderApp("/nowhere");
+
+    expect(await screen.findByRole("heading", { name: "Page introuvable" })).toBeTruthy();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    for (const link of screen.getAllByRole("link", { name: "Retour aux contacts" })) {
+      expect(link.getAttribute("href")).toBe("/contacts");
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Address books
 // ---------------------------------------------------------------------------
 

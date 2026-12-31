@@ -8,7 +8,7 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useParams, useRouter } from "@tanstack/react-router";
+import { useParams, useRouter } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -21,7 +21,6 @@ import {
 import { useContactGroupEdits } from "@/hooks/use-contact-group-edits";
 import { useContactNavigation } from "@/hooks/use-contact-navigation";
 import { useEditShortcuts } from "@/hooks/use-edit-shortcuts";
-import { useListLink } from "@/hooks/use-list-link";
 import { usePhotoChoice } from "@/hooks/use-photo-choice";
 import { type I18nContextValue, useI18n } from "@/i18n/react";
 import { bookParam } from "@/lib/book-param";
@@ -52,7 +51,6 @@ import {
   membershipFormat,
 } from "@/lib/group-format";
 import { isDesktop } from "@/lib/shortcuts";
-import { cn } from "@/lib/utils";
 import { bookName, contactFileName, downloadText } from "@/lib/vcf-file";
 import { type Contact, unshownLinesOf } from "@/model/contact";
 import {
@@ -84,13 +82,11 @@ import { ContactManageMenu } from "./contact-manage-menu";
 import { ContactManageNotice, type ManageFailure } from "./contact-manage-notice";
 import { ContactView } from "./contact-view";
 import { GroupFormatDialog } from "./group-format-dialog";
-import { StateBox } from "./list-states";
 import { MobileTopBar } from "./mobile-top-bar";
 import { MoveDialog } from "./move-dialog";
+import { NotFoundState } from "./not-found";
 import { PhotoCropDialog } from "./photo-crop-dialog";
-import { buttonClass } from "./ui/button";
 import { SpinnerIcon, TrashIcon } from "./ui/icons";
-import { PAGE_COLUMN } from "./ui/page-column";
 import { useToast } from "./ui/toast";
 import { isExpired, writeErrorText } from "./write-error";
 
@@ -115,6 +111,7 @@ type ContactPageProps = {
  * book gets an honest not-found state.
  */
 export function ContactPage({ contacts, groupCards, skipped, id, edit = false }: ContactPageProps) {
+  const { t } = useI18n();
   const auth = useAuth();
   // The contact shown last, and the id a save is moving it to. A UID given on
   // save changes the contact's id; the route and the cached card change in
@@ -130,7 +127,9 @@ export function ContactPage({ contacts, groupCards, skipped, id, edit = false }:
   if (contact === undefined && last && (id === last.id || id === last.nextId)) {
     contact = contacts.find((card) => card.href === last.href);
   }
-  if (contact === undefined) return <NotFoundView />;
+  if (contact === undefined) {
+    return <NotFoundState title={t("contact_not_found")} hint={t("contact_not_found_body")} />;
+  }
   if (contactIdOf(contact) === id) shown.current = { href: contact.href, id };
   const href = contact.href;
   // Keyed by contact so draft, errors and in-flight saves never carry over.
@@ -177,27 +176,6 @@ function NewContactFiche({ auth, bookHref }: { auth: DavAuth; bookHref: string }
 /** The name the page shows for `card`. */
 function nameOf(card: Contact, t: I18nContextValue["t"]): string {
   return pageNameOf(card) || t("contact_unnamed");
-}
-
-// ---------------------------------------------------------------------------
-// Not-found state
-// ---------------------------------------------------------------------------
-
-function NotFoundView() {
-  const { t } = useI18n();
-  const list = useListLink();
-  return (
-    <>
-      <MobileTopBar />
-      <div className={cn(PAGE_COLUMN, "pb-10 pt-6 lg:pt-10")}>
-        <StateBox title={t("contact_not_found")} hint={t("contact_not_found_body")}>
-          <Link {...list} activeOptions={{ exact: true }} className={buttonClass()}>
-            {t("back_to_list")}
-          </Link>
-        </StateBox>
-      </div>
-    </>
-  );
 }
 
 // ---------------------------------------------------------------------------

@@ -742,7 +742,9 @@ describe("loading, not-found and mobile top bar", () => {
   it("shows an honest not-found state for an id outside the book", async () => {
     const router = await renderLoggedIn("/contacts/a/unknown");
 
-    expect(await screen.findByText("Contact introuvable")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Contact introuvable" }),
+    ).toBeTruthy();
     expect(screen.getByText(/^Ce contact n’est pas dans ce carnet\./)).toBeTruthy();
     expect(screen.queryByRole("article")).toBeNull();
 
