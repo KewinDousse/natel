@@ -206,7 +206,7 @@ The page root is `<article data-mode="view|edit">` with a visually hidden `<h1>`
 - Account: who is signed in, and sign-out. When the server doesn't confirm the sign-out, the user stays signed in and a toast says so.
 - Display: language and appearance (system, light, dark). A change applies at once; there is no save button.
 - Contact: which name comes first, and the contact image shape.
-- Contact details: the country and the format for phone numbers, and the map addresses open in (automatic, OpenStreetMap, the device's maps app, Apple Maps, Google Maps).
+- Contact details: the phone number format and the map addresses open in (automatic, OpenStreetMap, the device's maps app, Apple Maps, Google Maps).
 - Group format: each book's (see Group format setting).
 - Keyboard shortcuts, desktop only.
 - About and help, last (see below).
@@ -327,27 +327,17 @@ display: the crop frame and saved photo stay square.
 
 ### Phone number format preference
 
-Under Contact details, the default country for phone numbers comes first, then
-the format: Local (the default), International or As stored (ADR 085). Local
-leaves out the country code of numbers from that country, or from one that
-shares its code (079 000 00 01), and keeps it on all others (+44 20 7946
-0958); International shows it on every number; As stored changes nothing. A
-leading 00 counts as a country code, unless the number also reads as another
-one in the chosen country (ADR 085). A number that doesn't parse shows as
-stored, and so does one without a country code until a country is chosen.
+Settings offers Local (the default) and International under Contact details.
+Local shows each valid number in its own country's national format (079 000 00
+01, (212) 555-0166); International adds the country code (+41 79 000 00 01). A
+leading 00 counts as a country code, and a number stored without one reads as
+Swiss. A number of no country (+800) keeps its country code either way, and one
+that doesn't parse shows as stored.
 
-The country is not set by default. The countries are listed by name in the
-app's language; a chosen name too long for the select ends with an ellipsis.
-
-The country's hint says what it is used for and that contacts don't change.
-The format's hint follows both choices: an example number of the chosen
-country and, for Local, a foreign one. Without a country it says that numbers
-without a country code show as stored, and for As stored, that all do. Both
-choices apply at once to the list and the reading view, and persist in the
-browser; the form, copy and `tel:` links keep the stored value. Search finds a
-number by its stored, national and international digits, whichever the setting
-shows. It reads numbers with the chosen country too, and so does the import's
-search for look-alikes.
+A hint with the label says that only the display changes. The choice applies at
+once to the list and the reading view, and persists in the browser; the form,
+copy and `tel:` links keep the stored value. Search finds a number by its
+stored digits and by those of both formats, whichever the setting shows.
 
 ### Card dates preference
 
@@ -382,9 +372,8 @@ Account, Display, Contact, Contact details, Group format, Keyboard shortcuts
 and About and help are separate sections. Display holds language and
 appearance. Contact holds which name comes first ("Show first": first name or
 last name, the same preference as the list's sort toggle, which also orders
-the list) and the contact image shape. Contact details holds the
-country and the format for phone numbers, the map preference and the card
-dates preference.
+the list) and the contact image shape. Contact details holds the phone number
+format, the map preference and the card dates preference.
 Preference labels sit beside their control, 18rem wide, where the settings
 column has 32rem, and above it in a narrower one: on phones and in the detail
 pane of a small desktop window. A hint sits under its label. Changes apply
@@ -686,7 +675,7 @@ The shortcuts dialog shows `⌘` on Apple devices and `Ctrl` elsewhere, and on p
 - French typography: `’` apostrophe, « » with non-breaking spaces, a non-breaking space before `?` and `:`.
 - The mobile phone type is labelled "Mobile" in both languages: "Natel", the Swiss word for it, would read as the app's name.
 - The French "E-mail" keeps its hyphen on one line: the strings put a word joiner (U+2060) on each side of it, since Work Sans has no non-breaking hyphen.
-- Phone numbers show in the format the settings choose. They are stored as they are in the vCard; formatting is display only.
+- Swiss numbers are displayed in local format (`079 000 00 01`), foreign numbers in international format. Numbers are stored as they are in the vCard; formatting is display only.
 - Search is accent-insensitive, matches name, organisation, e-mail and phone digits, and highlights matches.
 - The language defaults to the browser's (ADR 019), else to English (ADR 077). Languages are listed by their own names.
 

@@ -37,13 +37,11 @@ for (const locale of ["fr", "en"]) {
     }, locale);
     await page.goto("./settings");
     const selects = page.locator('select[id^="setting-"]');
-    await expect(selects).toHaveCount(7);
-    // The browser names the countries: the longest names end with an ellipsis once chosen.
-    const ownChoices = page.locator('select[id^="setting-"]:not(#setting-phone-country)');
+    await expect(selects).toHaveCount(6);
     for (const width of isMobile ? [390] : [1024, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => document.fonts.ready);
-      const cut = await ownChoices.evaluateAll((elements) =>
+      const cut = await selects.evaluateAll((elements) =>
         elements.flatMap((element) => {
           const select = element as HTMLSelectElement;
           const style = getComputedStyle(select);

@@ -46,7 +46,6 @@ beforeEach(() => {
     avatarShape: "round",
     showCardDates: false,
     phoneFormat: "local",
-    phoneCountry: null,
   });
 });
 
@@ -174,19 +173,12 @@ describe("card dates", () => {
 });
 
 describe("phone number format", () => {
-  it("defaults to local with no country, and stores explicit format and country choices", () => {
+  it("defaults to the local format and stores only the international one", () => {
     expect(usePreferences.getInitialState().phoneFormat).toBe("local");
-    expect(usePreferences.getInitialState().phoneCountry).toBeNull();
     usePreferences.getState().setSortBy("family");
     usePreferences.getState().setPhoneFormat("international");
-    usePreferences.getState().setPhoneCountry("FR");
-    expect(stored()).toEqual({
-      sort: "family",
-      phoneFormat: "international",
-      phoneCountry: "FR",
-    });
+    expect(stored()).toEqual({ sort: "family", phoneFormat: "international" });
     usePreferences.getState().setPhoneFormat("local");
-    usePreferences.getState().setPhoneCountry(null);
     expect(stored()).toEqual({ sort: "family" });
   });
 });

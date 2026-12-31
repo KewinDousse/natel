@@ -42,7 +42,7 @@ test("shows under the name what the search found, when the row does not", async 
   await search.fill("patrimoine");
   const match = row.locator("mark");
   await expect(match).toHaveText("patrimoine");
-  await expect(row).toContainText("+41 79 000 11 11");
+  await expect(row).toContainText("079 000 11 11");
   const found = await row.boundingBox();
   const name = await row.locator("span[title='Zoe Bee']").boundingBox();
   const mark = await match.boundingBox();

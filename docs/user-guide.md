@@ -25,25 +25,8 @@ A group filter appears when the book contains groups.
 On a contact's page, choose an address to look it up on a map: by
 default Apple Maps on Apple devices, your maps app on Android, and
 OpenStreetMap elsewhere. Settings also let you choose the map, the
-language, theme and which name comes first.
-
-## Phone numbers
-
-In **Settings → Contact details**, choose the **Default country for phone
-numbers** to tell Natel where numbers written without a country code, such as
-06 12 34 56 78, are from. Until you do, they show as stored, and searching for
-one with its country code doesn't find it. The import's preview uses the
-country too, to recognise a contact you may already have.
-
-**Phone format** then chooses how the numbers Natel recognises show:
-
-- **Local**: without the country code for numbers from that country, or from
-  one that shares its code, and with it for all others.
-- **International**: with the country code.
-- **As stored**: exactly as stored in the contact.
-
-Your contacts don't change: calling, copying and editing use the number as
-stored. Both choices are remembered in this browser.
+language, theme, which name comes first, and whether phone numbers show
+in their country's local format or in international format.
 
 ## Contact image shape
 

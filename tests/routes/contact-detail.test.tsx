@@ -294,11 +294,11 @@ describe("phones and action row", () => {
   it("formats the displayed number but keeps tel:/sms:/mailto: hrefs raw", async () => {
     await renderLoggedIn("/contacts/a/full");
 
-    const callLink = await screen.findByRole("link", { name: "+41 79 000 00 01" });
+    const callLink = await screen.findByRole("link", { name: "079 000 00 01" });
     expect(callLink.getAttribute("href")).toBe("tel:+41790000001");
     expect(screen.getByRole("link", { name: "SMS" }).getAttribute("href")).toBe("sms:+41790000001");
 
-    const workLink = screen.getByRole("link", { name: "+41 21 000 00 02" });
+    const workLink = screen.getByRole("link", { name: "021 000 00 02" });
     expect(workLink.getAttribute("href")).toBe("tel:+41210000002");
 
     const writeLink = screen.getByRole("link", { name: "E\u2060-\u2060mail" });
@@ -309,7 +309,7 @@ describe("phones and action row", () => {
 
     // The list row's trailing phone is formatted too (display only).
     const row = screen.getByRole("link", { name: /Du Couteau Katarina/ });
-    expect(within(row).getByText("+41 79 000 00 01")).toBeTruthy();
+    expect(within(row).getByText("079 000 00 01")).toBeTruthy();
   });
 
   // A card imported from a file or shared by another account can carry any value.
@@ -344,13 +344,13 @@ describe("phones and action row", () => {
   it("marks the primary number (first TYPE=cell) text-xl font-semibold, others not", async () => {
     await renderLoggedIn("/contacts/a/full");
 
-    const primary = await screen.findByRole("link", { name: "+41 79 000 00 01" });
+    const primary = await screen.findByRole("link", { name: "079 000 00 01" });
     expect(primary.className).toContain("text-xl");
     expect(primary.className).toContain("font-semibold");
     // The body text's step-down at lg would override text-xl and shrink it.
     expect(primary.className).not.toContain("lg:text-body");
 
-    const work = screen.getByRole("link", { name: "+41 21 000 00 02" });
+    const work = screen.getByRole("link", { name: "021 000 00 02" });
     expect(work.className).not.toContain("text-xl");
   });
 

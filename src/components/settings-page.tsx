@@ -7,8 +7,7 @@
  */
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { CountryCode } from "libphonenumber-js";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useListLink } from "@/hooks/use-list-link";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useI18n } from "@/i18n/react";
@@ -18,12 +17,11 @@ import { IS_DEMO } from "@/lib/demo";
 import type { PhoneFormat } from "@/lib/format-phone";
 import type { GroupFormat } from "@/lib/group-format";
 import { MAP_APPS, type MapApp } from "@/lib/map-link";
-import { foreignExample, ownExample } from "@/lib/phone-example";
 import type { Theme } from "@/lib/theme";
 import { bookName } from "@/lib/vcf-file";
 import { useAddressBooks } from "@/queries";
 import { bookFormatKey, useGroupFormats } from "@/store/group-formats";
-import { type AvatarShape, PHONE_COUNTRIES, usePreferences } from "@/store/preferences";
+import { type AvatarShape, usePreferences } from "@/store/preferences";
 import { useAuth } from "@/store/session";
 import { SETTINGS_LINK_ID } from "./app-header";
 import { GroupFormatDialog } from "./group-format-dialog";
@@ -48,7 +46,7 @@ function focusGear() {
 }
 
 export function SettingsPage() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const list = useListLink();
   const signOut = useSignOut();
@@ -66,24 +64,7 @@ export function SettingsPage() {
     setShowCardDates,
     phoneFormat,
     setPhoneFormat,
-    phoneCountry,
-    setPhoneCountry,
   } = usePreferences();
-  const countryOptions = useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: "region" });
-    return PHONE_COUNTRIES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) =>
-      a.name.localeCompare(b.name, locale),
-    );
-  }, [locale]);
-
-  const phoneFormatHint = useMemo(() => {
-    if (phoneFormat === "raw") return t("phone_format_raw_hint");
-    const own = phoneCountry && ownExample(phoneCountry, phoneFormat);
-    if (!own) return t("phone_format_no_country_hint");
-    return phoneFormat === "local"
-      ? t("phone_format_local_hint", { own, other: foreignExample(phoneCountry) })
-      : t("phone_format_international_hint", { own });
-  }, [t, phoneFormat, phoneCountry]);
 
   useEffect(() => {
     document.title = t("settings_doc_title");
@@ -191,31 +172,7 @@ export function SettingsPage() {
           </Field>
         </SettingsSection>
         <SettingsSection title={t("settings_contact_details")}>
-          <Field
-            id="setting-phone-country"
-            label={t("phone_country")}
-            hint={t("phone_country_hint")}
-          >
-            <NativeSelect
-              id="setting-phone-country"
-              aria-describedby="setting-phone-country-hint"
-              value={phoneCountry ?? ""}
-              onChange={(event) =>
-                setPhoneCountry(
-                  event.target.value === "" ? null : (event.target.value as CountryCode),
-                )
-              }
-              className={fieldClass("h-12 truncate lg:h-11")}
-            >
-              <option value="">{t("phone_country_none")}</option>
-              {countryOptions.map(({ code, name }) => (
-                <option key={code} value={code}>
-                  {name}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field id="setting-phone-format" label={t("phone_format")} hint={phoneFormatHint}>
+          <Field id="setting-phone-format" label={t("phone_format")} hint={t("phone_format_hint")}>
             <NativeSelect
               id="setting-phone-format"
               aria-describedby="setting-phone-format-hint"
@@ -225,7 +182,6 @@ export function SettingsPage() {
             >
               <option value="local">{t("phone_format_local")}</option>
               <option value="international">{t("phone_format_international")}</option>
-              <option value="raw">{t("phone_format_raw")}</option>
             </NativeSelect>
           </Field>
           <Field id="setting-map" label={t("map_label")}>
