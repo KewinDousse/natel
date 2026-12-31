@@ -275,12 +275,12 @@ describe("the marker joined to VALUE with a comma", () => {
     expect(bdayLineAfter(card(line), noteChanged)).toBe(line);
   });
 
-  it.each([
-    ["BDAY;VALUE=DATE,X-OTHER=1:1987-05-03", "BDAY;VALUE=DATE:19870503"],
-    ["BDAY;VALUE=TEXT,X-OTHER=1:circa 1987", "BDAY;VALUE=TEXT:circa 1987"],
-  ])("reads a 3.0 VALUE joined to another parameter as before (%s)", (line, saved) => {
-    expect(bdayLineAfter(card(line), noteChanged)).toBe(saved);
-  });
+  it.each(["BDAY;VALUE=DATE,X-OTHER=1:1987-05-03", "BDAY;VALUE=TEXT,X-OTHER=1:circa 1987"])(
+    "keeps a 3.0 VALUE joined to another parameter as written (%s)",
+    (line) => {
+      expect(bdayLineAfter(card(line), noteChanged)).toBe(line);
+    },
+  );
 
   it("writes Apple's form, without the time, once a date-time is edited", () => {
     const line = "BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03T10:00:00Z";

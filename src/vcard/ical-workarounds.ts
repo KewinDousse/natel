@@ -4,7 +4,7 @@
  */
 
 import ICAL from "ical.js";
-import { dayExists, isCommaJoinedOmitYear } from "./apple-birthday";
+import { dayExists } from "./apple-birthday";
 import { versionOf } from "./fields";
 import { joinedDesign, type ParameterDesignSet } from "./joined-types";
 import type { RawComponent, RawProperty } from "./raw";
@@ -67,7 +67,7 @@ type ParseMultiValue = (
   designSet: unknown,
   structuredValue?: string | false,
 ) => unknown;
-/** A `VALUE` that joins Apple's omitted-year marker, and the property value written after it. */
+/** A line's `VALUE`, and the property value written after it. */
 type WrittenValue = { type: string; value: string };
 type ReadParameters = Record<string, unknown> & { [WRITTEN_VALUE]?: WrittenValue };
 type ParseParameters = ((
@@ -92,7 +92,7 @@ type TrailingBare = { names: string; start: number };
 
 const READS_CONTENT_LINES = Symbol.for("natel.vcard.readsContentLines");
 // On the parameters the reader returns, which ical.js puts in the property
-// it builds: keepJoinedOmitYearAsWritten takes it from there.
+// it builds: holdBirthdaysAsStated takes it from there.
 const WRITTEN_VALUE = Symbol.for("natel.vcard.writtenValue");
 // On the parser rather than in this module, so a reader patched by an earlier
 // evaluation of index.ts (hot reload, tests) sees what parseWithWrittenTypes sets.
@@ -142,15 +142,15 @@ const bareParametersAsTypes = (
 };
 
 /**
- * Records, on the parameters read from `line`, a `VALUE` that joins Apple's
- * omitted-year marker, with the property value as written.
+ * Records, on the parameters read from `line`, its `VALUE` with the property
+ * value as written.
  */
-const recordJoinedOmitYear = (
+const recordWrittenValue = (
   line: string,
   [params, value, valuePos]: ReturnType<ParseParameters>,
 ): void => {
   const type = params.value;
-  if (typeof type !== "string" || !isCommaJoinedOmitYear(type) || valuePos === -1) return;
+  if (typeof type !== "string" || valuePos === -1) return;
   // ical.js takes the property value after the first `:` past the parameters.
   const colon = line.indexOf(":", valuePos + [value].flat().map(String).join("").length);
   if (colon !== -1) params[WRITTEN_VALUE] = { type, value: line.slice(colon + 1) };
@@ -217,23 +217,24 @@ const scanParameters = (
  * The line with its trailing bare names moved before the last parameter, not
  * ENCODING or VALUE, whose joined name would hide them: ical.js joins them to
  * that name, as it reads a bare parameter written earlier. With no such
- * parameter, they go first, joined to an empty TYPE. Undefined when no bare
- * name ends the list.
+ * parameter, they go first, joined to a TYPE the line doesn't hold, named in
+ * `added`. Undefined when no bare name ends the list.
  */
 const trailingMovedFirst = (
   line: string,
   scanned: { parameters: ScannedParameter[]; trailing?: TrailingBare; end: number },
-): string | undefined => {
+): { line: string; added?: string } | undefined => {
   const { parameters, trailing, end } = scanned;
   if (!trailing) return undefined;
   const target = [...parameters].reverse().find(({ name }) => !/^(encoding|value)$/i.test(name));
   const at = target?.start ?? parameters[0]?.start ?? trailing.start;
-  return [
+  const moved = [
     line.slice(0, at),
     target ? `;${trailing.names}` : `;${trailing.names};TYPE=`,
     line.slice(at, trailing.start),
     line.slice(end),
   ].join("");
+  return target ? { line: moved } : { line: moved, added: `${trailing.names};type`.toLowerCase() };
 };
 
 /**
@@ -255,6 +256,89 @@ const holdsBare = (line: string, start: number): boolean => {
 /** Whether a parameter list needs Natel's own scan. */
 const needsScan = (line: string, start: number): boolean =>
   line.includes('"', start) || holdsBare(line, start);
+
+/** A `VALUE` ical.js writes as it holds it: one that needs no quotes. */
+const WRITABLE_TYPE = /^[^":;\r\n]+$/;
+
+const WRITES_BARE = Symbol.for("natel.vcard.writesBare");
+type WriteProperty = ((property: unknown[], designSet?: unknown, noFold?: boolean) => string) & {
+  [WRITES_BARE]?: true;
+};
+
+/**
+ * The line ical.js wrote with the `;NAMES;TYPE=` of the joined name `key`,
+ * which it holds at `start`, written as `;NAMES` where the parameters end:
+ * at `end`, or past the `VALUE` ical.js writes there for a `type` that isn't
+ * the default. Undefined when the line holds something else at those places,
+ * or a `VALUE` that needs quotes, after which the reader would not find the
+ * bare names again.
+ */
+const bareNamesLast = (
+  line: string,
+  key: string,
+  { start, end, type }: { start: number; end: number; type: string },
+): string | undefined => {
+  const bare = `;${key.slice(0, -";type".length).toUpperCase()}`;
+  const joined = `${bare};TYPE=`;
+  const value = line[end] === ":" ? "" : `;VALUE=${type}`;
+  if (!line.startsWith(joined, start) || !line.startsWith(`${value}:`, end)) return undefined;
+  if (value && !WRITABLE_TYPE.test(type)) return undefined;
+  const last = end + value.length;
+  return line.slice(0, start) + line.slice(start + joined.length, last) + bare + line.slice(last);
+};
+
+/**
+ * ical.js writes every parameter as `name=value`, so a 3.0 or 4.0 line whose
+ * bare parameters join no other, `TEL;CELL:1` or `PHOTO;ENCODING=b;PNG:`,
+ * read with a `TYPE` it doesn't hold under the joined name `cell;type`, would
+ * be saved as `TEL;CELL;TYPE=:1`. Where that `TYPE` is the empty list the
+ * reader gives it, write the bare names alone and last, as long as the
+ * reader finds them there again: beside `ENCODING` and a `VALUE` that needs
+ * no quotes only. See DECISIONS.md 086.
+ */
+export function writeBareParametersAlone(): void {
+  const stringify = ICAL.stringify as unknown as { property: WriteProperty };
+  if (typeof stringify.property !== "function") throw new Error("ical.js has no property writer");
+  // Called again when index.ts is re-evaluated (hot reload, tests), it finds
+  // the writer already patched.
+  if (stringify.property[WRITES_BARE]) return;
+  const write = stringify.property;
+  // The length of what ical.js writes of the name and of these parameters,
+  // without `VALUE`: where it writes what follows them.
+  const lengthOf = (property: unknown[], params: Record<string, unknown>, designSet: unknown) =>
+    write([property[0], params, property[2]], designSet, true).length - 1;
+  const writeBare: WriteProperty = (property, designSet, noFold) => {
+    const params = property[1] as Record<string, unknown>;
+    const entries = Object.entries(params);
+    const at = entries.findIndex(
+      ([key, value]) => /.;type$/.test(key) && Array.isArray(value) && value.length === 0,
+    );
+    const key = entries[at]?.[0];
+    if (key === undefined) return write(property, designSet, noFold);
+    // ical.js writes a list only under a name whose design it knows, and the
+    // property may come from a card of the other version.
+    for (const design of [ICAL.design.vcard, ICAL.design.vcard3]) {
+      joinedDesign(design as unknown as ParameterDesignSet, key);
+    }
+    const line = write(property, designSet, true);
+    // Written last, the bare names would join any other named parameter.
+    const alone = entries.every(([name], index) => index === at || /^(group|encoding)$/.test(name));
+    const before = {
+      ...(params.group === undefined ? {} : { group: params.group }),
+      ...Object.fromEntries(entries.slice(0, at)),
+    };
+    const written = alone
+      ? bareNamesLast(line, key, {
+          start: lengthOf(property, before, designSet),
+          end: lengthOf(property, params, designSet),
+          type: String(property[2]).toUpperCase(),
+        })
+      : undefined;
+    return noFold ? (written ?? line) : ICAL.helpers.foldline(written ?? line);
+  };
+  writeBare[WRITES_BARE] = true;
+  stringify.property = writeBare;
+}
 
 /**
  * ical.js reads four parts of a content line otherwise than RFC 6350, so
@@ -346,7 +430,7 @@ export function readContentLinesAsRfc6350(): void {
     const read = bare?.asTypes
       ? readAs21(line, start, designSet, bare)
       : readWritten(line, start, designSet);
-    recordJoinedOmitYear(line, read);
+    recordWrittenValue(line, read);
     return read;
   };
 
@@ -354,7 +438,16 @@ export function readContentLinesAsRfc6350(): void {
     const scanned = needsScan(line, start) ? scanParameters(line, start) : undefined;
     for (const { name } of scanned?.parameters ?? []) joinedDesign(designSet, name);
     const moved = scanned && trailingMovedFirst(line, scanned);
-    if (scanned && moved) return [readWritten(moved, start, designSet)[0], "", scanned.end];
+    if (scanned && moved) {
+      const [params] = readWritten(moved.line, start, designSet);
+      // An empty list, where a `TYPE=` the line holds is an empty string, when
+      // the writer can leave that `TYPE` out again: not beside a `VALUE` that
+      // needs quotes.
+      const type = params.value;
+      if (moved.added && (type === undefined || WRITABLE_TYPE.test(String(type))))
+        params[moved.added] = [];
+      return [params, "", scanned.end];
+    }
     const designs =
       scanned?.parameters.map(({ name }) => designSet.param[name.toLowerCase()]) ?? [];
     if (
@@ -446,7 +539,7 @@ export function keepNonDatesAsWritten(): void {
     const codecs = values as Record<string, DateCodec | undefined>;
     // 3.0 has neither date-and-or-time nor timestamp. A 4.0 timestamp is
     // already held as written (keepTimestampsAsWritten): wrapped, it only
-    // tells retypeTextBirthdays that it is no date.
+    // tells holdsNoDate that it is no date.
     for (const type of ["date", "time", "date-time", "date-and-or-time", "timestamp"]) {
       const codec = codecs[type];
       // Called again when index.ts is re-evaluated (hot reload, tests), it
@@ -601,45 +694,43 @@ export function encodeVcard3Semicolons(): void {
 }
 
 /**
- * ical.js types every BDAY as a date: date/date-time in a 3.0 card, whose
- * `detectType` drops `VALUE=text`, date-and-or-time in any other card, which
- * parseWithWrittenTypes reads with the 4.0 types (ADR 062). A free-text
- * birthday ("circa 1987") then throws when hydrated, and a birthday held as
- * written (ADR 064) is shown as the date ical.js makes of its digits
- * ("12 avril 1987" as the year 12). Retype such properties as text so the card
- * parses and the value round-trips. See DECISIONS.md 012 and 064.
+ * Whether a `BDAY` holds, under a date type, a value that is no date ical.js
+ * reads, kept as the string written (ADR 064), such as `BDAY:Mai 1987`.
  */
-export function retypeTextBirthdays(raw: RawComponent): void {
-  const vcard3 = versionOf(raw) === "3.0";
-  const codecs = (vcard3 ? ICAL.design.vcard3.value : ICAL.design.vcard.value) as Record<
+export function holdsNoDate(raw: RawComponent, prop: RawProperty): boolean {
+  const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
+  const readsAsDate = codecsOf(raw)[type]?.[READS_AS_DATE];
+  return readsAsDate !== undefined && !readsAsDate(String(value ?? ""));
+}
+
+/**
+ * The card's own `BDAY` whose `VALUE` names a type that is no date, of which
+ * ical.js cannot make its object, such as an empty `utc-offset`: ical.js
+ * would write it otherwise on each save. Retype it as text.
+ */
+export function retypeUnreadableBirthdays(raw: RawComponent): void {
+  for (const prop of raw.getAllProperties("bday")) {
+    const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
+    if (type === "text" || codecsOf(raw)[type]?.[READS_AS_DATE]) continue;
+    try {
+      prop.getFirstValue();
+    } catch {
+      prop.resetType("text");
+      prop.setValue(ICAL.design.vcard.value.text.fromICAL(String(value ?? ""), ";"));
+    }
+  }
+}
+
+/** The value types ical.js knows in a card of this version. */
+const codecsOf = (raw: RawComponent) =>
+  (versionOf(raw) === "3.0" ? ICAL.design.vcard3.value : ICAL.design.vcard.value) as Record<
     string,
     DateCodec | undefined
   >;
-  const retype = (card: RawComponent): void => {
-    for (const prop of card.getAllProperties("bday")) {
-      const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
-      if (type === "text") continue;
-      const codec = codecs[type];
-      const held = String(value ?? "");
-      const readsAsDate = codec?.[READS_AS_DATE];
-      if (readsAsDate ? readsAsDate(held) : hydrates(prop)) continue;
-      prop.resetType("text");
-      prop.setValue(ICAL.design.vcard.value.text.fromICAL(held, ";"));
-    }
-    // ical.js types the BDAY of a card nested in a 3.0 card as a date too. In
-    // any other card, a nested BDAY keeps its default type and is written as read.
-    if (vcard3) card.getAllSubcomponents().forEach(retype);
-  };
-  retype(raw);
-}
 
-function hydrates(prop: RawProperty): boolean {
-  try {
-    prop.getFirstValue();
-    return true;
-  } catch {
-    return false;
-  }
+/** Whether ical.js knows the value type `type` in a card of this version. */
+export function knowsType(raw: RawComponent, type: string): boolean {
+  return Object.hasOwn(codecsOf(raw), type);
 }
 
 /**
@@ -824,14 +915,14 @@ export function parseWithWrittenTypes(text: string): CardJCal {
   if ((strict && value === "3.0") || (opens4 && jCal[2].length === 0)) {
     const kept = metBare ? parseReadingBareAs(card, false).jCal : jCal;
     if (!isCard(kept)) throw new Error("not a vCard");
-    return flattenRepeatedParameters(keepJoinedOmitYearAsWritten(kept));
+    return flattenRepeatedParameters(holdBirthdaysAsStated(kept, strict && value === "3.0"));
   }
   const added = withVersion4(card, !opens4);
   const read = parseReadingBareAs(added.text, opens4 ? false : as21).jCal;
   if (!isCard(read)) throw new Error("not a vCard");
   dropNestedVersion4(read, added.nested);
   if (!opens4) read[1].shift();
-  return flattenRepeatedParameters(keepJoinedOmitYearAsWritten(read));
+  return flattenRepeatedParameters(holdBirthdaysAsStated(read, false));
 }
 
 /**
@@ -858,28 +949,65 @@ function flattenRepeatedParameters<T extends readonly unknown[]>(jCal: T): T {
 }
 
 /**
- * ical.js types a 3.0 `BDAY` by its value alone and drops its `VALUE`, so a
- * save of another field would cut `VALUE=DATE,X-APPLE-OMIT-YEAR=1604`, a
- * marker some cards join with a comma, down to `VALUE=DATE`. Hold such a
- * `BDAY` as ical.js holds it in a 4.0 card, typed by its whole `VALUE`, with
- * its value as written. See DECISIONS.md 078.
+ * In a card read with the 3.0 types (`vcard3`), nested cards included,
+ * ical.js types a `BDAY` by its value alone, as a date without `T` and a
+ * date-time with one, and drops its `VALUE`. A save of another field would
+ * then cut `VALUE=DATE,X-APPLE-OMIT-YEAR=1604`, a marker some cards join with
+ * a comma, down to `VALUE=DATE`, and add `VALUE=DATE` to `BDAY:Mai 1987`.
+ * Hold each such `BDAY` as its line states. See DECISIONS.md 078 and 086.
  */
-function keepJoinedOmitYearAsWritten<T extends readonly unknown[]>(jCal: T): T {
+function holdBirthdaysAsStated<T extends readonly unknown[]>(jCal: T, vcard3: boolean): T {
   const [, properties, components] = jCal;
   for (const property of Array.isArray(properties) ? properties : []) {
     const params: unknown = Array.isArray(property) ? property[1] : undefined;
     if (typeof params !== "object" || params === null) continue;
     const read = params as ReadParameters;
     const written = read[WRITTEN_VALUE];
-    if (!written) continue;
     delete read[WRITTEN_VALUE];
-    if (property[0] !== "bday") continue;
-    property.splice(2, Infinity, written.type.toLowerCase(), written.value);
+    if (vcard3 && property[0] === "bday") holdBirthdayAsStated(property, written);
   }
   for (const component of Array.isArray(components) ? components : []) {
-    if (Array.isArray(component)) keepJoinedOmitYearAsWritten(component);
+    if (Array.isArray(component)) holdBirthdaysAsStated(component, vcard3);
   }
   return jCal;
+}
+
+/**
+ * Retypes a `BDAY` that ical.js read with the 3.0 types, in its jCal, by the
+ * `VALUE` its line wrote, as ical.js holds it in a 4.0 card:
+ *
+ * - a `VALUE` that names no type ical.js knows: typed by it, with the value
+ *   as written;
+ * - `time`: typed by it, so the save writes the time in ical.js's form;
+ * - a value that is no date (ADR 064): typed as the line states, by the
+ *   default type when it states none, so the save writes no `VALUE`, and as
+ *   text under any other type ical.js knows.
+ *
+ * A date under `date`, `date-time`, another known type or no `VALUE` stays
+ * typed by its value (ADR 012).
+ */
+function holdBirthdayAsStated(property: unknown[], written: WrittenValue | undefined): void {
+  const codecs = ICAL.design.vcard3.value as Record<string, DateCodec | undefined>;
+  const noDate = (type: string, value: string) => codecs[type]?.[READS_AS_DATE]?.(value) === false;
+  // A `VALUE` that needs quotes is one ical.js would write without them.
+  const stated =
+    written && WRITABLE_TYPE.test(written.type) ? written.type.toLowerCase() : undefined;
+  if (written && stated !== undefined && !Object.hasOwn(codecs, stated)) {
+    property.splice(2, Infinity, stated, written.value);
+    return;
+  }
+  if (written && stated === "time") {
+    property.splice(2, Infinity, stated, codecs.time?.fromICAL(written.value) ?? written.value);
+    return;
+  }
+  const [, , type, value] = property as [string, unknown, string, unknown];
+  if (typeof value !== "string" || !noDate(type, value)) return;
+  const meant = stated ?? "date-time";
+  if (meant === "date" || meant === "date-time") {
+    if (noDate(meant, value)) property[2] = meant;
+  } else {
+    property.splice(2, Infinity, "text", ICAL.design.vcard.value.text.fromICAL(value, ";"));
+  }
 }
 
 type CardJCal = [name: "vcard", properties: unknown[], components: unknown[]];

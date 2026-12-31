@@ -61,10 +61,10 @@ describe.each(["3.0", "4.0"])("%s birthday in free text", (version) => {
     const contact = card(version, [`BDAY:${value}`]);
     expect(contact.fields.bday?.source).toBe(value);
     const first = saved(version, [`BDAY:${value}`]);
-    expect(first).toContain(`\r\nBDAY;VALUE=TEXT:${value}\r\n`);
+    expect(first).toContain(`\r\nBDAY:${value}\r\n`);
     const again = parse(first);
     again.fields.org = "edited";
-    expect(serialise(again)).toContain(`\r\nBDAY;VALUE=TEXT:${value}\r\n`);
+    expect(serialise(again)).toContain(`\r\nBDAY:${value}\r\n`);
   });
 
   // ical.js reads only the year of these as a date.
@@ -75,16 +75,14 @@ describe.each(["3.0", "4.0"])("%s birthday in free text", (version) => {
       year: null,
     });
     const first = saved(version, [`BDAY:${value}`]);
-    expect(first).toContain(`\r\nBDAY;VALUE=TEXT:${value}\r\n`);
+    expect(first).toContain(`\r\nBDAY:${value}\r\n`);
     const again = parse(first);
     again.fields.org = "edited";
-    expect(serialise(again)).toContain(`\r\nBDAY;VALUE=TEXT:${value}\r\n`);
+    expect(serialise(again)).toContain(`\r\nBDAY:${value}\r\n`);
   });
 
   it("keeps a list of dates as one text", () => {
-    expect(saved(version, ["BDAY:19870412,19880513"])).toContain(
-      "\r\nBDAY;VALUE=TEXT:19870412\\,19880513\r\n",
-    );
+    expect(saved(version, ["BDAY:19870412,19880513"])).toContain("\r\nBDAY:19870412,19880513\r\n");
   });
 
   it("keeps a bare T after a date, on a save and on an edit of the date", () => {
@@ -104,17 +102,17 @@ describe.each(["3.0", "4.0"])("%s birthday in free text", (version) => {
       year: null,
     });
     const first = saved(version, ["BDAY:19870412T"]);
-    expect(first).toContain("\r\nBDAY;VALUE=TEXT:19870412T\r\n");
+    expect(first).toContain("\r\nBDAY:19870412T\r\n");
     const again = parse(first);
     again.fields.org = "edited";
-    expect(serialise(again)).toContain("\r\nBDAY;VALUE=TEXT:19870412T\r\n");
+    expect(serialise(again)).toContain("\r\nBDAY:19870412T\r\n");
   });
 
   it("shows a date-time with a decimal comma as written", () => {
     const contact = card(version, ["BDAY:1987-04-12T10:22:00,5Z"]);
     expect(contact.fields.bday?.source).toBe("1987-04-12T10:22:00,5Z");
     expect(saved(version, ["BDAY:1987-04-12T10:22:00,5Z"])).toContain(
-      "\r\nBDAY;VALUE=TEXT:1987-04-12T10:22:00\\,5Z\r\n",
+      "\r\nBDAY:1987-04-12T10:22:00,5Z\r\n",
     );
   });
 
@@ -240,7 +238,7 @@ describe("4.0 birthday typed timestamp", () => {
     (value) => {
       const line = `BDAY;VALUE=timestamp:${value}`;
       expect(card("4.0", [line]).fields.bday?.source).toBe(value);
-      expect(saved("4.0", [line])).toContain(`\r\nBDAY;VALUE=TEXT:${value}\r\n`);
+      expect(saved("4.0", [line])).toContain(`\r\nBDAY;VALUE=TIMESTAMP:${value}\r\n`);
     },
   );
 });

@@ -23,7 +23,7 @@ import {
   unescapeText,
   valueText,
 } from "./fields";
-import { dateIn } from "./ical-workarounds";
+import { dateIn, holdsNoDate, knowsType } from "./ical-workarounds";
 import { componentOf, type RawComponent, type RawProperty } from "./raw";
 
 /** @internal Read ORG first component from a raw component. */
@@ -95,14 +95,12 @@ export function readBirthday(raw: RawComponent): Birthday | null {
   const valueType = jcal[2] || undefined;
   const joined = commaJoinedOmitYear(valueType, source);
   if (joined) return { source, valueType, ...joined };
-  let value: unknown;
-  try {
-    value = prop.getFirstValue();
-  } catch {
-    // ical.js retyped a free-text value as a date and cannot hydrate it.
-    return { source, valueType: "text", year: null, month: null, day: null };
-  }
-  if (value !== null && typeof value === "object") {
+  const noDate = { year: null, month: null, day: null };
+  if (valueType === "text") return { source, valueType, ...noDate };
+  if (holdsNoDate(raw, prop)) return { source: unescapeText(source), valueType: "text", ...noDate };
+  const value = prop.getFirstValue();
+  // ical.js's date object, with a null for a part the value leaves out.
+  if (typeof value === "object" && value !== null && "year" in value) {
     const t = value as { year?: unknown; month?: unknown; day?: unknown };
     const parts = {
       year: typeof t.year === "number" ? t.year : null,
@@ -111,7 +109,12 @@ export function readBirthday(raw: RawComponent): Birthday | null {
     };
     return { source, valueType, ...parts, year: appleOmittedYear(raw, jcal[1], parts) };
   }
-  return { source, valueType, year: null, month: null, day: null };
+  if (valueType === undefined || knowsType(raw, valueType)) return { source, valueType, ...noDate };
+  // A `VALUE` that names no value type, such as `DATE,X-OTHER=1`: the date its
+  // value holds, or the value as written.
+  const date = isCommaJoinedOmitYear(valueType) ? undefined : dateIn(source);
+  if (!date) return { source: unescapeText(source), valueType: "text", ...noDate };
+  return { ...date, valueType, year: appleOmittedYear(raw, jcal[1], date) };
 }
 
 /** Apple's built-in label for the date `ANNIVERSARY` holds. */

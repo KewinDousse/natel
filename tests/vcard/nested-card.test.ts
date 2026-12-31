@@ -107,21 +107,16 @@ describe.each([
 });
 
 describe("a 3.0 card that holds a nested card", () => {
-  it("saves a nested birthday written in words as text, as it saves its own", () => {
+  it("keeps a nested birthday written in words as written, as it keeps its own", () => {
     const nested = linesOf(text(["FN:B", "BDAY:12 avril 1987"]));
     const saved = savedAfterEdit(text(["VERSION:3.0", "FN:A", "AGENT:", ...nested]));
-    expect(nestedLines(saved)).toEqual([
-      "BEGIN:VCARD",
-      "FN:B",
-      "BDAY;VALUE=TEXT:12 avril 1987",
-      "END:VCARD",
-    ]);
+    expect(nestedLines(saved)).toEqual(["BEGIN:VCARD", "FN:B", "BDAY:12 avril 1987", "END:VCARD"]);
   });
 
-  it("saves a birthday written in words in a nested component that is no card as text", () => {
+  it("keeps a birthday written in words in a nested component that is no card as written", () => {
     const nested = ["BEGIN:X", "BDAY:12 avril 1987", "END:X"];
     const saved = savedAfterEdit(text(["VERSION:3.0", "FN:A", ...nested]));
-    expect(saved).toContain("\r\nBDAY;VALUE=TEXT:12 avril 1987\r\n");
+    expect(saved).toContain("\r\nBDAY:12 avril 1987\r\n");
   });
 
   it("keeps the other properties in and after the nested card", () => {

@@ -38,11 +38,11 @@ describe.each([
     expect(saved).toContain("\r\nORG:Acme\r\n");
   });
 
-  it("shows a birthday written in words as text, not as the year of its digits", () => {
+  it("shows a birthday written in words as text, not as the year of its digits, and keeps its line", () => {
     const contact = parse(before + text([...version, "FN:A", "BDAY:12 avril 1987"]));
     expect(contact.fields.bday).toMatchObject({ source: "12 avril 1987", year: null });
     contact.fields.org = "Acme";
-    expect(unfold(serialise(contact))).toContain("\r\nBDAY;VALUE=TEXT:12 avril 1987\r\n");
+    expect(unfold(serialise(contact))).toContain("\r\nBDAY:12 avril 1987\r\n");
   });
 
   it("shows and keeps a note with an unescaped comma in full", () => {

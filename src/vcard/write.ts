@@ -20,7 +20,6 @@ import {
   APPLE_NO_YEAR,
   APPLE_OMIT_YEAR,
   dateValueTypeOf,
-  isCommaJoinedOmitYear,
   writesAppleYearless,
 } from "./apple-birthday";
 import {
@@ -32,6 +31,7 @@ import {
   N_KEYS,
   removeAppleLabel,
   setAppleLabel,
+  versionOf,
   writtenValue,
 } from "./fields";
 import { setParameter } from "./joined-types";
@@ -320,8 +320,11 @@ export function updateBdayProperty(raw: RawComponent, bday: EditableFields["bday
   const sourceDate = bday.source.replace(/T.*$/, "");
   const sourceTime = bday.source.slice(sourceDate.length);
   const heldType = (prop.toJSON() as [string, unknown, string])[2];
-  // The marker joined to VALUE with a comma (ADR 078) is no type to keep.
-  const keepsTime = bday.valueType !== "text" && !isCommaJoinedOmitYear(heldType);
+  // A VALUE that names no date type of the card's version, such as the marker
+  // joined to it with a comma (ADR 078), is no type to keep.
+  const dateTypes =
+    versionOf(raw) === "3.0" ? ["date", "date-time"] : ["date", "date-time", "date-and-or-time"];
+  const keepsTime = bday.valueType !== "text" && dateTypes.includes(heldType);
   if (keepsTime && sourceTime.length > 0 && sourceDate.length === dateStr.length) {
     prop.setValue(dateStr + sourceTime);
   } else {

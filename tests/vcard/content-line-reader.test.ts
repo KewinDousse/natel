@@ -281,14 +281,14 @@ describe("a bare parameter that ends the list", () => {
     const saved = savedAfterEdit(
       card(["VERSION:3.0", "FN:X", "PHOTO;ENCODING=b;PNG:iVBORw0KGgo="]),
     );
-    expect(saved).toContain("PHOTO;PNG;TYPE=;ENCODING=b:iVBORw0KGgo=");
+    expect(saved).toContain("\r\nPHOTO;ENCODING=b;PNG:iVBORw0KGgo=\r\n");
   });
 
   it("is never joined to VALUE, so a value with a comma is kept", () => {
     const tel = card(["VERSION:3.0", "FN:X", "TEL;VALUE=uri;HOME:tel:+1,2"]);
-    expect(savedAfterEdit(tel)).toContain("TEL;HOME;TYPE=;VALUE=URI:tel:+1,2");
+    expect(savedAfterEdit(tel)).toContain("\r\nTEL;VALUE=URI;HOME:tel:+1,2\r\n");
     const bday = savedAfterEdit(card(["VERSION:4.0", "FN:X", "BDAY;VALUE=text;X:circa 1800"]));
-    expect(bday).toContain("BDAY;X;TYPE=;VALUE=TEXT:circa 1800");
+    expect(bday).toContain("\r\nBDAY;VALUE=TEXT;X:circa 1800\r\n");
     expect(bday.match(/VALUE=/g)).toHaveLength(1);
   });
 
@@ -382,6 +382,6 @@ describe("a bare parameter in a card with VERSION 3.0 or 4.0", () => {
 
   it("opens a card whose list holds bare parameters only, and keeps them", () => {
     const contact = card(["VERSION:3.0", "FN:X", "TEL;CELL:1"]);
-    expect(savedAfterEdit(contact)).toContain("TEL;CELL;TYPE=:1");
+    expect(savedAfterEdit(contact)).toContain("\r\nTEL;CELL:1\r\n");
   });
 });

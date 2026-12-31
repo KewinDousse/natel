@@ -170,7 +170,8 @@ written back as a date (`VALUE=DATE:1950`) is accepted: it means the same.
 
 **Consequences.** Free-text birthdays show and survive a save of any other
 field; only typing date parts replaces them. vCard 4.0 is not affected.
-ADR 064 amends this for birthdays that are not dates ical.js reads.
+ADR 064 amends this for birthdays that are not dates ical.js reads. ADR 086
+amends this for the `VALUE` of such a birthday.
 
 ## 013 — "Écraser avec ma version" applies only the fields the user changed
 
@@ -1378,7 +1379,7 @@ read as written. iCalendar values stay as ical.js reads them.
 - An untouched value that ical.js does not read as a date survives a save
   unchanged, and “Details not shown” lists it as written.
 - Natel shows a free-text birthday as written and saves it with `VALUE=text`,
-  its commas escaped.
+  its commas escaped. ADR 086 amends this for the `VALUE` of such a birthday.
 - Natel writes a date ical.js understands as ical.js does, its date part in
   the basic form (`19870412`), and a 4.0 time too: an untouched `10:22`
   becomes `1022`.
@@ -1546,6 +1547,8 @@ One gap remains. ical.js holds every parameter but `TYPE` as one value, so
 Natel joins such a parameter's quoted list with commas: `X-P="q",r` or
 `PID="1.1",2.1`, two values under §5, is written `X-P="q,r"` or
 `PID="1.1,2.1"`, one value.
+
+ADR 086 amends this for a 3.0 or 4.0 line whose parameters all lack a value.
 
 ## 069 — The contact domain is plain data in `src/model/`
 
@@ -1785,7 +1788,8 @@ save: ADR 012 and 028 leave an unchanged birthday as it is.
 **Consequences.** The card stays malformed until the user edits its birthday,
 so other clients keep reading the year 1604. Natel shows a value that is not
 a full date, such as a date with a time, as written. In a 3.0 card, a save
-still drops any other parameter that a comma joins to `VALUE`.
+still drops any other parameter that a comma joins to `VALUE`. ADR 086 amends
+this for such a parameter.
 
 ## 079 — A card nested in another is read with the types of the card that holds it
 
@@ -1874,7 +1878,7 @@ offers no repair of a whole address book. The earlier workarounds keep their
 behaviour, which this rule does not always match: ADR 064 retypes a birthday
 as text, ADR 068 adds an empty `TYPE` beside a parameter without a value, and
 a 3.0 save drops another parameter that a comma joins to a birthday's `VALUE`
-(ADR 078).
+(ADR 078). ADR 086 amends these three behaviours.
 
 ## 082 — The form-only sign-in mode is named `carddav`
 
@@ -1974,3 +1978,42 @@ wrong guess shows a wrong number, as Switzerland did.
 each browser to see its numbers without their country code. Until then, a
 search with the country code misses a number stored without one, and the
 import's preview doesn't match the two.
+
+## 086 — A save of another field keeps a birthday's `VALUE` and a line's parameters without a value as written
+
+**Context.** ADR 081 has a new workaround write a malformed line back with
+the same value and the same parameters when another field is saved. Three
+earlier workarounds still changed such a line (#75):
+
+- a birthday that is no date, `BDAY:Mai 1987`, was saved with `VALUE=TEXT`
+  (ADR 012, 064);
+- in a 3.0 card, where ical.js types a birthday by its value and drops its
+  `VALUE`, `BDAY;VALUE=DATE,X-OTHER=1:1987-05-03` lost `X-OTHER` (ADR 078);
+- in a 3.0 or 4.0 card, `TEL;CELL:1`, whose parameter lacks a value, was
+  saved as `TEL;CELL;TYPE=:1` (ADR 068).
+
+**Decision.** Amending ADR 012, 064, 068 and 078, Natel's save of another
+field, in every vCard version and in a nested card:
+
+- writes a birthday that is no date ical.js reads, with no `VALUE` or one
+  that names a date or time type, with its value as written and no other
+  `VALUE`.
+- writes a birthday whose `VALUE` names no value type ical.js knows with that
+  `VALUE` and its value as written. Natel shows the date that value holds, or
+  the value as text.
+- writes a 3.0 or 4.0 line whose parameters without a value join no named
+  one, such as `TEL;CELL:1` or `PHOTO;ENCODING=b;PNG:`, without a `TYPE` the
+  line does not hold, those parameters last.
+
+Once the user edits such a birthday, Natel writes a date in the form of the
+card's version, without the `VALUE` it kept. Once the user picks a type on
+such a line, Natel writes it as a `TYPE` after those parameters.
+
+**Consequences.** A birthday in words stays without `VALUE=TEXT`, so a client
+that reads `BDAY` only as a date keeps failing on it until the user edits it.
+ical.js writes a `VALUE` and a parameter name in upper case, so
+`VALUE=date,x-other=Ab` is saved as `VALUE=DATE,X-OTHER=AB`, and it leaves
+out a `VALUE` that names the property's default type. In a 3.0 card, Natel's
+save still drops a birthday's `VALUE` that needs quotes, one holding `:`,
+`;`, `"` or a line break. A 3.0 birthday that is a date is still typed by
+its value: `BDAY:1987-05-03` is saved as `BDAY;VALUE=DATE:19870503`.

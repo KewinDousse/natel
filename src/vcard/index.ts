@@ -43,8 +43,9 @@ import {
   parseWithWrittenTypes,
   readContentLinesAsRfc6350,
   retypeEditedNumbersAndBooleans,
-  retypeTextBirthdays,
+  retypeUnreadableBirthdays,
   unescapeDataUriSemicolons,
+  writeBareParametersAlone,
 } from "./ical-workarounds";
 import { setParameter } from "./joined-types";
 import { readPhoto, readPhotoWritable, updatePhotoProperty } from "./photo";
@@ -85,6 +86,7 @@ ICAL.foldLength = 74;
 decodeEscapedSemicolons();
 keepUrisAsWritten();
 readContentLinesAsRfc6350();
+writeBareParametersAlone();
 keepTimestampsAsWritten();
 keepNonDatesAsWritten();
 keepNumbersAndBooleansAsWritten();
@@ -104,7 +106,7 @@ keepVcard3OffsetsAsWritten();
  */
 export function parse(text: string, href = "", etag = ""): Contact {
   const raw = new ICAL.Component(parseWithWrittenTypes(text));
-  retypeTextBirthdays(raw);
+  retypeUnreadableBirthdays(raw);
   unescapeDataUriSemicolons(raw);
   retypeEditedProperties(raw);
 
