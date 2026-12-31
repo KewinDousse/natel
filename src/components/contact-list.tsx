@@ -13,7 +13,7 @@ import { useHeightVar } from "@/hooks/use-height-var";
 import { useOpenRowInView } from "@/hooks/use-open-row-in-view";
 import { useI18n } from "@/i18n/react";
 import { bookGroups, contactsInGroup, type GroupChoice, NO_GROUP } from "@/lib/contact-groups";
-import { buildGroups, type SortBy } from "@/lib/contact-list";
+import { buildGroups, railLettersOf, type SortBy } from "@/lib/contact-list";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/model/contact";
 import { usePreferences } from "@/store/preferences";
@@ -91,11 +91,12 @@ export function ContactList({
         : contactsInGroup(contacts ?? [], groupCards, activeGroup),
     [contacts, groupCards, activeGroup],
   );
-  const phoneDefaultCountry = usePreferences((state) => state.phoneDefaultCountry);
+  const phoneCountry = usePreferences((state) => state.phoneCountry);
   const groups = useMemo(
-    () => buildGroups(listed, sortBy, query, phoneDefaultCountry),
-    [listed, sortBy, query, phoneDefaultCountry],
+    () => buildGroups(listed, sortBy, query, phoneCountry),
+    [listed, sortBy, query, phoneCountry],
   );
+  const letters = useMemo(() => railLettersOf(contacts ?? [], sortBy), [contacts, sortBy]);
   // A group gone from the book ends the filter, which doesn't come back with it.
   useEffect(() => {
     if (contacts !== undefined && groupFilter !== null && activeGroup === null) {
@@ -166,13 +167,31 @@ export function ContactList({
   const showEmptyBook = !searching && count === 0 && !showIncompleteBook;
   const showEmptyGroup = !searching && !showEmptyBook && listed.length === 0;
   const showNoResults = searching && shown === 0;
-  const rail = <AlphabetRail present={new Set(groups.map((g) => g.letter))} hidden={searching} />;
+  // Only a search with something to find in the other groups leads there.
+  const foundElsewhere =
+    showNoResults &&
+    activeGroup !== null &&
+    buildGroups(contacts ?? [], sortBy, query, phoneCountry).length > 0;
+  const noResultsInGroup =
+    activeGroup === NO_GROUP
+      ? t("results_0_no_group")
+      : t("results_0_in_group", { group: activeGroup ?? "" });
+  const rail = (
+    <AlphabetRail
+      letters={letters}
+      present={new Set(groups.map((g) => g.letter))}
+      hidden={searching}
+    />
+  );
 
   return (
     <ListShell warning={warning} busy={loading}>
       <ListToolbar>
         <p className="mr-auto text-muted-foreground" aria-live="polite">
-          <span className="tabular">{countLabel}</span>
+          <span className="tabular" aria-hidden={foundElsewhere || undefined}>
+            {countLabel}
+          </span>
+          {foundElsewhere && <span className="sr-only">{noResultsInGroup}</span>}
         </p>
         {!loading && bookGroupList.length > 0 && (
           <GroupFilter
@@ -195,6 +214,20 @@ export function ContactList({
         <EmptyBook onImport={onImport} />
       ) : showEmptyGroup ? (
         <StateBox title={t(activeGroup === NO_GROUP ? "group_none_empty" : "group_empty")} />
+      ) : foundElsewhere ? (
+        <StateBox title={noResultsInGroup}>
+          <button
+            type="button"
+            onClick={() => {
+              onGroupFilter(null);
+              // The button goes with the filter.
+              document.getElementById("list")?.focus({ preventScroll: true });
+            }}
+            className={buttonClass()}
+          >
+            {t("search_all_groups")}
+          </button>
+        </StateBox>
       ) : showNoResults ? (
         <StateBox title={t("results_0")} hint={t("empty_hint")} />
       ) : (
@@ -280,7 +313,7 @@ function IncompleteBookWarning({
           aria-label={t("book_incomplete")}
           className="mx-2 mt-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm"
         >
-          <p className="tabular flex gap-2 font-bold">
+          <p className="tabular flex gap-2 font-semibold">
             <AlertIcon className="mt-0.5 size-4 text-warning" />
             {t(count === 1 ? "book_skipped_1" : "book_skipped_n", { n: String(count) })}
           </p>
@@ -297,7 +330,7 @@ function IncompleteBookWarning({
             onClick={() => {
               if (!retrying) onRetry();
             }}
-            className={buttonClass({ variant: "outline", size: "sm" }, "mt-2")}
+            className={buttonClass({ variant: "secondary", size: "sm" }, "mt-2")}
           >
             <RefreshIcon />
             {t(retrying ? "syncing" : "retry")}
@@ -337,6 +370,6 @@ function ListShell({
 
 /** The sort toggle's pills: small to look at, a full row high to tap. */
 const SORT_PILL = cn(
-  "relative rounded-full px-2 py-0.5 font-bold text-muted-foreground transition-colors after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] aria-pressed:bg-secondary aria-pressed:text-foreground",
+  "relative rounded-full px-2 py-0.5 font-medium text-muted-foreground transition-colors after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] aria-pressed:bg-secondary aria-pressed:text-foreground",
   FOCUS_RING,
 );

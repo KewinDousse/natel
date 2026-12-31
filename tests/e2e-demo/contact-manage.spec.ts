@@ -11,7 +11,7 @@ async function openLux(page: Page) {
   return visible(page, "Manage");
 }
 
-test("puts Edit and Manage side by side as outline pills, Call staying the only ink pill", async ({
+test("puts Edit and a three-dot Manage side by side in grey, Call staying the only ink pill", async ({
   page,
 }) => {
   const manage = await openLux(page);
@@ -23,6 +23,8 @@ test("puts Edit and Manage side by side as outline pills, Call staying the only 
   expect(Math.abs(editBox.y - manageBox.y)).toBeLessThan(2);
   expect(manageBox.x).toBeGreaterThan(editBox.x + editBox.width);
   expect(manageBox.x + manageBox.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  await expect(manage).toHaveText("");
+  expect(manageBox.width).toBe(manageBox.height);
 
   const fill = (name: string | RegExp, role: "button" | "link" = "button") =>
     page
@@ -106,7 +108,7 @@ test("moves and deletes from the menu, the dialogs giving the focus back to it",
 
   await manage.click();
   await page.getByRole("menuitem", { name: "Move to another address book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Move this contact?" });
+  const dialog = page.getByRole("dialog", { name: "Move Luxanna Crownguard?" });
   await dialog.getByRole("radio").first().check();
   await dialog.getByRole("button", { name: "Move" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Moved to/ })).toBeVisible();
@@ -130,4 +132,15 @@ test("offers neither Manage, move nor delete in the form or on a new contact", a
   await page.goto("./contacts/runeterra/new");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Manage" })).toHaveCount(0);
+});
+
+test("puts a dialog's main action on the right, on top on a phone", async ({ page, isMobile }) => {
+  await (await openLux(page)).click();
+  await page.getByRole("menuitem", { name: "Move to another address book" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move Luxanna Crownguard?" });
+  const cancel = await dialog.getByRole("button", { name: "Cancel" }).boundingBox();
+  const move = await dialog.getByRole("button", { name: "Move" }).boundingBox();
+  if (!cancel || !move) throw new Error("Missing button bounds");
+  if (isMobile) expect(move.y + move.height).toBeLessThanOrEqual(cancel.y);
+  else expect(cancel.x + cancel.width).toBeLessThanOrEqual(move.x);
 });

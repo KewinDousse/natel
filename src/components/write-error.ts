@@ -19,6 +19,10 @@ const TRANSPORT_ERROR_KEYS: Record<"NETWORK" | "TIMEOUT", Record<Write, Translat
   },
 };
 
+export function isExpired(err: unknown): boolean {
+  return err instanceof DavError && err.code === "AUTH";
+}
+
 /** Message for a failed PUT or DELETE other than a 412, which each caller handles. */
 export function writeErrorText(
   err: unknown,
@@ -29,7 +33,7 @@ export function writeErrorText(
   if (err instanceof DavError && (err.code === "NETWORK" || err.code === "TIMEOUT")) {
     return t(TRANSPORT_ERROR_KEYS[err.code][write]);
   }
-  if (err instanceof DavError && err.code === "AUTH") return t("err_save_auth");
+  if (isExpired(err)) return t("err_save_auth");
   if (err instanceof DavError && (err.code === "TOO_LARGE" || err.code === "MAYBE_TOO_LARGE")) {
     const key = err.code === "TOO_LARGE" ? "err_save_too_large" : "err_save_maybe_too_large";
     return t(key, { size: formatMegabytes(err.bytes ?? 0, locale) });

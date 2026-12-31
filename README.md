@@ -1,13 +1,13 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/readme/banner-dark-en.png">
-    <img alt="Natel: the contact editor your CardDAV server is missing." src="docs/brand/readme/banner-light-en.png">
+    <img alt="Natel: edit your self-hosted contacts from any browser." src="docs/brand/readme/banner-light-en.png">
   </picture>
 </h1>
 
-**Edit the contacts on your CardDAV server from any browser.** Your server
-already keeps them in sync across your phones and computers; Natel gives you
-a place to search, fix and organise them. One small container, contacts only.
+Natel is a web app you host yourself to manage the contacts on your CardDAV
+server. Search, edit and group them. Your phone gets the changes the next time
+it syncs. One small container, contacts only.
 
 ### [▶ Try the demo](https://demo.natel.app/contacts)
 
@@ -50,12 +50,15 @@ Manager examples. Natel also [runs without Docker](docs/bare-metal.md).
 
 ## Gentle with your contacts
 
-- **Nothing you don't edit is lost.** Fields Natel doesn't show are kept;
-  tests check this on every change.
-- **No silent overwrite.** If someone changed a contact on another device in
-  the meantime, Natel tells you instead of saving over it.
-- **Your password never touches a disk.** It stays in memory until the
-  [session](docs/user-guide.md#sign-in-and-sign-out) ends.
+- **Keeps the details it doesn't show.** Other apps can add their own fields to
+  a contact. Natel leaves them in place when you save. Automated tests check
+  this.
+- **Warns you about conflicting edits.** If a contact changed on your phone
+  while you were editing it, Natel shows you the differences and you choose
+  what to keep.
+- **Doesn't save the password you type.** Natel's server keeps it in memory
+  while you're [signed in](docs/user-guide.md#sign-in-and-sign-out), 7 days at
+  most. Natel never stores it in your browser.
 
 > [!WARNING]
 > Natel is beta software. Before your first edit, export each address book

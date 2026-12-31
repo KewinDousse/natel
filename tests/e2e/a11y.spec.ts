@@ -114,6 +114,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("menuitemradio", { name: /Science/ }).click();
       await expect(page.getByText("1 contact in Science")).toBeVisible();
       await expectNoViolations(page, "list filtered on a group");
+      await page.getByRole("searchbox", { name: "Search contacts" }).fill("hopper");
+      await expect(page.getByRole("button", { name: "Search in all groups" })).toBeVisible();
+      await expectNoViolations(page, "search found in other groups");
+      await page.getByRole("searchbox", { name: "Search contacts" }).fill("");
       await page.getByRole("button", { name: "Show all groups" }).click();
       await openBookMenu(page);
       await expectNoViolations(page, "book menu");
@@ -145,7 +149,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "manage menu");
 
       await page.getByRole("menuitem", { name: "Move to another address book" }).click();
-      await expect(page.getByRole("dialog", { name: "Move this contact?" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Move Ada Lovelace?" })).toBeVisible();
       await expectNoViolations(page, "move dialog");
       await page.keyboard.press("Escape");
 

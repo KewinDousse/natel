@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PASSWORD, SERVER, USER } from "./env";
 import { signIn } from "./session";
 
-// These headers come from the image's Caddyfile, which only the CI image job
+// These headers come from the image's natel.caddy, which only the CI image job
 // puts in front of the suite.
 test.skip(process.env.E2E_EXTERNAL_APP !== "1", "served by the image's Caddy only");
 test.skip(({ isMobile }) => isMobile, "headers don't depend on the viewport");

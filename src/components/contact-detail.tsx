@@ -16,26 +16,28 @@ import { Key } from "./keyboard-shortcuts";
 type ContactDetailPaneProps = {
   /** True when a contact, a new contact or the settings are open. */
   hasContact: boolean;
+  /** False when the book has no contact to select. */
+  canSelect: boolean;
   children: ReactNode;
 };
 
-export function ContactDetailPane({ hasContact, children }: ContactDetailPaneProps) {
+export function ContactDetailPane({ hasContact, canSelect, children }: ContactDetailPaneProps) {
   return (
     <aside
-      className={cn("lg:min-h-0 lg:overflow-y-auto lg:bg-muted", !hasContact && "max-lg:hidden")}
+      className={cn("lg:min-h-0 lg:overflow-y-auto lg:bg-pane", !hasContact && "max-lg:hidden")}
     >
       {hasContact ? (
         children
       ) : (
         <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:h-full lg:px-10 lg:pt-10 xl:px-14">
-          <EmptyDetail />
+          <EmptyDetail canSelect={canSelect} />
         </div>
       )}
     </aside>
   );
 }
 
-function EmptyDetail() {
+function EmptyDetail({ canSelect }: { canSelect: boolean }) {
   const { t } = useI18n();
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 pb-[10vh] text-center lg:h-full">
@@ -46,19 +48,23 @@ function EmptyDetail() {
       >
         Natel
       </p>
-      <p className="text-sm text-muted-foreground">{t("select_contact")}</p>
-      {/* Keys only help where there is a keyboard: the pane shows from lg. */}
-      <p className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <Key>N</Key>
-          {t("hint_new_contact")}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span className="inline-flex items-center gap-1.5">
-          <Key>?</Key>
-          {t("hint_shortcuts")}
-        </span>
-      </p>
+      {canSelect && (
+        <>
+          <p className="text-sm text-muted-foreground">{t("select_contact")}</p>
+          {/* Keys only help where there is a keyboard: the pane shows from lg. */}
+          <p className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Key>N</Key>
+              {t("hint_new_contact")}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Key>?</Key>
+              {t("hint_shortcuts")}
+            </span>
+          </p>
+        </>
+      )}
     </div>
   );
 }

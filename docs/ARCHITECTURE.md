@@ -1,10 +1,10 @@
 # Architecture
 
 How the parts fit together, and where code goes. The details live next to
-what they describe: the `Caddyfile` comments each proxy rule and header,
-the `Dockerfile` each build stage, `.github/workflows/ci.yml` each job,
-`vite.config.ts` the demo build and the build revision. Why it is built
-this way is in [DECISIONS.md](DECISIONS.md).
+what they describe: `natel.caddy` comments each proxy rule and header,
+the `Caddyfile` each global option, the `Dockerfile` each build stage,
+`.github/workflows/ci.yml` each job, `vite.config.ts` the demo build and the
+build revision. Why it is built this way is in [DECISIONS.md](DECISIONS.md).
 
 ## Runtime
 
@@ -28,14 +28,14 @@ Browser ──HTTPS──▶ Caddy (single container)
 - The proxy rewrites no bodies: `src/dav/` maps hrefs between the server's
   URL space and `/dav`, and does discovery itself (ADR 015).
 - In development, and in the e2e suite outside the image, Vite stands in
-  for both: `vite.config.ts` says which of the Caddyfile's proxy rules and
+  for both: `vite.config.ts` says which of `natel.caddy`'s proxy rules and
   headers it repeats, and `session/dev-session.ts` mirrors the session
   contract.
 
-Configuration is environment variables only, read as they are by the
-Caddyfile and `natel-session`: [deployment.md](deployment.md#configuration)
-lists them, and [bare-metal.md](bare-metal.md#configure) what changes
-without Docker.
+Configuration is environment variables only, read as they are by Caddy's
+configuration and `natel-session`:
+[deployment.md](deployment.md#configuration) lists them, and
+[bare-metal.md](bare-metal.md#configure) what changes without Docker.
 
 ## Build
 
@@ -109,8 +109,9 @@ src/
                  (reading) and contact-editor.tsx (form). contacts-screen.tsx
                  composes the directory screen
     ui/          the shared controls: button.ts, icons.tsx, dialog.tsx,
-                 toast.tsx, native-select.tsx. A shadcn component, when one
-                 is needed, goes here too, added with
+                 toast.tsx, native-select.tsx, field.tsx (label, error line),
+                 error-notice.tsx. A shadcn component, when one is needed,
+                 goes here too, added with
                  `pnpm dlx shadcn@latest add` (the CLI is not a dependency)
   hooks/         UI orchestration: navigation, keyboard shortcuts, contact
                  group edits, book import/export, sign-out and photo choice

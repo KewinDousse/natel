@@ -33,8 +33,8 @@ import { formatBirthday } from "@/lib/format-birthday";
 import type { Contact, Photo } from "@/model/contact";
 import { kindText } from "./contact-fields";
 import { buttonClass } from "./ui/button";
-import { Dialog, DialogTitle } from "./ui/dialog";
-import { CheckIcon, SpinnerIcon, XIcon } from "./ui/icons";
+import { Dialog, DialogActions, DialogTitle } from "./ui/dialog";
+import { CheckIcon, SpinnerIcon } from "./ui/icons";
 
 const OUTCOMES: ConflictOutcome[] = ["merge", "mine", "theirs"];
 
@@ -125,20 +125,9 @@ export function ConflictDialog({
       onDismiss={saving ? undefined : onBack}
       busy={saving}
       onKeyDown={keepFocus}
-      className="relative sm:max-w-lg"
+      className="sm:max-w-lg"
     >
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={saving}
-        aria-label={t("close")}
-        className={buttonClass({ variant: "ghost", size: "icon-sm" }, "absolute top-4 right-4")}
-      >
-        <XIcon />
-      </button>
-      <div className="pr-10">
-        <DialogTitle id={titleId}>{t("conflict_dialog_title")}</DialogTitle>
-      </div>
+      <DialogTitle id={titleId}>{t("conflict_dialog_title")}</DialogTitle>
       <fieldset className="mt-4 grid min-w-0 gap-2 border-0 p-0" disabled={saving}>
         <legend id={legendId} className="mb-2 text-sm text-muted-foreground">
           {t("conflict_legend")}
@@ -162,7 +151,7 @@ export function ConflictDialog({
                 onChange={() => setChosen(outcome)}
                 className="mt-[3px] size-[18px] accent-primary focus:outline-none"
               />
-              <span className="font-bold">{t(`conflict_${outcome}`)}</span>
+              <span className="font-semibold">{t(`conflict_${outcome}`)}</span>
               <span className="col-start-2 text-sm text-muted-foreground">
                 {offered ? t(`conflict_${outcome}_hint`) : refusal[outcome]}
               </span>
@@ -203,13 +192,12 @@ export function ConflictDialog({
         </div>
       )}
 
-      {/* The confirmation sits on top on phones, as drawn in DESIGN.md. */}
-      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <DialogActions>
         <button
           type="button"
           onClick={onBack}
           disabled={saving}
-          className={buttonClass({ variant: "ghost", size: "lg" }, "text-foreground")}
+          className={buttonClass({ variant: "secondary" })}
         >
           {t("conflict_back")}
         </button>
@@ -217,12 +205,12 @@ export function ConflictDialog({
           type="button"
           onClick={() => onConfirm(chosen)}
           disabled={saving}
-          className={buttonClass({ size: "lg" })}
+          className={buttonClass()}
         >
           {saving && <SpinnerIcon />}
           {t(`conflict_save_${chosen}`)}
         </button>
-      </div>
+      </DialogActions>
     </Dialog>
   );
 }
@@ -262,7 +250,7 @@ function ConflictValue({ side, lines, kept }: { side: string; lines: Line[]; kep
   return (
     <dd
       className={`flex min-w-0 gap-1 break-words ${
-        kept ? "font-bold text-foreground" : "pl-5 text-muted-foreground line-through"
+        kept ? "font-semibold text-foreground" : "pl-5 text-muted-foreground line-through"
       }`}
     >
       {kept && <CheckIcon className="mt-0.5 size-4 shrink-0" />}

@@ -1,6 +1,7 @@
 /**
  * Display preferences beside the language (ADR 019): the list's sort, the
- * theme, the map addresses open in (ADR 037) and the phone number format.
+ * theme, the map addresses open in (ADR 037), the phone number format and the
+ * country (ADR 085).
  * Stored in localStorage like the language, since they say nothing about the
  * account; credentials never go there (invariant 3).
  */
@@ -14,17 +15,12 @@ import { chooseTheme, storedTheme, type Theme } from "@/lib/theme";
 
 const SORTS = ["family", "given"] as const satisfies readonly SortBy[];
 
-export type LabelPosition = "auto" | "left" | "above";
-const LABEL_POSITIONS = ["left", "above"] as const;
-
 export type AvatarShape = "round" | "square";
 const AVATAR_SHAPES = ["round", "square"] as const;
 
 const CARD_DATES = ["shown"] as const;
-const PHONE_FORMATS = ["raw", "local", "international"] as const satisfies readonly PhoneFormat[];
-const PHONE_COUNTRIES = getCountries();
-
-export { PHONE_COUNTRIES };
+const PHONE_FORMATS = ["international", "raw"] as const satisfies readonly PhoneFormat[];
+export const PHONE_COUNTRIES = getCountries();
 
 type PreferencesState = {
   avatarShape: AvatarShape;
@@ -32,12 +28,11 @@ type PreferencesState = {
   /** Whether a contact page shows when its card was created and modified. */
   showCardDates: boolean;
   setShowCardDates: (show: boolean) => void;
-  labelPosition: LabelPosition;
-  setLabelPosition: (position: LabelPosition) => void;
   phoneFormat: PhoneFormat;
   setPhoneFormat: (format: PhoneFormat) => void;
-  phoneDefaultCountry: CountryCode | null;
-  setPhoneDefaultCountry: (country: CountryCode | null) => void;
+  /** The country of numbers stored without a country code, or null when not set. */
+  phoneCountry: CountryCode | null;
+  setPhoneCountry: (country: CountryCode | null) => void;
   sortBy: SortBy;
   /** An explicit theme, or null for the system's. */
   theme: Theme | null;
@@ -59,20 +54,15 @@ export const usePreferences = create<PreferencesState>()((set) => ({
     storeChoice("cardDates", showCardDates ? "shown" : null);
     set({ showCardDates });
   },
-  labelPosition: storedChoice("labelPosition", LABEL_POSITIONS) ?? "auto",
-  setLabelPosition: (labelPosition) => {
-    storeChoice("labelPosition", labelPosition === "auto" ? null : labelPosition);
-    set({ labelPosition });
-  },
-  phoneFormat: storedChoice("phoneFormat", PHONE_FORMATS) ?? "raw",
+  phoneFormat: storedChoice("phoneFormat", PHONE_FORMATS) ?? "local",
   setPhoneFormat: (phoneFormat) => {
-    storeChoice("phoneFormat", phoneFormat === "raw" ? null : phoneFormat);
+    storeChoice("phoneFormat", phoneFormat === "local" ? null : phoneFormat);
     set({ phoneFormat });
   },
-  phoneDefaultCountry: storedChoice("phoneDefaultCountry", PHONE_COUNTRIES),
-  setPhoneDefaultCountry: (phoneDefaultCountry) => {
-    storeChoice("phoneDefaultCountry", phoneDefaultCountry);
-    set({ phoneDefaultCountry });
+  phoneCountry: storedChoice("phoneCountry", PHONE_COUNTRIES),
+  setPhoneCountry: (phoneCountry) => {
+    storeChoice("phoneCountry", phoneCountry);
+    set({ phoneCountry });
   },
   sortBy: storedChoice("sort", SORTS) ?? "given",
   theme: storedTheme(),

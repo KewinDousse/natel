@@ -4,16 +4,21 @@
  * moves.
  */
 
+import { Link } from "@tanstack/react-router";
 import type { Ref } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import { DavError, type GroupFailure } from "@/queries";
-import { Notice } from "./contact-notice";
 import { buttonClass } from "./ui/button";
+import { ErrorNotice } from "./ui/error-notice";
 import { SpinnerIcon } from "./ui/icons";
+import { isExpired } from "./write-error";
 
 /** The same column as the form, so the buttons line up with its right edge. */
 const COLUMN = "mx-auto w-full max-w-[44rem] px-5 sm:px-8 lg:px-10 xl:px-14";
+
+/** What stopped a save; an expired session comes with a way to sign in again. */
+export type SaveError = { kind: "error"; text: string } | { kind: "expired" };
 
 export function ContactEditBar({
   groupFailures,
@@ -29,7 +34,7 @@ export function ContactEditBar({
   onGroupOverwrite,
 }: {
   groupFailures: GroupFailure[];
-  saveError: string | null;
+  saveError: SaveError | null;
   /** Fields a save attempt found to correct, 0 when none. */
   invalidCount: number;
   saving: boolean;
@@ -45,6 +50,7 @@ export function ContactEditBar({
   const groupConflict = groupFailures.some(
     (f) => f.error instanceof DavError && f.error.code === "CONFLICT",
   );
+  const expired = saveError?.kind === "expired" || groupFailures.some((f) => isExpired(f.error));
 
   return (
     <div
@@ -53,8 +59,8 @@ export function ContactEditBar({
     >
       <div className={COLUMN}>
         {groupFailures.length > 0 && (
-          <Notice title={t("groups_not_saved")} className="mb-3">
-            <ul className="mt-1 text-sm text-destructive">
+          <ErrorNotice title={t("groups_not_saved")} className="mb-3">
+            <ul className="mt-1">
               {groupFailures
                 .filter(
                   (f, i, all) => all.findIndex((g) => g.name === f.name && g.kind === f.kind) === i,
@@ -79,22 +85,35 @@ export function ContactEditBar({
                   type="button"
                   onClick={onGroupOverwrite}
                   disabled={busy}
-                  className={buttonClass({ variant: "outline", size: "sm" })}
+                  className={buttonClass({ variant: "secondary", size: "sm" })}
                 >
                   {t("conflict_overwrite")}
                 </button>
               </div>
             )}
-          </Notice>
+          </ErrorNotice>
         )}
 
-        {saveError !== null && (
-          <div
-            role="alert"
-            className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2"
+        {expired && (
+          <ErrorNotice
+            className="mb-3"
+            // Another tab: this one keeps the form, and its next save follows the new session.
+            action={
+              <Link
+                to="/login"
+                target="_blank"
+                className={buttonClass({ variant: "secondary", size: "sm" })}
+              >
+                {t("sign_in_again")}
+              </Link>
+            }
           >
-            <p className="text-sm text-destructive">{saveError}</p>
-          </div>
+            {t("err_save_expired")}
+          </ErrorNotice>
+        )}
+
+        {saveError?.kind === "error" && (
+          <ErrorNotice className="mb-3">{saveError.text}</ErrorNotice>
         )}
 
         <div className="flex items-center gap-3">
@@ -109,7 +128,7 @@ export function ContactEditBar({
             onClick={onCancel}
             disabled={deleting}
             data-leaves-form
-            className={buttonClass({ variant: "outline" })}
+            className={buttonClass({ variant: "secondary" })}
           >
             {t("cancel")}
           </button>
@@ -140,6 +159,6 @@ function groupErrorKey(err: unknown): TranslationKey {
   if (err instanceof DavError && err.code === "CONFLICT") return "group_err_conflict";
   if (err instanceof DavError && err.code === "NETWORK") return "group_err_network";
   if (err instanceof DavError && err.code === "TIMEOUT") return "group_err_timeout";
-  if (err instanceof DavError && err.code === "AUTH") return "group_err_auth";
+  if (isExpired(err)) return "group_err_auth";
   return "group_err_refused";
 }

@@ -18,16 +18,32 @@ A password manager can fill the sign-in form for you.
 ## Find a contact
 
 Choose an address book from the menu next to Natel's name. Search matches
-names, phone numbers, email addresses and organisations. Use the A–Z index
+names, phone numbers, email addresses and organisations. When the list's row
+doesn't show what matched, it appears under the name. Use the A–Z index
 when no search is active; on a touch screen, slide along it to browse.
 A group filter appears when the book contains groups.
 On a contact's page, choose an address to look it up on a map: by
 default Apple Maps on Apple devices, your maps app on Android, and
 OpenStreetMap elsewhere. Settings also let you choose the map, the
-language, theme, which name comes first, and how phone numbers show:
-as stored, in their country's local format, or in international format.
-A default country is used only for numbers written without a country code;
-without one they stay as stored.
+language, theme and which name comes first.
+
+## Phone numbers
+
+In **Settings → Contact details**, choose the **Default country for phone
+numbers** to tell Natel where numbers written without a country code, such as
+06 12 34 56 78, are from. Until you do, they show as stored, and searching for
+one with its country code doesn't find it. The import's preview uses the
+country too, to recognise a contact you may already have.
+
+**Phone format** then chooses how the numbers Natel recognises show:
+
+- **Local**: without the country code for numbers from that country, or from
+  one that shares its code, and with it for all others.
+- **International**: with the country code.
+- **As stored**: exactly as stored in the contact.
+
+Your contacts don't change: calling, copying and editing use the number as
+stored. Both choices are remembered in this browser.
 
 ## Contact image shape
 
@@ -55,8 +71,8 @@ A contact can have several addresses. Each one can take an extended line
 "Chalet", saved the way Apple Contacts and DAVx⁵ save theirs.
 
 Use **New contact** to create a card in the selected book. On a contact,
-**Manage** opens a menu. **Move to another address book** moves the card
-between existing books. **Delete contact** removes it from the server and
+the three dots (**Manage**) open a menu. **Move to another address book** moves
+the card between existing books. **Delete contact** removes it from the server and
 therefore from your other synced devices. Export a backup before a large
 reorganisation.
 
@@ -82,7 +98,7 @@ Use the groups section in edit mode to add or remove a membership. Natel
 reads group cards and per-contact categories, and a group that already
 exists in only one of them keeps it. A new group follows the book's format; when
 the book doesn't show it clearly, Natel asks once and keeps the answer for
-that book in this browser. **Settings → Address books** shows or changes
+that book in this browser. **Settings → Group format** shows or changes
 each book's format: a change applies to the groups a contact joins
 afterwards, and converts nothing. Pick the format of the other apps you use
 with the book; see [compatibility](compatibility.md#groups). If you use
@@ -93,7 +109,7 @@ edit on the phone.
 
 Open the address-book menu and choose **Export** to download the whole
 selected book as a `.vcf` file. To download a single contact, open it and
-choose **Manage**, then **Export**. Exports can contain personal data; store
+choose **Export** in the three-dot menu. Exports can contain personal data; store
 them somewhere private. Natel reports an incomplete fetch rather than producing
 an incomplete export.
 

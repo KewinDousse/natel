@@ -62,11 +62,6 @@ describe("grouped X-ABLABEL", () => {
 
   it.each([
     [
-      { type: "SET_TEL_TYPE", index: 0, value: "cell" },
-      "ITEM1",
-      "TEL;TYPE=CELL,VOICE;X-KEEP=yes:111",
-    ],
-    [
       { type: "SET_EMAIL_TYPE", index: 0, value: "work" },
       "ITEM2",
       "EMAIL;TYPE=WORK,INTERNET:ada@example.com",
@@ -188,18 +183,26 @@ describe("grouped X-ABLABEL", () => {
     expect(draft.adr[0]?.customLabel).toBe("");
   });
 
+  it("leaves a phone's group, label included, to the property that shares it", () => {
+    const out = edit([{ type: "SET_TEL_TYPE", index: 0, value: "cell" }]);
+    expect(out).toContain("\r\nITEM7.TEL;TYPE=CELL,VOICE;X-KEEP=yes:111\r\n");
+    expect(out).toContain("\r\nITEM1.X-ABLABEL:Chalet\r\n");
+    expect(out).toContain("\r\nITEM1.X-KEEP:untouched\r\n");
+  });
+
   it("drops the right label when another phone row is removed", () => {
-    const contact = parse(CARD.replace("item1.TEL", "TEL:000\r\nitem1.TEL"));
+    const contact = parse(
+      CARD.replace("item1.TEL", "TEL:000\r\nitem1.TEL").replace("item1.X-KEEP", "X-KEEP"),
+    );
     let draft = buildDraft(contact);
     draft = draftReducer(draft, { type: "REMOVE_TEL", index: 0 });
     draft = draftReducer(draft, { type: "SET_TEL_TYPE", index: 0, value: "work" });
     const out = serialise(applyDraft(contact, draft));
     expect(out).toContain("ITEM1.TEL;X-KEEP=yes;TYPE=WORK,VOICE:111");
     expect(out).not.toContain("ITEM1.X-ABLABEL");
-    expect(out).toContain("ITEM1.X-KEEP:untouched");
   });
 
-  it("refreshes cached labels of every field sharing an edited group", () => {
+  it("refreshes the cached label of the edited field, and keeps those sharing its group", () => {
     const contact = parse(
       CARD.replace("item2.EMAIL", "item1.EMAIL").replace("item3.ADR", "item1.ADR"),
     );
@@ -210,8 +213,8 @@ describe("grouped X-ABLABEL", () => {
     });
     serialise(applyDraft(contact, draft));
     expect(contact.fields.tel[0]?.label).toBeUndefined();
-    expect(contact.fields.email[0]?.label).toBeUndefined();
-    expect(contact.fields.adr[0]?.label).toBeUndefined();
+    expect(contact.fields.email[0]?.label).toBe("Chalet");
+    expect(contact.fields.adr[0]?.label).toBe("Chalet");
     expect(contact.fields.tel[0]?.dropLabel).toBeUndefined();
     expect(isDirty(dirtyDiff(contact, buildDraft(contact)))).toBe(false);
   });
@@ -234,5 +237,71 @@ describe("grouped X-ABLABEL", () => {
     expect(unshownLinesOf(contact.unshown, { datesShown: false }).join("\n")).toContain(
       "ITEM1.X-ABLABEL:Duplicate",
     );
+  });
+
+  it.each([
+    ["TEL;TYPE=CELL:111", { type: "SET_TEL_TYPE", index: 0, value: "work" }],
+    ["EMAIL;TYPE=HOME:a@example.com", { type: "SET_EMAIL_TYPE", index: 0, value: "work" }],
+    ["URL;TYPE=HOME:https://example.com", { type: "SET_URL_TYPE", value: "work" }],
+  ] as const)("keeps a label another property shares when %s changes type", (line, action) => {
+    const contact = parse(
+      [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "FN:Ada",
+        `item1.${line}`,
+        "item1.X-ABDATE:2015-06-20",
+        "item1.X-ABLABEL:Chalet",
+        "END:VCARD",
+      ].join("\r\n"),
+    );
+    applyDraft(contact, draftReducer(buildDraft(contact), action as DraftAction));
+    const saved = serialise(contact);
+    expect(saved).toContain("\r\nITEM1.X-ABDATE:2015-06-20\r\nITEM1.X-ABLABEL:Chalet\r\n");
+    expect(saved).toMatch(/\r\nITEM2\.(TEL|EMAIL|URL);TYPE=WORK:/);
+  });
+
+  it("drops a label two rows share once both change type", () => {
+    const contact = parse(
+      [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "FN:Ada",
+        "item1.TEL;TYPE=CELL:111",
+        "item1.EMAIL;TYPE=HOME:a@example.com",
+        "item1.X-ABLABEL:Chalet",
+        "END:VCARD",
+      ].join("\r\n"),
+    );
+    const draft = (
+      [
+        { type: "SET_TEL_TYPE", index: 0, value: "work" },
+        { type: "SET_EMAIL_TYPE", index: 0, value: "work" },
+      ] as DraftAction[]
+    ).reduce(draftReducer, buildDraft(contact));
+    applyDraft(contact, draft);
+    expect(serialise(contact)).not.toContain("X-ABLABEL");
+  });
+
+  it("drops a phone's label when the website sharing it is cleared in the same edit", () => {
+    const contact = parse(
+      [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "FN:Ada",
+        "item1.TEL;TYPE=CELL:111",
+        "item1.URL:https://example.com",
+        "item1.X-ABLABEL:Chalet",
+        "END:VCARD",
+      ].join("\r\n"),
+    );
+    const draft = (
+      [
+        { type: "SET_TEL_TYPE", index: 0, value: "work" },
+        { type: "SET_URL", value: "" },
+      ] as DraftAction[]
+    ).reduce(draftReducer, buildDraft(contact));
+    applyDraft(contact, draft);
+    expect(serialise(contact)).not.toContain("X-ABLABEL");
   });
 });

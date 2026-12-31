@@ -1,29 +1,24 @@
 /**
  * Pure contact-list logic: folding, grouping, sorting, search matching,
  * highlighting, and route-id mapping. No React, no I/O — fully unit-tested.
- *
- * Initials outside A–Z share a "#" group at the end of the list and rail.
  */
 
 import type { CountryCode } from "libphonenumber-js";
 import { phoneDisplays } from "@/lib/format-phone";
 import { fnv1a } from "@/lib/hash";
+import { indexLetterOf, indexLetters, nameOrder, OTHER_GROUP } from "@/lib/index-letters";
 import { type Contact, type ContactField, typeValuesOf } from "@/model/contact";
 
 export type SortBy = "family" | "given";
 
-export type TrailingValue = { kind: "tel" | "email" | "org"; value: string };
+/** A value of the card a row can show besides the name. */
+export type RowValue = { kind: "tel" | "email" | "org"; value: string };
 
 export type ContactGroup = { letter: string; contacts: Contact[] };
 
 export type HighlightSegment = { text: string; hit: boolean };
 
 export type SearchTarget = { folded: string; digits: string };
-
-export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-/** Group letter for contacts outside A–Z (digits, symbols, empty sort key). */
-export const OTHER_GROUP = "#";
 
 // ---------------------------------------------------------------------------
 // Normalisation
@@ -41,12 +36,6 @@ export function fold(s: string): string {
     .replaceAll("ł", "l")
     .replaceAll("ø", "o")
     .replaceAll("đ", "d");
-}
-
-/** First letter of the folded sort key for grouping: "A"…"Z" or "#". */
-export function groupLetterOf(key: string): string {
-  const first = fold(key).charAt(0).toUpperCase();
-  return first.length > 0 && ALPHABET.includes(first) ? first : OTHER_GROUP;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,36 +112,42 @@ export function railTarget(
   );
 }
 
-/** The A–Z rail's letters, top to bottom. */
-export const RAIL_LETTERS: readonly string[] = [...ALPHABET, OTHER_GROUP];
+/** The A–Z rail's letters, top to bottom, for the whole book, so a group filter only greys some. */
+export function railLettersOf(contacts: Contact[], sortBy: SortBy, lang?: string): string[] {
+  return indexLetters(
+    contacts.map((contact) => indexLetterOf(sortKeyOf(contact, sortBy), lang)),
+    lang,
+  );
+}
 
 /** Height in px of a rail slot whose letter, at three quarters of it, stays at 11px. */
 export const RAIL_SLOT_MIN = 15;
 
 /**
- * What the A–Z rail shows in `height` px: every letter when they all fit a
- * slot of `RAIL_SLOT_MIN`, else letters alternating with dots (`null`), from A
- * to #, the letters spread evenly over the alphabet, as iOS collapses its index.
+ * What the A–Z rail shows of `letters` in `height` px: all of them when they
+ * fit a slot of `RAIL_SLOT_MIN`, else letters alternating with dots (`null`),
+ * from the first to the last, spread evenly, as iOS collapses its index.
  */
-export function railSlots(height: number): (string | null)[] {
+export function railSlots(letters: readonly string[], height: number): (string | null)[] {
   const fit = Math.floor(height / RAIL_SLOT_MIN);
-  if (fit >= RAIL_LETTERS.length) return [...RAIL_LETTERS];
+  if (fit >= letters.length) return [...letters];
   // An odd count, so the sequence starts and ends on a letter.
   const count = fit % 2 === 1 ? fit : fit - 1;
   if (count < 3) return [];
-  const letters = (count + 1) / 2;
-  const last = RAIL_LETTERS.length - 1;
+  const kept = (count + 1) / 2;
+  const last = letters.length - 1;
   return Array.from({ length: count }, (_, slot) =>
-    slot % 2 === 1 ? null : (RAIL_LETTERS[Math.round(((slot / 2) * last) / (letters - 1))] ?? null),
+    slot % 2 === 1 ? null : (letters[Math.round(((slot / 2) * last) / (kept - 1))] ?? null),
   );
 }
 
 /**
- * The index in `RAIL_LETTERS` of the letter at `fraction` (0 at the top, 1 at
+ * The index in `letters` of the letter at `fraction` (0 at the top, 1 at
  * the bottom) of a rail showing `slots`: a letter's slot gives that letter, and
  * a dot's slot spreads the letters it stands for, so a finger reaches them all.
  */
 export function railIndexAt(
+  letters: readonly string[],
   slots: readonly (string | null)[],
   fraction: number,
 ): number | undefined {
@@ -160,12 +155,24 @@ export function railIndexAt(
   const at = Math.min(Math.max(fraction, 0), 1) * slots.length;
   const slot = Math.min(slots.length - 1, Math.floor(at));
   const letter = slots[slot];
-  if (letter !== null && letter !== undefined) return RAIL_LETTERS.indexOf(letter);
-  const before = RAIL_LETTERS.indexOf(slots[slot - 1] ?? "");
-  const after = RAIL_LETTERS.indexOf(slots[slot + 1] ?? "");
+  if (letter !== null && letter !== undefined) return letters.indexOf(letter);
+  const before = letters.indexOf(slots[slot - 1] ?? "");
+  const after = letters.indexOf(slots[slot + 1] ?? "");
   const hidden = after - before - 1;
   if (before < 0 || hidden <= 0) return undefined;
   return before + 1 + Math.min(hidden - 1, Math.floor((at - slot) * hidden));
+}
+
+/** The slot showing `letter` among `slots`: its own, or the dot that stands for it; -1 without one. */
+export function railSlotOf(
+  letters: readonly string[],
+  slots: readonly (string | null)[],
+  letter: string,
+): number {
+  const index = letters.indexOf(letter);
+  if (index === -1) return -1;
+  const next = slots.findIndex((each) => each !== null && letters.indexOf(each) >= index);
+  return next === -1 || slots[next] === letter ? next : next - 1;
 }
 
 /**
@@ -186,18 +193,22 @@ export function orderedNameOf(
 
 /**
  * Trailing row value, per DESIGN.md priority: first TEL with TYPE=cell →
- * first TEL → first EMAIL → ORG (muted). Values are displayed as stored.
+ * first TEL → first EMAIL → ORG (muted). Values are displayed as stored, and
+ * a blank line on the card counts as absent, as on the contact's page.
  */
-export function trailingValueOf(contact: Contact): TrailingValue | null {
-  const cell = contact.fields.tel.find(isCellType);
-  if (cell) return { kind: "tel", value: cell.value };
-  const firstTel = contact.fields.tel[0];
-  if (firstTel) return { kind: "tel", value: firstTel.value };
-  const firstEmail = contact.fields.email[0];
+export function trailingValueOf(contact: Contact): RowValue | null {
+  const phone = primaryNumberOf(contact.fields.tel.filter(hasValue));
+  if (phone) return { kind: "tel", value: phone.value };
+  const firstEmail = contact.fields.email.find(hasValue);
   if (firstEmail) return { kind: "email", value: firstEmail.value };
   const org = contact.organization;
   if (org.length > 0) return { kind: "org", value: org };
   return null;
+}
+
+/** False for a TEL or EMAIL line the card holds without a value. */
+export function hasValue(field: ContactField): boolean {
+  return field.value.trim().length > 0;
 }
 
 /** True when a TEL/EMAIL has TYPE=cell among its params (case-insensitive). */
@@ -207,19 +218,17 @@ function isCellType(field: ContactField): boolean {
 
 /**
  * The detail page's primary number, per DESIGN.md: first TEL with TYPE=cell,
- * else the first TEL. Returns null when the contact has no phone at all.
+ * else the first TEL. Pass only the phones to show: a blank one could win.
  */
-export function primaryNumberOf(contact: Contact): ContactField | null {
-  const cell = contact.fields.tel.find(isCellType);
-  if (cell) return cell;
-  return contact.fields.tel[0] ?? null;
+export function primaryNumberOf(phones: ContactField[]): ContactField | null {
+  return phones.find(isCellType) ?? phones[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
 // Search
 // ---------------------------------------------------------------------------
 
-const searchTargets = new WeakMap<Contact, Map<string, SearchTarget>>();
+const searchTargets = new WeakMap<Contact, { country: CountryCode | null; target: SearchTarget }>();
 
 /**
  * Precomputed search text. `folded`: the folded name, emails and org.
@@ -228,14 +237,9 @@ const searchTargets = new WeakMap<Contact, Map<string, SearchTarget>>();
  * they match only digit queries of 3 digits or more. Cached per contact, since
  * the list filters on every keystroke and parsing numbers is costly.
  */
-export function searchTargetOf(
-  contact: Contact,
-  defaultCountry?: CountryCode | null,
-): SearchTarget {
-  const countryKey = defaultCountry ?? "";
-  const byCountry = searchTargets.get(contact);
-  const cached = byCountry?.get(countryKey);
-  if (cached !== undefined) return cached;
+export function searchTargetOf(contact: Contact, country: CountryCode | null): SearchTarget {
+  const cached = searchTargets.get(contact);
+  if (cached?.country === country) return cached.target;
   const parts = namePartsOf(contact);
   // Both orders, since the list shows "Given Family" when sorted by first name.
   const reversed = parts.family && parts.given ? `${parts.given} ${parts.family}` : "";
@@ -251,11 +255,10 @@ export function searchTargetOf(
   const phones = contact.fields.tel
     .map((tel) => tel.value)
     .filter((value) => value.length > 0)
-    .map((value) => `|${phoneDigitsOf(value, defaultCountry)}`)
+    .map((value) => `|${phoneDigitsOf(value, country)}`)
     .join("");
   const target = { folded: fold(text), digits: `${digitsOf(text)}${phones}` };
-  if (byCountry) byCountry.set(countryKey, target);
-  else searchTargets.set(contact, new Map([[countryKey, target]]));
+  searchTargets.set(contact, { country, target });
   return target;
 }
 
@@ -265,15 +268,15 @@ function digitsOf(text: string): string {
 }
 
 /**
- * A number's digits as stored, as shown in local format, and as shown in
- * international format with its + written 00, so a number is found by the
- * digits it is stored with and by those the list shows in either format.
+ * A number's digits as stored, in its country's national format, and in
+ * international format with its + written 00, so a number is found by any of
+ * them, whichever the settings show.
  */
-export function phoneDigitsOf(value: string, defaultCountry?: CountryCode | null): string {
-  const { local, international } = phoneDisplays(value, defaultCountry);
+export function phoneDigitsOf(value: string, country: CountryCode | null): string {
+  const { national, international } = phoneDisplays(value, country);
   const plus = international.startsWith("+") ? "00" : "";
   // "|" keeps the forms apart, so no match spans two of them.
-  return `${digitsOf(value)}|${local.replace(/\D/g, "")}|${plus}${international.replace(/\D/g, "")}`;
+  return `${digitsOf(value)}|${national.replace(/\D/g, "")}|${plus}${international.replace(/\D/g, "")}`;
 }
 
 /**
@@ -297,6 +300,40 @@ export function matchesQuery(target: SearchTarget, rawQuery: string): boolean {
   if (target.folded.includes(q)) return true;
   const qDigits = digitQueryOf(rawQuery);
   return qDigits !== null && target.digits.includes(qDigits);
+}
+
+/** Whether a query finds this name, e-mail or organisation. */
+export function textMatches(text: string, query: string): boolean {
+  if (query.trim().length === 0) return false;
+  return matchesQuery({ folded: fold(text), digits: digitsOf(text) }, query);
+}
+
+/**
+ * The value that explains why a search found this contact, when neither the
+ * name nor the trailing value on its row does. Null when they do, without a
+ * query, or when the match spans several values.
+ */
+export function hiddenMatchOf(
+  contact: Contact,
+  query: string,
+  country: CountryCode | null,
+): RowValue | null {
+  // Null for a text query, so that no number is parsed then: it is costly.
+  const digits = digitQueryOf(query);
+  const matches = ({ kind, value }: RowValue) =>
+    kind === "tel"
+      ? digits !== null && phoneDigitsOf(value, country).includes(digits)
+      : textMatches(value, query);
+  const { family, given, display } = namePartsOf(contact);
+  if (textMatches(display, query) || textMatches(`${given} ${family}`, query)) return null;
+  const trailing = trailingValueOf(contact);
+  if (trailing && matches(trailing)) return null;
+  const values: RowValue[] = [
+    ...contact.fields.tel.map(({ value }): RowValue => ({ kind: "tel", value })),
+    ...contact.fields.email.map(({ value }): RowValue => ({ kind: "email", value })),
+    { kind: "org", value: contact.organization },
+  ];
+  return values.find(matches) ?? null;
 }
 
 /**
@@ -339,57 +376,40 @@ export function splitByQuery(value: string, query: string): HighlightSegment[] {
 // Grouping / sorting
 // ---------------------------------------------------------------------------
 
-type SortedEntry = { contact: Contact; key: string; foldedKey: string };
-
 /**
- * Filter by query and group into letter sections. Sections are ordered A–Z,
- * with the "#" group last. Within a section, contacts sort by the folded sort
- * key, tie-broken by the raw key for a stable accent order.
+ * Filter by query and group into letter sections, both the sections and their
+ * contacts in the order of the browser's language, with the "#" group last.
  */
 export function buildGroups(
   contacts: Contact[],
   sortBy: SortBy,
   query: string,
-  defaultCountry?: CountryCode | null,
+  country: CountryCode | null,
+  lang?: string,
 ): ContactGroup[] {
-  const entries: SortedEntry[] = contacts.map((contact) => {
-    const key = sortKeyOf(contact, sortBy);
-    return { contact, key, foldedKey: fold(key) };
-  });
+  const order = nameOrder(lang);
   // Without a query every contact shows, so no search target is built.
   const visible =
     query.trim().length === 0
-      ? entries
-      : entries.filter((entry) =>
-          matchesQuery(searchTargetOf(entry.contact, defaultCountry), query),
-        );
-  visible.sort((a, b) => {
-    if (a.foldedKey !== b.foldedKey) return a.foldedKey < b.foldedKey ? -1 : 1;
-    if (a.key !== b.key) return a.key < b.key ? -1 : 1;
-    return 0;
-  });
+      ? contacts
+      : contacts.filter((contact) => matchesQuery(searchTargetOf(contact, country), query));
+  const sorted = visible
+    .map((contact) => ({ contact, key: sortKeyOf(contact, sortBy) }))
+    .sort((a, b) => order(a.key, b.key));
 
   const byLetter = new Map<string, Contact[]>();
-  const other: Contact[] = [];
-  for (const entry of visible) {
-    const letter = groupLetterOf(entry.key);
-    if (letter === OTHER_GROUP) {
-      other.push(entry.contact);
-      continue;
-    }
+  for (const { contact, key } of sorted) {
+    const letter = indexLetterOf(key, lang);
     const list = byLetter.get(letter);
-    if (list) {
-      list.push(entry.contact);
-    } else {
-      byLetter.set(letter, [entry.contact]);
-    }
+    if (list) list.push(contact);
+    else byLetter.set(letter, [contact]);
   }
-
-  const groups: ContactGroup[] = [...byLetter.entries()].map(([letter, contacts]) => ({
-    letter,
-    contacts,
-  }));
-  if (other.length > 0) groups.push({ letter: OTHER_GROUP, contacts: other });
+  const other = byLetter.get(OTHER_GROUP);
+  byLetter.delete(OTHER_GROUP);
+  const groups = [...byLetter]
+    .map(([letter, contacts]) => ({ letter, contacts }))
+    .sort((a, b) => order(a.letter, b.letter));
+  if (other) groups.push({ letter: OTHER_GROUP, contacts: other });
   return groups;
 }
 

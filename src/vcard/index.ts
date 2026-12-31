@@ -22,12 +22,12 @@ import {
   addPropertyWithValue,
   appleLabelOf,
   appleLabelProperty,
-  dropAppleLabel,
   freeGroup,
   groupOf,
   labelledField,
   nValueToStruct,
   propertyToField,
+  removeAppleLabel,
   replacePropertiesInPlace,
   valueText,
   versionOf,
@@ -35,7 +35,6 @@ import {
 import {
   decodeEscapedSemicolons,
   encodeVcard3Semicolons,
-  joinSplitNotes,
   keepNonDatesAsWritten,
   keepNumbersAndBooleansAsWritten,
   keepTimestampsAsWritten,
@@ -62,6 +61,7 @@ import {
   readNote,
   readOrg,
   readOrgDisplay,
+  readOtherDates,
   readRevision,
   readTitle,
 } from "./read";
@@ -106,7 +106,6 @@ export function parse(text: string, href = "", etag = ""): Contact {
   const raw = new ICAL.Component(parseWithWrittenTypes(text));
   retypeTextBirthdays(raw);
   unescapeDataUriSemicolons(raw);
-  joinSplitNotes(raw);
   retypeEditedProperties(raw);
 
   const uid = readUid(raw) ?? "";
@@ -148,18 +147,23 @@ export function parse(text: string, href = "", etag = ""): Contact {
   };
 
   const created = readCreated(raw);
+  const otherDates = readOtherDates(raw);
   return {
     href,
     etag,
     uid,
     fields,
     organization: readOrgDisplay(raw),
+    otherDates: otherDates.map(({ date }) => date),
     groups: readGroups(raw),
     photo: readPhoto(raw),
     photoWritable: readPhotoWritable(raw),
     created: created?.date ?? null,
     revision: readRevision(raw),
-    unshown: readUnshown(raw, created?.prop),
+    unshown: readUnshown(raw, {
+      created: created?.prop,
+      otherDates: otherDates.flatMap(({ props }) => props),
+    }),
     isGroup: readIsGroup(raw),
     members: readMembers(raw),
     raw: rawCardOf(raw),
@@ -327,24 +331,28 @@ function copyOf(prop: RawProperty): ICAL.Property {
 /**
  * The card's properties the contact page neither shows nor edits, each as
  * its vCard line, for whoever wants to look: a save writes them back as they
- * are. `created` is the property the page shows as the creation date.
+ * are. `created` is the property the page shows as the creation date,
+ * `otherDates` those it shows as the other dates.
  */
-function readUnshown(raw: RawComponent, created: RawProperty | undefined): UnshownProperty[] {
+function readUnshown(
+  raw: RawComponent,
+  { created, otherDates }: { created: RawProperty | undefined; otherDates: RawProperty[] },
+): UnshownProperty[] {
   const seen = new Set<string>();
-  const labels = new Set<RawProperty>();
+  const shown = new Set(otherDates);
   for (const name of ["tel", "email", "adr", "url"]) {
     const properties = raw.getAllProperties(name);
     for (const prop of name === "url" ? properties.slice(0, 1) : properties) {
       if (appleLabelOf(raw, prop) === undefined) continue;
       const label = appleLabelProperty(raw, prop);
-      if (label) labels.add(label);
+      if (label) shown.add(label);
     }
   }
   return (raw as unknown as ICAL.Component)
     .getAllProperties()
     .filter((prop) => {
       const name = prop.name.toLowerCase();
-      if (labels.has(prop)) return false;
+      if (shown.has(prop)) return false;
       if (SHOWN_ALL.has(name)) return false;
       if (!SHOWN_FIRST.has(name) || seen.has(name)) return true;
       seen.add(name);
@@ -591,7 +599,6 @@ export function splitCards(fileText: string): string[] {
  */
 export function readImportCard(cardText: string): { uid: string | null; name: string } {
   const raw = new ICAL.Component(parseWithWrittenTypes(cardText));
-  joinSplitNotes(raw);
   retypeEditedProperties(raw);
   const uid = readUid(raw);
   const fn = String(raw.getFirstPropertyValue("fn") ?? "").trim();
@@ -664,14 +671,6 @@ export function serialise(contact: Contact): string {
 
   // --- Update ADR properties, each in place ---
   updateAddressProperties(raw, fields.adr);
-  // After the addresses, which compare their labels with the card's.
-  for (const field of [...fields.tel, ...fields.email]) {
-    if (field.dropLabel) dropAppleLabel(raw, field.params?.group ?? field.params?.GROUP);
-  }
-  if (fields.urlField?.dropLabel) {
-    const prop = raw.getFirstProperty("url");
-    if (prop) dropAppleLabel(raw, groupOf(prop));
-  }
 
   // --- Update BDAY (first property only) ---
   updateBdayProperty(raw, fields.bday);
@@ -684,6 +683,8 @@ export function serialise(contact: Contact): string {
 
   // --- Update URL (first property only) ---
   const url = raw.getFirstProperty("url");
+  // Before a cleared website goes, which would leave its label to the next one.
+  if (url && fields.urlField?.dropLabel) removeAppleLabel(raw, url);
   updateFirstStringProperty(raw, "url", fields.url);
   const editedUrl = url
     ? raw.getAllProperties("url").includes(url)
@@ -699,6 +700,19 @@ export function serialise(contact: Contact): string {
         if (isTypeKey(key)) setParameter(editedUrl, key, value);
       }
     }
+  }
+
+  // --- Drop the labels of retyped phones and e-mails ---
+  // Once the addresses and the website are written: a group one of them left isn't shared.
+  for (const [name, edited] of [
+    ["tel", fields.tel],
+    ["email", fields.email],
+  ] as const) {
+    const props = raw.getAllProperties(name);
+    edited.forEach((field, index) => {
+      const prop = props[index];
+      if (field.dropLabel && prop) removeAppleLabel(raw, prop);
+    });
   }
 
   // --- Update NOTE (first property only) ---

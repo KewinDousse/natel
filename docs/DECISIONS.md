@@ -294,6 +294,7 @@ lost on reload.
 **Consequences.** Choices are per browser, not per account, which suits one
 Natel per server (ADR 014). A new language is a translation file and an
 entry in `locales`. ADR 052 amends this for the format of a book's groups.
+ADR 077 amends the language shown when Natel supports none of the browser's.
 
 ## 020 — Import skips a card whose UID is already in the book
 
@@ -518,6 +519,7 @@ through a save. A 3.0 card with `--MMDD` gets Apple's form once its birthday
 is edited.
 
 Amended by ADR 039 for iOS cards without the omitted-year marker.
+Amended by ADR 078 for a marker joined to `VALUE` with a comma.
 
 ## 029 — `REV` moves to the time of each save
 
@@ -547,6 +549,8 @@ ADR 036 amends this for addresses.
 
 **Consequences.** Labels show on their field rather than among the
 information not shown, and survive every save.
+
+Amended by ADR 084 for a group shared with another property.
 
 ## 031 — Bound upload reads with a total budget in the official Caddy image
 
@@ -694,6 +698,8 @@ another address's, regrouped or added elsewhere, or removed by the user.
 So does one whose `X-ABADR` changed elsewhere with its country: its old
 group keeps that `X-ABADR` and the label, which shows twice on the card.
 
+Amended by ADR 084 for phones, e-mails and websites.
+
 ## 037 — Addresses open in the map the settings choose
 
 **Context.** A contact's address links to a map search. Android hands a
@@ -784,8 +790,8 @@ placement, visibility and dismissal follow
 A new server process or Caddy module: neither is needed for this bounded function.
 
 **Consequences.** This is the sole release-check exception to invariant 2 and amends
-ADR 032. GitHub Pages can log the server's outbound IP. Operators can opt out before
-first use; a restart clears the cache. Failed checks do not affect contact use.
+ADR 032. Whoever serves the manifest can log the server's outbound IP.
+Operators can opt out before first use; a restart clears the cache. Failed checks do not affect contact use.
 The documentation and natel.app explain the external request at appropriate lengths.
 
 Amended by ADR 049 for manual checks.
@@ -851,7 +857,8 @@ cards the list has loaded, so a card it can't parse is never flagged. Two
 cards of the same file that look alike aren't flagged; duplicate merging
 stays out of scope. A foreign number written without its country
 code reads as Swiss, and may flag an unrelated contact: the box is
-unticked by default for such misses.
+unticked by default for such misses. Amended by ADR 085, which reads such a
+number with the country the user chooses.
 
 ## 043 — The address book in the path of every page's address
 
@@ -864,7 +871,8 @@ contact's address, `/contacts/<id>`, names a card only within a book.
   a new contact at `/contacts/<book>/new`. The address decides the book
   shown, and switching books is a navigation.
 - The settings and the user guide belong to no book and sit at `/settings`
-  and `/settings/help`, so no book's name can clash with a page.
+  and `/settings/help`, so no book's name can clash with a page. ADR 076
+  moves the guide out of the app.
 - `/contacts`, or a book the server doesn't have, opens the selected book,
   else the first. `/contacts/<id>`, a contact's address from before this
   entry, opens that contact in the selected book, else the first, which is
@@ -894,6 +902,7 @@ display choices.
 **Consequences.** Both layouts must work at every supported width and preserve
 the same information and actions. A forced left layout leaves less room for long
 values on phones. The preference affects reading contacts, not editing them.
+ADR 075 removes the choice.
 
 ## 045 — The image's healthcheck reads a loopback site, not the admin API
 
@@ -1302,6 +1311,7 @@ cards it could not show, and an import as unreadable. A card nested in it,
 such as a vCard 2.1 `AGENT`, is outside this entry, except the outer card's
 `NOTE`, which ADR 066 keeps whole.
 Amends ADR 053, 054, 061 and 066.
+ADR 079 amends this entry for a nested card.
 
 ## 063 — Baïkal tested from its release archive
 
@@ -1442,6 +1452,7 @@ requires, so an untouched note in such a card changes bytes but not text.
 Amended by ADR 062, which reads such a card with the 4.0 types: after a
 card nested in any card that does not open with `VERSION:3.0`, such as a
 vCard 2.1 `AGENT`, ical.js still splits a `NOTE`, and Natel joins it.
+ADR 079 replaces that joining.
 
 ## 067 — Dependabot's pull requests need no change note
 
@@ -1622,7 +1633,7 @@ without it, the app hides that session's sign-out button.
 This amends ADR 032 and, in `AGENTS.md`, invariants 2 and 3, "Release
 update checks" and "Out of scope", which the implementation updates.
 ADR 074 makes `NATEL_SSO_PROXY_SECRET` optional behind an explicit
-setting.
+setting. ADR 082 renames the mode `natel_login` to `carddav`.
 
 **Rejected.** Forwarding the header: few CardDAV servers accept it.
 `NATEL_TRUSTED_PROXIES` alone: an address is not an identity.
@@ -1703,10 +1714,263 @@ weakening it, at the cost of one more variable. Without the secret,
 anything that connects from a listed address, or through a proxy route
 that skips authentication, picks its user.
 
-## 075 — Phone display assumes no country unless chosen
+## 075 — The label position follows the screen width, without a setting
 
-**Context.** Formatting a number stored without a country code needs a country. Natel used Switzerland for every book, so a number from another country written nationally could show with the Swiss calling code in international format, and Local could not keep the stored text as written.
+**Context.** ADR 044 offers three positions for row labels. The choice
+takes a select, a hint and a preview in the settings for a layout detail,
+and every change to the contact page must hold in three layouts.
 
-**Decision.** The phone format choices are As stored (the default), Local and International. A number with an explicit country code (+ or a leading 00) may be shown in its country's national or international format. A number without one is read with the country the user explicitly chooses as the default; with no default country, every format shows the stored text. Choosing a default country applies to display and import comparison hints only; it never changes the vCard, and Local keeps a national number as stored instead of removing a prefix it does not carry.
+**Decision.** Row labels sit above values on small screens and to their left
+on large ones, as Auto did, with no setting. This replaces ADR 044. Natel
+ignores a stored label position.
 
-**Consequences.** New installs show numbers as stored until the user chooses a format and perhaps a country; users who want national formatting select their country first. The vCard stays the source and no country is guessed.
+**Consequences.** Readers who had chosen Left or Above get the automatic
+layout and can't change it.
+
+## 076 — The user guide is read on GitHub, not in the app
+
+**Context.** The app bundles the English guide as a page of its own, which
+needs its own Markdown renderer and gives the guide a second presentation to
+maintain.
+
+**Decision.** The settings link to `docs/user-guide.md` in the public
+repository, in another tab. The app has no page for the guide. This amends
+ADR 043.
+
+**Consequences.** Reading the guide needs access to GitHub, which a private
+network may block. The link opens the guide of the main branch, which can
+describe changes the installed version doesn't have. A bookmark to
+`/settings/help` finds no page.
+
+## 077 — English when Natel supports none of the browser's languages
+
+**Context.** ADR 019 shows French to a browser that asks only for languages
+Natel doesn't have. A German or Japanese reader is more likely to read
+English than French, and the documentation and the demo's page are in
+English.
+
+**Decision.** When Natel supports none of the browser's languages, it shows
+English. This amends ADR 019: a supported language the browser lists, at any
+rank, and the user's explicit choice still come first.
+
+**Consequences.** Someone who reads French, and whose browser lists neither
+French nor English, now has to choose French on the sign-in screen or in the
+settings.
+
+## 078 — Apple's omitted-year marker joined to `VALUE` with a comma is kept as written
+
+**Context.** Some cards join Apple's omitted-year marker (ADR 028) to
+`VALUE` with a comma where the semicolon belongs:
+`BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03`. An address book moved
+from Google Contacts to Radicale holds many (#73). The line is malformed: its
+`VALUE` names no value type. In a 3.0 card, ical.js types a birthday by its
+value alone and drops `VALUE`. Natel showed the year 1604, and its save of
+another field wrote `BDAY;VALUE=DATE:16040503`, which no longer says that the
+year is a placeholder, against ADR 005.
+
+**Decision.** A workaround for ical.js and for these cards (invariant 6), in
+every vCard version, for a birthday whose `VALUE` is
+`DATE,X-APPLE-OMIT-YEAR=<year>`:
+
+- Natel's save of another field writes that `VALUE`, in upper case, and the
+  birthday's value as the card holds them.
+- Natel reads a full date as ADR 028 reads the marker: without a year when
+  the marker names the date's year.
+- Once the user edits the birthday, Natel writes it in ADR 028's forms, the
+  marker after a semicolon.
+
+**Rejected.** Reading the comma as a semicolon, which repairs the line on any
+save: ADR 012 and 028 leave an unchanged birthday as it is.
+
+**Consequences.** The card stays malformed until the user edits its birthday,
+so other clients keep reading the year 1604. Natel shows a value that is not
+a full date, such as a date with a time, as written. In a 3.0 card, a save
+still drops any other parameter that a comma joins to `VALUE`.
+
+## 079 — A card nested in another is read with the types of the card that holds it
+
+**Context.** ical.js switches to the 3.0 types at the first property of a
+nested card, such as a vCard 2.1 `AGENT`, and keeps them for the rest of the
+outer card. It writes the nested card and that rest with the outer card's
+types, the 4.0 ones unless the outer card opens with `VERSION:3.0` (ADR 062).
+Natel's save of another field then rewrote properties the user never changed,
+against ADR 005 (#71): in and after the nested card, `BDAY:19870412` gained
+`VALUE=DATE`, `TEL:1` gained `VALUE=PHONE-NUMBER`, and `GEO:geo:1,2` became
+`GEO;VALUE=FLOAT:geo:1,2`. ADR 066 joined back only the `NOTE`.
+
+**Decision.** A workaround for ical.js (invariant 6). In a card that does not
+open with `VERSION:3.0`, Natel's save writes a property in or after a nested
+card, at any depth, as it writes the same line in a card without one: Natel
+has ical.js read the whole card with the 4.0 types it writes the card with.
+No card gains a `VERSION`. In a card that opens with `VERSION:3.0`, which
+ical.js reads and writes with the 3.0 types throughout, Natel retypes as text
+a nested birthday that is not a date, as ADR 064 does the card's own.
+
+**Consequences.** Natel reads a card that holds a nested card twice. In a 3.0
+card, a nested birthday written in words gains `VALUE=TEXT`. If Natel and
+ical.js found different nested cards in a text, Natel would count the card
+among those it could not show, rather than save it with a line added or
+dropped.
+
+## 080 — Anniversaries and other dates are shown, read-only
+
+**Context.** Apple writes a contact's dates other than the birthday as
+`X-ABDATE`, named by the `X-ABLABEL` of its group, and vCard 4.0 has
+`ANNIVERSARY`. Both appear only as raw lines among the information not shown,
+where a date is hard to look up (#74). A form would have to choose which of
+the two properties a card gets, and 3.0, the version of new cards (ADR 008),
+has no `ANNIVERSARY`.
+
+**Decision.** The contact page shows every `X-ABDATE` and `ANNIVERSARY` that
+has a value, in any vCard version, and Natel never writes them:
+
+- A save writes each one, and its label, back as an unedited property
+  (ADR 005).
+- Its label is its group's `X-ABLABEL`, unless blank. An `ANNIVERSARY`
+  without one is a wedding anniversary.
+- A date reads as a birthday does: without a year in the forms of ADR 028,
+  039 and 078, and as text when it is not a date (ADR 064). Unlike a
+  birthday, a day or month that does not exist reads as text too.
+- The information not shown leaves out a date the page shows, with its label.
+  An empty one stays there.
+
+**Consequences.** Changing one of these dates still takes another client. A
+card that holds the same anniversary in both properties shows it twice. The
+page leaves out a time stored with a date; copying the date gives it. A date
+in the same group as a phone, an e-mail or a website still loses its label
+when the user chooses a type for that one (ADR 030). Dates in other
+properties, such as `X-ANNIVERSARY`, stay among the information not shown.
+
+Amended by ADR 084 for a date sharing a group.
+
+## 081 — A new workaround reads malformed data as meant and repairs it when the user edits it
+
+**Context.** Cards hold lines that break their RFC or a client's convention:
+a marker joined with a comma (ADR 078, #73), a parameter without a value
+(ADR 068), a birthday in words (ADR 064). Natel can often tell what the
+writer meant. Each workaround has settled on its own whether a save of
+another field may then rewrite the line, and they differ: ADR 064 adds
+`VALUE=TEXT` to a birthday in words, ADR 078 keeps its line as written.
+
+**Decision.** A workaround added after this entry, for a malformed line that
+Natel can read:
+
+- shows what the line means when one reading is evident;
+- on a save of another field, writes the line back with the same value and
+  the same parameters: only the line's bytes and its place in the card may
+  change, as in ADR 054 and 070;
+- writes well formed what the user edits;
+- changes a line's value or parameters without the user only when the value
+  cannot be read from the line as written, the cause is known and the line
+  has one possible reading, as ADR 053 does for a photo.
+
+**Rejected.** Repairing a malformed line on any save: a repair is a guess,
+and a wrong one changes many cards without the user knowing and reaches every
+synced device.
+
+**Consequences.** A malformed card stays wrong for other clients until the
+user edits the field: someone with many such cards edits each one. Natel
+offers no repair of a whole address book. The earlier workarounds keep their
+behaviour, which this rule does not always match: ADR 064 retypes a birthday
+as text, ADR 068 adds an empty `TYPE` beside a parameter without a value, and
+a 3.0 save drops another parameter that a comma joins to a birthday's `VALUE`
+(ADR 078).
+
+## 082 — The form-only sign-in mode is named `carddav`
+
+**Context.** ADR 071 names the default value of `NATEL_AUTH_MODE`
+`natel_login`. The name suggests an account of Natel's own, which doesn't
+exist: the form takes the CardDAV server's username and password, and that
+server checks them. No release has the setting yet. Once one does, changing a
+value breaks the configuration of the installs that set it (#65).
+
+**Decision.** The mode that signs users in with the form only is `carddav`.
+It stays the default. `natel-session` refuses to start with `natel_login`,
+as with any unknown value. This amends ADR 071, whose other guarantees hold.
+
+**Rejected.** `password`: it reads as a password set for Natel itself.
+`form`: it doesn't say whose credentials the form takes.
+
+**Consequences.** An install built from the main branch that sets
+`natel_login` doesn't start until its operator changes the value. The other
+modes use CardDAV accounts too, which the name `carddav` doesn't tell.
+
+## 083 — What an install can rely on across 1.x
+
+**Context.** 1.0.0 promises that an install keeps working across 1.x
+releases without changing its configuration (#65). Outside Docker, a Caddy
+that serves other sites holds a copy of Natel's site, which goes stale
+whenever a release changes that site.
+
+**Decision.** Across 1.x, these keep their names, meanings and defaults:
+- the settings the deployment documentation lists;
+- the image's ports, its data path and its user's UID;
+- `natel.caddy`, the file that holds Natel's whole site and that another
+  Caddyfile imports. It sets no global option and needs nothing defined in the
+  Caddyfile that imports it, and its snippets' names start with `natel_`. The
+  image serves the same file.
+
+An install that uses Natel's own Caddy files unedited keeps working when an
+update replaces them all. No 1.x release requires a new setting or refuses a
+value it accepted.
+
+Undocumented variables, the global options of a Caddy that serves other
+sites, the versions of the tools an install without Docker needs, and the
+Xandikos example are not covered.
+
+**Rejected.** Leaving the copied site out of the promise: each change to it
+would be manual work for those installs.
+
+**Consequences.** A poorly named setting or a poor default stays until 2.0.
+An operator who edits `natel.caddy` loses the edits at the next update. A new
+global option Natel needs still has to be added by hand in a Caddy that
+serves other sites.
+
+## 084 — A phone, e-mail or website leaves a shared group rather than its label
+
+**Context.** Choosing a type for a phone, an e-mail or a website removes the
+`X-ABLABEL` of its group (ADR 030). When another property is in that group,
+such as an `X-ABDATE` or an `X-ABRELATEDNAMES`, it loses its label too, though
+the user never edited it, against ADR 005. ADR 036 prevents this for
+addresses only.
+
+**Decision.** When the user chooses a type for a phone, an e-mail or a
+website that shares its group with another property, shown or not, Natel moves
+the edited property to a group of its own and leaves the `X-ABLABEL` with the
+others. Once no other property is left in the group, the `X-ABLABEL` goes.
+This amends ADR 030, 036 and 080.
+
+**Consequences.** The edited property no longer shares a group with
+properties a client may have meant to go with it. When the others are ones
+Natel doesn't show, the label stays on the card among the information not
+shown.
+
+## 085 — A phone number shows its country code unless it is from the chosen country
+
+**Context.** Showing a number in a country's format, or comparing two
+numbers, needs a country. A number stored without a country code doesn't say
+which, and Natel read them all as Swiss: a French mobile, 06 12 34 56 78,
+showed as a Basel landline, 061 234 56 78. The Local format dropped every
+number's country code, so a Rome landline, 06 1234 5678, looked French.
+
+**Decision.** Natel assumes no country: the user chooses one in the
+settings. This amends ADR 042.
+- A number stored without a country code (+ or a leading 00) reads as one of
+  that country in the display, in search and in the import's look-alikes.
+  Without a country chosen, it shows as stored.
+- A number with a leading 00 that is one valid number as the chosen country
+  dials it, and another with 00 read as +, shows as stored.
+- Local leaves out the country code only when the rest, read in the chosen
+  country, is still the same number. Without a country chosen, every country
+  code stays.
+- Search finds a number by its national and its international digits,
+  whichever the format shows.
+- No choice changes the card.
+
+**Rejected.** Guessing the country from the browser's language or region: a
+wrong guess shows a wrong number, as Switzerland did.
+
+**Consequences.** Everyone, in Switzerland too, chooses their country once in
+each browser to see its numbers without their country code. Until then, a
+search with the country code misses a number stored without one, and the
+import's preview doesn't match the two.

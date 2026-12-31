@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { DavError, useLogin } from "@/queries";
 import { useSessionStore } from "@/store/session";
 import { buttonClass, FIELD_BUTTON_HIT_AREA, FOCUS_RING, fieldClass } from "./ui/button";
+import { ErrorNotice } from "./ui/error-notice";
+import { ErrorText, Field } from "./ui/field";
 import { AlertIcon, EyeIcon, LockIcon, SpinnerIcon } from "./ui/icons";
 
 type FieldName = "username" | "password";
@@ -106,16 +108,9 @@ export function LoginForm({ next }: { next: string }) {
       )}
 
       {formError && (
-        <div
-          className="mt-6 flex gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3.5 text-sm text-destructive"
-          role="alert"
-        >
-          <AlertIcon className="mt-px size-5" />
-          <p className="leading-snug">
-            <span className="font-bold">{formError.title}</span>{" "}
-            {formError.body && <span className="text-foreground">{formError.body}</span>}
-          </p>
-        </div>
+        <ErrorNotice className="mt-6" icon={<AlertIcon />} title={formError.title}>
+          {formError.body && <p className="mt-1 text-foreground">{formError.body}</p>}
+        </ErrorNotice>
       )}
 
       {/*
@@ -124,86 +119,83 @@ export function LoginForm({ next }: { next: string }) {
         so a form sent before the handler runs never puts the password in a URL).
       */}
       <form method="post" className="mt-7 space-y-5" onSubmit={handleSubmit} noValidate>
-        <div className="space-y-1.5">
-          <label htmlFor="user" className="block text-sm font-bold">
-            {t("user")}
-          </label>
-          <input
-            ref={usernameRef}
-            id="user"
-            name="username"
-            type="text"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              // A corrected field drops its error at once, not on blur.
-              if (errors.username)
-                setFieldError("username", validateRequired(e.target.value, t("field_user_empty")));
-            }}
-            onBlur={() =>
-              setFieldError("username", validateRequired(username, t("field_user_empty")))
-            }
-            aria-invalid={errors.username ? true : undefined}
-            aria-describedby={errors.username ? "user-error" : undefined}
-            className={fieldClass("h-12 lg:h-11")}
-          />
-          {errors.username && (
-            <p id="user-error" className="text-caption leading-snug text-destructive">
-              {errors.username}
-            </p>
+        <Field id="user" label={t("user")}>
+          {(id) => (
+            <>
+              <input
+                ref={usernameRef}
+                id={id}
+                name="username"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  // A corrected field drops its error at once, not on blur.
+                  if (errors.username)
+                    setFieldError(
+                      "username",
+                      validateRequired(e.target.value, t("field_user_empty")),
+                    );
+                }}
+                onBlur={() =>
+                  setFieldError("username", validateRequired(username, t("field_user_empty")))
+                }
+                aria-invalid={errors.username ? true : undefined}
+                aria-describedby={errors.username ? `${id}-error` : undefined}
+                className={fieldClass("h-12 lg:h-11")}
+              />
+              {errors.username && <ErrorText id={`${id}-error`}>{errors.username}</ErrorText>}
+            </>
           )}
-        </div>
+        </Field>
 
-        <div className="space-y-1.5">
-          <label htmlFor="pass" className="block text-sm font-bold">
-            {t("pass")}
-          </label>
-          <div className="relative">
-            <input
-              ref={passwordRef}
-              id="pass"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (errors.password)
-                  setFieldError(
-                    "password",
-                    validateRequired(e.target.value, t("field_pass_empty")),
-                  );
-              }}
-              onBlur={() =>
-                setFieldError("password", validateRequired(password, t("field_pass_empty")))
-              }
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby={errors.password ? "pass-error" : undefined}
-              className={fieldClass("h-12 pr-28 lg:h-11")}
-            />
-            <button
-              type="button"
-              aria-controls="pass"
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((show) => !show)}
-              className={buttonClass(
-                { variant: "ghost" },
-                `absolute inset-y-0 right-1.5 my-auto h-8 gap-1.5 px-2.5 text-sm ${FIELD_BUTTON_HIT_AREA} focus-visible:ring-offset-0`,
-              )}
-            >
-              <EyeIcon />
-              <span>{showPassword ? t("hide") : t("show")}</span>
-            </button>
-          </div>
-          {errors.password && (
-            <p id="pass-error" className="text-caption leading-snug text-destructive">
-              {errors.password}
-            </p>
+        <Field id="pass" label={t("pass")}>
+          {(id) => (
+            <>
+              <div className="relative">
+                <input
+                  ref={passwordRef}
+                  id={id}
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errors.password)
+                      setFieldError(
+                        "password",
+                        validateRequired(e.target.value, t("field_pass_empty")),
+                      );
+                  }}
+                  onBlur={() =>
+                    setFieldError("password", validateRequired(password, t("field_pass_empty")))
+                  }
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={errors.password ? `${id}-error` : undefined}
+                  className={fieldClass("h-12 pr-28 lg:h-11")}
+                />
+                <button
+                  type="button"
+                  aria-controls={id}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((show) => !show)}
+                  className={buttonClass(
+                    { variant: "ghost" },
+                    `absolute inset-y-0 right-1.5 my-auto h-8 gap-1.5 px-2.5 text-sm ${FIELD_BUTTON_HIT_AREA} focus-visible:ring-offset-0`,
+                  )}
+                >
+                  <EyeIcon />
+                  <span>{showPassword ? t("hide") : t("show")}</span>
+                </button>
+              </div>
+              {errors.password && <ErrorText id={`${id}-error`}>{errors.password}</ErrorText>}
+            </>
           )}
-        </div>
+        </Field>
 
         <button
           type="submit"
@@ -230,7 +222,7 @@ export function LoginForm({ next }: { next: string }) {
         <a
           href="https://github.com/KewinDousse/natel"
           className={cn(
-            "rounded-sm font-bold text-foreground underline decoration-leader underline-offset-2 hover:decoration-foreground",
+            "rounded-sm font-semibold text-foreground underline decoration-input underline-offset-2 hover:decoration-foreground",
             FOCUS_RING,
           )}
         >

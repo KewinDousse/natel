@@ -10,24 +10,28 @@ import {
   contactById,
   contactIdOf,
   fold,
-  groupLetterOf,
+  hiddenMatchOf,
   isOrgCard,
   isUnnamed,
   matchesQuery,
   namePartsOf,
   orderedNameOf,
   primaryNumberOf,
-  RAIL_LETTERS,
   RAIL_SLOT_MIN,
   railIndexAt,
+  railLettersOf,
+  railSlotOf,
   railSlots,
   railTarget,
   searchTargetOf,
   splitByQuery,
   trailingValueOf,
 } from "@/lib/contact-list";
+import { indexLetters } from "@/lib/index-letters";
 import type { Contact, RawCard } from "@/model/contact";
 import { parse } from "@/vcard";
+
+const RAIL_LETTERS = indexLetters([]);
 
 /** Minimal Contact for the list helpers, which never open its card. */
 type ContactOverrides = {
@@ -68,6 +72,7 @@ function makeContact(overrides: ContactOverrides = {}): Contact {
       photo: { kind: "unchanged" },
     },
     organization: Array.isArray(org) ? org.join(", ") : (org ?? ""),
+    otherDates: [],
     groups: [],
     photo: null,
     photoWritable: true,
@@ -95,30 +100,6 @@ describe("fold", () => {
 
   it("lowercases and trims nothing", () => {
     expect(fold("  MeDarda ")).toBe("  medarda ");
-  });
-});
-
-describe("groupLetterOf", () => {
-  it("returns the uppercase first letter of the folded key", () => {
-    expect(groupLetterOf("Medarda")).toBe("M");
-    expect(groupLetterOf("Éclat")).toBe("E");
-    expect(groupLetterOf("Łukasz")).toBe("L");
-  });
-
-  it.each([
-    "6minutes",
-    "123 Service",
-    "",
-    "-prefix",
-    "@office",
-    "#club",
-    "+service",
-    "😀 Smile",
-    "東京",
-    "Жан",
-    "Ωmega",
-  ])("sends %j to the # group", (name) => {
-    expect(groupLetterOf(name)).toBe("#");
   });
 });
 
@@ -208,14 +189,22 @@ describe("railTarget", () => {
   });
 });
 
+describe("railLettersOf", () => {
+  it("follows the sort", () => {
+    const book = [makeContact({ family: "Иванов", given: "Anna" })];
+    expect(railLettersOf(book, "given")).toEqual(RAIL_LETTERS);
+    expect(railLettersOf(book, "family")).toEqual(["И", "#"]);
+  });
+});
+
 describe("railSlots", () => {
   it("shows every letter when they all fit", () => {
-    expect(railSlots(RAIL_SLOT_MIN * 27)).toEqual(RAIL_LETTERS);
-    expect(railSlots(1000)).toEqual(RAIL_LETTERS);
+    expect(railSlots(RAIL_LETTERS, RAIL_SLOT_MIN * 27)).toEqual(RAIL_LETTERS);
+    expect(railSlots(RAIL_LETTERS, 1000)).toEqual(RAIL_LETTERS);
   });
 
   it("alternates letters and dots from A to # when they do not", () => {
-    const slots = railSlots(RAIL_SLOT_MIN * 27 - 1);
+    const slots = railSlots(RAIL_LETTERS, RAIL_SLOT_MIN * 27 - 1);
     expect(slots).toHaveLength(25);
     expect(slots[0]).toBe("A");
     expect(slots.at(-1)).toBe("#");
@@ -223,21 +212,43 @@ describe("railSlots", () => {
   });
 
   it("spreads the letters evenly over the alphabet", () => {
-    expect(railSlots(RAIL_SLOT_MIN * 9)).toEqual(["A", null, "H", null, "N", null, "U", null, "#"]);
+    expect(railSlots(RAIL_LETTERS, RAIL_SLOT_MIN * 9)).toEqual([
+      "A",
+      null,
+      "H",
+      null,
+      "N",
+      null,
+      "U",
+      null,
+      "#",
+    ]);
   });
 
   it("keeps an odd count that fits the height", () => {
-    expect(railSlots(RAIL_SLOT_MIN * 10)).toHaveLength(9);
-    expect(railSlots(RAIL_SLOT_MIN * 3)).toEqual(["A", null, "#"]);
+    expect(railSlots(RAIL_LETTERS, RAIL_SLOT_MIN * 10)).toHaveLength(9);
+    expect(railSlots(RAIL_LETTERS, RAIL_SLOT_MIN * 3)).toEqual(["A", null, "#"]);
   });
 
   it("shows nothing without room for A and #", () => {
-    expect(railSlots(RAIL_SLOT_MIN * 3 - 1)).toEqual([]);
-    expect(railSlots(0)).toEqual([]);
+    expect(railSlots(RAIL_LETTERS, RAIL_SLOT_MIN * 3 - 1)).toEqual([]);
+    expect(railSlots(RAIL_LETTERS, 0)).toEqual([]);
   });
 });
 
 describe("trailingValueOf", () => {
+  it("skips blank lines of the card", () => {
+    const blank = { value: " ", params: { TYPE: "CELL" } };
+    expect(
+      trailingValueOf(makeContact({ tel: [blank, { value: "021 000 00 05" }], email: [] })),
+    ).toEqual({ kind: "tel", value: "021 000 00 05" });
+    expect(
+      trailingValueOf(
+        makeContact({ tel: [blank], email: [{ value: "" }, { value: "jean@example.org" }] }),
+      ),
+    ).toEqual({ kind: "email", value: "jean@example.org" });
+  });
+
   it("prefers the first TEL with TYPE=cell over other tels", () => {
     const contact = makeContact({
       tel: [
@@ -268,7 +279,7 @@ describe("trailingValueOf", () => {
       ].join("\r\n"),
     );
     expect(trailingValueOf(contact)).toEqual({ kind: "tel", value: "079 000 00 06" });
-    expect(primaryNumberOf(contact)?.value).toBe("079 000 00 06");
+    expect(primaryNumberOf(contact.fields.tel)?.value).toBe("079 000 00 06");
   });
 
   it("falls back to the first TEL, then EMAIL, then ORG", () => {
@@ -304,6 +315,7 @@ describe("searchTargetOf", () => {
         tel: [{ value: "078 000 00 03" }],
         email: [{ value: "mel@medarda.example" }],
       }),
+      null,
     );
     expect(target.folded).toBe("medarda mel mel medarda mel@medarda.example piltover");
     expect(target.digits).toContain("medardamelmelmedardamel@medardaexamplepiltover");
@@ -312,7 +324,7 @@ describe("searchTargetOf", () => {
 });
 
 describe("matchesQuery", () => {
-  const targetOf = (contact: Contact) => searchTargetOf(contact);
+  const targetOf = (contact: Contact) => searchTargetOf(contact, null);
   const contact = makeContact({
     family: "Medarda",
     given: "Mel",
@@ -336,26 +348,26 @@ describe("matchesQuery", () => {
 
   it("matches the digits of a number's local display, which drops its country code", () => {
     const amumu = makeContact({ family: "Amumu", tel: [{ value: "+33 1 99 00 12 34" }] });
-    expect(matchesQuery(searchTargetOf(amumu), "01 99 00")).toBe(true);
-    expect(matchesQuery(searchTargetOf(amumu), "+33 1 99")).toBe(true);
+    expect(matchesQuery(searchTargetOf(amumu, null), "01 99 00")).toBe(true);
+    expect(matchesQuery(searchTargetOf(amumu, null), "+33 1 99")).toBe(true);
     const zilean = makeContact({ family: "Zilean", tel: [{ value: "+12125550166" }] });
-    expect(matchesQuery(searchTargetOf(zilean), "(212) 555")).toBe(true);
+    expect(matchesQuery(searchTargetOf(zilean, null), "(212) 555")).toBe(true);
     // The stored and local forms are kept apart: no match spans both.
-    expect(matchesQuery(searchTargetOf(zilean), "01662125")).toBe(false);
+    expect(matchesQuery(searchTargetOf(zilean, null), "01662125")).toBe(false);
   });
 
   it("matches the digits of a number's international display", () => {
     const vi = makeContact({ family: "Vi", tel: [{ value: "+41 (0)79 000 00 01" }] });
-    expect(matchesQuery(searchTargetOf(vi), "41 79 000")).toBe(true);
-    expect(matchesQuery(searchTargetOf(vi), "0041 79 000")).toBe(true);
+    expect(matchesQuery(searchTargetOf(vi, null), "41 79 000")).toBe(true);
+    expect(matchesQuery(searchTargetOf(vi, null), "0041 79 000")).toBe(true);
   });
 
-  it("reads a national number with 00 only when a default country is chosen", () => {
+  it("reads a national number with 00 only when a country is chosen", () => {
     const caitlyn = makeContact({ family: "Caitlyn", tel: [{ value: "079 000 00 02" }] });
-    expect(matchesQuery(searchTargetOf(caitlyn), "0041")).toBe(false);
+    expect(matchesQuery(searchTargetOf(caitlyn, null), "0041")).toBe(false);
     expect(matchesQuery(searchTargetOf(caitlyn, "CH"), "0041")).toBe(true);
     const ekko = makeContact({ family: "Ekko", tel: [{ value: "+12125550166" }] });
-    expect(matchesQuery(searchTargetOf(ekko), "0041")).toBe(false);
+    expect(matchesQuery(searchTargetOf(ekko, null), "0041")).toBe(false);
   });
 
   it("never matches digits spanning two numbers", () => {
@@ -363,31 +375,36 @@ describe("matchesQuery", () => {
       family: "Jinx",
       tel: [{ value: "+41 78 000 00 03" }, { value: "+41 79 000 00 01" }],
     });
-    expect(matchesQuery(searchTargetOf(jinx), "00034179")).toBe(false);
+    expect(matchesQuery(searchTargetOf(jinx, null), "00034179")).toBe(false);
   });
 
   it("uses the compact-digit rule only from 3 digits", () => {
     // "00012" exists only in the compact digits (the stored text is spaced),
     // so it can only match through the digit rule.
     const zebra = makeContact({ family: "Zebra", tel: [{ value: "040 000 12 34" }] });
-    expect(matchesQuery(searchTargetOf(zebra), "00012")).toBe(true);
+    expect(matchesQuery(searchTargetOf(zebra, null), "00012")).toBe(true);
     // "01" is also in the compact digits — but 2 digits is below the rule's
     // threshold, and the spaced text does not contain it.
-    expect(matchesQuery(searchTargetOf(zebra), "01")).toBe(false);
+    expect(matchesQuery(searchTargetOf(zebra, null), "01")).toBe(false);
+  });
+
+  it("finds a number by its national digits when no country is chosen", () => {
+    const zoe = makeContact({ family: "Zoe", tel: [{ value: "+41790000001" }] });
+    expect(matchesQuery(searchTargetOf(zoe, null), "079 000 00 01")).toBe(true);
   });
 
   it("a 1-digit query never matches phone digits", () => {
     const zebra = makeContact({ family: "Zebra", tel: [{ value: "040 000 12 34" }] });
     // "1" appears in the phone but is below the ≥3-digit gate and is not in
     // folded (TEL is excluded from folded).
-    expect(matchesQuery(searchTargetOf(zebra), "1")).toBe(false);
+    expect(matchesQuery(searchTargetOf(zebra, null), "1")).toBe(false);
   });
 
   it("a 2-digit query never matches phone digits", () => {
     const zebra = makeContact({ family: "Zebra", tel: [{ value: "040 000 12 34" }] });
     // "12" appears in the phone but is below the ≥3-digit gate and is not in
     // folded (TEL is excluded from folded).
-    expect(matchesQuery(searchTargetOf(zebra), "12")).toBe(false);
+    expect(matchesQuery(searchTargetOf(zebra, null), "12")).toBe(false);
   });
 
   it("never lets a query with letters match phone digits", () => {
@@ -399,6 +416,52 @@ describe("matchesQuery", () => {
 
   it("an empty query matches everything", () => {
     expect(matchesQuery(targetOf(contact), "   ")).toBe(true);
+  });
+});
+
+describe("hiddenMatchOf", () => {
+  const contact = makeContact({
+    family: "Medarda",
+    given: "Mel",
+    org: "Conseil de Piltover 12 34",
+    tel: [{ value: "+41 78 000 00 03", params: { type: "cell" } }, { value: "+41 22 000 00 04" }],
+    email: [{ value: "mel@medarda.example" }, { value: "art@galerie.example" }],
+  });
+
+  it("gives the value found, when the row does not show it", () => {
+    expect(hiddenMatchOf(contact, "piltover", null)?.kind).toBe("org");
+    expect(hiddenMatchOf(contact, "GALERIE", null)).toEqual({
+      kind: "email",
+      value: "art@galerie.example",
+    });
+    expect(hiddenMatchOf(contact, "022 000", null)).toEqual({
+      kind: "tel",
+      value: "+41 22 000 00 04",
+    });
+    expect(hiddenMatchOf(contact, "1234", null)?.kind).toBe("org");
+  });
+
+  it("reads a national number with the chosen country", () => {
+    const national = makeContact({
+      family: "Vi",
+      tel: [{ value: "+41 78 000 00 03", params: { type: "cell" } }, { value: "022 000 00 04" }],
+    });
+    expect(hiddenMatchOf(national, "+41 22", "CH")?.value).toBe("022 000 00 04");
+    expect(hiddenMatchOf(national, "+41 22", null)).toBeNull();
+  });
+
+  it("gives nothing when the name or the trailing value explains the result", () => {
+    // Also in the e-mail: the name is enough.
+    for (const query of ["medarda", "mel medarda", "medarda mel", "078 000", "0041780"]) {
+      expect(hiddenMatchOf(contact, query, null)).toBeNull();
+    }
+    const emailOnly = makeContact({ email: [{ value: "x@galerie.example" }] });
+    expect(hiddenMatchOf(emailOnly, "galerie", null)).toBeNull();
+  });
+
+  it("gives nothing without a query or a match", () => {
+    for (const query of ["", "  ", "noxus", "22"])
+      expect(hiddenMatchOf(contact, query, null)).toBeNull();
   });
 });
 
@@ -457,31 +520,64 @@ describe("buildGroups", () => {
   const numero = makeContact({ uid: "n1", family: "123 Service", given: "" });
   const zoe = makeContact({ uid: "z1", family: "Zoe", given: "Zoe" });
 
+  it("searches national numbers with the chosen country", () => {
+    const uids = (country: "CH" | null) =>
+      buildGroups([jarvan, fiora], "family", "0041 78", country).flatMap((g) =>
+        g.contacts.map((c) => c.uid),
+      );
+    expect(uids("CH")).toEqual(["l2"]);
+    expect(uids(null)).toEqual([]);
+  });
+
   it("groups by the family initial with accented letters folded into A–Z", () => {
-    const groups = buildGroups([zoe, ezreal, jarvan, fiora], "family", "");
+    const groups = buildGroups([zoe, ezreal, jarvan, fiora], "family", "", null);
     expect(groups.map((g) => g.letter)).toEqual(["E", "L", "Z"]);
     expect(groups[1]?.contacts.map((c) => c.uid)).toEqual(["l1", "l2"]);
   });
 
   it("sorts contacts within a group by the sort key", () => {
-    const groups = buildGroups([jarvan, fiora], "family", "");
+    const groups = buildGroups([jarvan, fiora], "family", "", null);
     expect(groups[0]?.contacts.map((c) => c.uid)).toEqual(["l1", "l2"]);
   });
 
   it("puts the # group at the end, even though digits sort first", () => {
-    const groups = buildGroups([numero, jarvan, zoe], "family", "");
+    const groups = buildGroups([numero, jarvan, zoe], "family", "", null);
     expect(groups.map((g) => g.letter)).toEqual(["L", "Z", "#"]);
     expect(groups[2]?.contacts.map((c) => c.uid)).toEqual(["n1"]);
   });
 
   it("switches the grouping key with the sort toggle", () => {
     // given: Ezreal → E, Fiora → F, Jarvan → J
-    const groups = buildGroups([jarvan, fiora, ezreal], "given", "");
+    const groups = buildGroups([jarvan, fiora, ezreal], "given", "", null);
     expect(groups.map((g) => g.letter)).toEqual(["E", "F", "J"]);
   });
 
+  it("orders the sections and their names as the browser's language does", () => {
+    const named = (given: string) => makeContact({ uid: given, given });
+    const book = ["Örjan", "Åsa", "Zoe", "Anna", "Ägir", "Борис", "Анна"].map(named);
+    const names = (lang: string) =>
+      buildGroups(book, "given", "", null, lang).map((g) => [
+        g.letter,
+        ...g.contacts.map((c) => c.uid),
+      ]);
+    expect(names("sv")).toEqual([
+      ["A", "Anna"],
+      ["Z", "Zoe"],
+      ["Å", "Åsa"],
+      ["Ä", "Ägir"],
+      ["Ö", "Örjan"],
+      ["А", "Анна"],
+      ["Б", "Борис"],
+    ]);
+    expect(names("fr").slice(0, 3)).toEqual([
+      ["A", "Ägir", "Anna", "Åsa"],
+      ["O", "Örjan"],
+      ["Z", "Zoe"],
+    ]);
+  });
+
   it("filters by query before grouping", () => {
-    const groups = buildGroups([jarvan, fiora, ezreal], "family", "laur");
+    const groups = buildGroups([jarvan, fiora, ezreal], "family", "laur", null);
     expect(groups).toHaveLength(1);
     expect(groups[0]?.contacts.map((c) => c.uid)).toEqual(["l1"]);
   });
@@ -516,7 +612,7 @@ describe("contact ids", () => {
 
 describe("empty handlings", () => {
   it("buildGroups with no contacts returns no groups", () => {
-    expect(buildGroups([], "family", "")).toEqual([]);
+    expect(buildGroups([], "family", "", null)).toEqual([]);
   });
 
   it("trailingValueOf is null for a nameless, orgless card", () => {
@@ -556,7 +652,7 @@ describe("N components holding several values", () => {
 
   it("sorts and groups the card by the values read as one text", () => {
     const other = makeContact({ uid: "zoe", family: "Abel", given: "Zoé" });
-    const groups = buildGroups([other, alix], "given", "");
+    const groups = buildGroups([other, alix], "given", "", null);
     expect(groups.map((g) => [g.letter, g.contacts.map((c) => c.uid)])).toEqual([
       ["A", ["alix"]],
       ["Z", ["zoe"]],
@@ -565,39 +661,62 @@ describe("N components holding several values", () => {
   });
 
   it("finds the card by any of the values", () => {
-    expect(matchesQuery(searchTargetOf(alix), "alix")).toBe(true);
-    expect(buildGroups([alix], "family", "alix").flatMap((g) => g.contacts)).toEqual([alix]);
+    expect(matchesQuery(searchTargetOf(alix, null), "alix")).toBe(true);
+    expect(buildGroups([alix], "family", "alix", null).flatMap((g) => g.contacts)).toEqual([alix]);
+  });
+});
+
+describe("railSlotOf", () => {
+  it("gives a letter its own slot, or the dot that hides it", () => {
+    expect(railSlotOf(RAIL_LETTERS, RAIL_LETTERS, "M")).toBe(12);
+    // A • E • I • N • R • V • #
+    const short = railSlots(RAIL_LETTERS, 13 * RAIL_SLOT_MIN);
+    for (const [slot, letter] of short.entries()) {
+      if (letter !== null) expect(railSlotOf(RAIL_LETTERS, short, letter)).toBe(slot);
+    }
+    for (const [index, letter] of RAIL_LETTERS.entries()) {
+      const slot = railSlotOf(RAIL_LETTERS, short, letter);
+      expect(slot).toBeGreaterThanOrEqual(0);
+      if (short[slot] !== null) continue;
+      expect(RAIL_LETTERS.indexOf(short[slot - 1] ?? "")).toBeLessThan(index);
+      expect(RAIL_LETTERS.indexOf(short[slot + 1] ?? "")).toBeGreaterThan(index);
+    }
+  });
+
+  it("has none for an unknown letter or an empty rail", () => {
+    expect(railSlotOf(RAIL_LETTERS, RAIL_LETTERS, "é")).toBe(-1);
+    expect(railSlotOf(RAIL_LETTERS, [], "A")).toBe(-1);
   });
 });
 
 describe("railIndexAt", () => {
-  const short = railSlots(RAIL_SLOT_MIN * 13);
+  const short = railSlots(RAIL_LETTERS, RAIL_SLOT_MIN * 13);
 
   it("maps a full rail evenly onto the 27 letters", () => {
-    expect(railIndexAt(RAIL_LETTERS, 0)).toBe(0);
-    expect(railIndexAt(RAIL_LETTERS, 0.5)).toBe(13);
-    expect(railIndexAt(RAIL_LETTERS, 1)).toBe(26);
+    expect(railIndexAt(RAIL_LETTERS, RAIL_LETTERS, 0)).toBe(0);
+    expect(railIndexAt(RAIL_LETTERS, RAIL_LETTERS, 0.5)).toBe(13);
+    expect(railIndexAt(RAIL_LETTERS, RAIL_LETTERS, 1)).toBe(26);
   });
 
   it("gives a shown letter anywhere in its slot", () => {
     expect(short).toEqual(["A", null, "E", null, "J", null, "N", null, "R", null, "W", null, "#"]);
     for (const offset of [0.01, 0.5, 0.99]) {
-      expect(railIndexAt(short, offset / 13)).toBe(0);
-      expect(railIndexAt(short, (2 + offset) / 13)).toBe(4);
-      expect(railIndexAt(short, (12 + offset) / 13)).toBe(26);
+      expect(railIndexAt(RAIL_LETTERS, short, offset / 13)).toBe(0);
+      expect(railIndexAt(RAIL_LETTERS, short, (2 + offset) / 13)).toBe(4);
+      expect(railIndexAt(RAIL_LETTERS, short, (12 + offset) / 13)).toBe(26);
     }
   });
 
   it("spreads a dot's slot over the letters it hides", () => {
     // Between A and E, the dot stands for B, C and D.
-    expect([0.1, 0.5, 0.9].map((offset) => railIndexAt(short, (1 + offset) / 13))).toEqual([
-      1, 2, 3,
-    ]);
+    expect(
+      [0.1, 0.5, 0.9].map((offset) => railIndexAt(RAIL_LETTERS, short, (1 + offset) / 13)),
+    ).toEqual([1, 2, 3]);
   });
 
   it("clamps outside the column and has no letter on an empty rail", () => {
-    expect(railIndexAt(short, -1)).toBe(0);
-    expect(railIndexAt(short, 2)).toBe(26);
-    expect(railIndexAt([], 0.5)).toBeUndefined();
+    expect(railIndexAt(RAIL_LETTERS, short, -1)).toBe(0);
+    expect(railIndexAt(RAIL_LETTERS, short, 2)).toBe(26);
+    expect(railIndexAt(RAIL_LETTERS, [], 0.5)).toBeUndefined();
   });
 });

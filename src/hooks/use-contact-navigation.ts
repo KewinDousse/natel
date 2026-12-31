@@ -30,8 +30,9 @@ export function useContactNavigation({
   const [showDiscard, setShowDiscard] = useState(false);
   // Enter edit mode, keeping `anchor` (a section, or the top of the page) where
   // it is on the screen, and on a section the focus goes to its first field.
+  // An `added` field is brought clear of the sticky edit bar, as in the form.
   const enterEdit = useCallback(
-    (sectionId?: string) => {
+    (sectionId?: string, added = false) => {
       if (edit) return;
       const anchor = document.getElementById(sectionId ?? "fiche-top");
       const top = anchor?.getBoundingClientRect().top;
@@ -47,7 +48,9 @@ export function useContactNavigation({
           scrollParentOf(moved).scrollBy(0, moved.getBoundingClientRect().top - top);
         }
         if (sectionId) {
-          moved?.querySelector<HTMLElement>("input, textarea")?.focus({ preventScroll: true });
+          const field = moved?.querySelector<HTMLElement>("input, textarea");
+          if (added) field?.scrollIntoView?.({ block: "center" });
+          field?.focus({ preventScroll: true });
         }
       });
     },

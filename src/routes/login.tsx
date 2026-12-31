@@ -61,7 +61,7 @@ function LoginRoute() {
             <li
               key={tab}
               className={cn(
-                "flex flex-1 items-center justify-center border-b border-l border-brand-surface-foreground/35 text-small font-bold last:border-b-0",
+                "flex flex-1 items-center justify-center border-b border-l border-brand-surface-foreground/35 text-small font-semibold last:border-b-0",
                 tab === CURRENT_TAB && "bg-brand-surface-foreground text-brand-surface",
               )}
             >
@@ -72,7 +72,7 @@ function LoginRoute() {
 
         {/* On phones the wordmark and the language share one row where they fit, so the form starts high. */}
         <div>
-          <p className="hidden max-w-[22rem] text-xl font-bold leading-snug lg:block">
+          <p className="hidden max-w-[22rem] text-xl font-semibold leading-snug lg:block">
             {t("tagline")}
           </p>
           <p className="font-display text-[3rem] font-bold leading-[0.85] tracking-[-0.01em] min-[375px]:text-[3.5rem] lg:mt-6 lg:text-[clamp(8rem,13vw,13rem)] lg:leading-[0.78]">
@@ -155,7 +155,7 @@ function LoginLanguage({ id }: { id: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {/* On phones the select's value says what it is; the label stays for screen readers. */}
-      <label htmlFor={id} className="sr-only text-sm font-bold sm:not-sr-only">
+      <label htmlFor={id} className="sr-only text-sm font-semibold sm:not-sr-only">
         {t("lang_label")}
       </label>
       <LanguageSelect

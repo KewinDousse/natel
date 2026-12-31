@@ -1,0 +1,4 @@
+{
+  "type": "Changed",
+  "text": "Natel shows in English instead of French when the browser asks for neither, for example when it is set to German only."
+}

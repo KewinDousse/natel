@@ -69,6 +69,8 @@ export type DraftField = {
    *  Only value/type are mutated in place; all params, groups and the value
    *  type are written back unchanged. */
   _orig: ContactField;
+  /** Set on a row the form added: left blank, it counts for nothing. */
+  added?: true;
 };
 
 // ---------------------------------------------------------------------------
@@ -154,6 +156,11 @@ function samePlace(a: VCardAddressField, b: VCardAddressField | undefined): bool
 export function buildDraft(contact: Contact): ContactDraft {
   resetCounter();
   return draftOf(contact);
+}
+
+/** The draft a new contact starts from: its phone and e-mail rows are open, and blank. */
+export function buildNewDraft(contact: Contact): ContactDraft {
+  return { ...buildDraft(contact), tel: [newDraftPhone()], email: [newDraftField()] };
 }
 
 // Without resetting the ids, so it can run beside a draft being edited.
@@ -292,7 +299,23 @@ export function dirtyDiff(contact: Contact, draft: ContactDraft): DirtyFields {
   };
 }
 
-function fieldsDiffer(originals: ContactField[], drafts: DraftField[]): boolean {
+/** A blank row the form adds, of no kind. */
+export function newDraftField(): DraftField {
+  return { id: nextId(), value: "", type: "", _orig: { value: "" }, added: true };
+}
+
+/** A blank phone row the form adds: a mobile unless told otherwise. */
+export function newDraftPhone(): DraftField {
+  return { ...newDraftField(), type: "cell" };
+}
+
+/** The rows a save writes: a blank one the card holds stays, a blank one just added doesn't. */
+function writtenRows(drafts: DraftField[]): DraftField[] {
+  return drafts.filter((draft) => !draft.added || draft.value.trim().length > 0);
+}
+
+function fieldsDiffer(originals: ContactField[], rows: DraftField[]): boolean {
+  const drafts = writtenRows(rows);
   if (originals.length !== drafts.length) return true;
   return originals.some((orig, i) => {
     const draft = drafts[i];
@@ -752,8 +775,8 @@ export function applyDraft(contact: Contact, draft: ContactDraft, only?: DirtyFi
     f.fn = derivedFn;
   }
 
-  if (take("tel")) f.tel = draft.tel.map(fromDraftField);
-  if (take("email")) f.email = draft.email.map(fromDraftField);
+  if (take("tel")) f.tel = writtenRows(draft.tel).map(fromDraftField);
+  if (take("email")) f.email = writtenRows(draft.email).map(fromDraftField);
   if (take("nickname")) f.nickname = draft.nickname;
   if (take("adr")) f.adr = draft.adr.map(fromDraftAddress);
   if (take("bday")) f.bday = draft.bday !== null ? fromDraftBirthday(draft.bday) : null;

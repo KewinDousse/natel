@@ -58,8 +58,8 @@ func TestLoadSSOReadsAValidConfig(t *testing.T) {
 	}
 }
 
-func TestNatelLoginRefusesSSOVariables(t *testing.T) {
-	for _, mode := range []string{"", "natel_login"} {
+func TestCardDAVModeRefusesSSOVariables(t *testing.T) {
+	for _, mode := range []string{"", "carddav"} {
 		getenv, environ := ssoEnv(map[string]string{"NATEL_AUTH_MODE": mode})
 		if _, err := loadSSO(getenv, environ, readAccounts(accountsJSON), true); err == nil {
 			t.Fatalf("mode %q started with NATEL_SSO_* set", mode)
@@ -67,6 +67,16 @@ func TestNatelLoginRefusesSSOVariables(t *testing.T) {
 		env := map[string]string{"NATEL_AUTH_MODE": mode, "NATEL_SSO_LOGOUT_URL": ""}
 		if config, err := loadSSO(func(n string) string { return env[n] }, []string{"NATEL_AUTH_MODE=" + mode, "NATEL_SSO_LOGOUT_URL="}, nil, false); err != nil || config != nil {
 			t.Fatalf("mode %q without SSO variables: %+v, %v", mode, config, err)
+		}
+	}
+}
+
+// Without NATEL_SSO_* variables, so only the mode itself can be refused.
+func TestUnknownModesAreRefused(t *testing.T) {
+	for _, mode := range []string{"natel_login", "password", "CARDDAV"} {
+		env := map[string]string{"NATEL_AUTH_MODE": mode}
+		if _, err := loadSSO(func(n string) string { return env[n] }, []string{"NATEL_AUTH_MODE=" + mode}, nil, false); err == nil {
+			t.Fatalf("mode %q started", mode)
 		}
 	}
 }
@@ -359,7 +369,7 @@ func TestTheFormInEachMode(t *testing.T) {
 			t.Fatalf("form sign-in: %d", w.Code)
 		}
 	})
-	t.Run("natel_login says the form signs in", func(t *testing.T) {
+	t.Run("carddav says the form signs in", func(t *testing.T) {
 		h := newTestServer(t, fakeDav(t).URL, io.Discard)
 		if w := serve(h, viaProxy(sessionRequest(), "ada@corp")); w.Code != http.StatusUnauthorized || signInState(t, w) != signInForm {
 			t.Fatalf("GET /session: %d %s", w.Code, w.Body)

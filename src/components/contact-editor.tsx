@@ -4,7 +4,7 @@
  * optional sections open on demand. The page owns the draft, save and dialogs.
  */
 
-import { type ComponentProps, type Dispatch, useRef, useState } from "react";
+import { type ComponentProps, type Dispatch, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/react";
 import type { TranslationKey } from "@/i18n/setup";
 import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
@@ -15,11 +15,12 @@ import { ContactEditorAddresses } from "./contact-editor-addresses";
 import { ContactEditorBirthday } from "./contact-editor-birthday";
 import { ContactEditorEmails } from "./contact-editor-emails";
 import { ContactEditorIdentity } from "./contact-editor-identity";
-import { EditRow, ErrorText, GroupsEditor } from "./contact-editor-parts";
+import { EditRow, GroupsEditor } from "./contact-editor-parts";
 import { ContactEditorPhones } from "./contact-editor-phones";
 import { ContactEditorPhoto, type EditorPhoto } from "./contact-editor-photo";
 import { Section, TypeSelect } from "./contact-fields";
 import { fieldClass } from "./ui/button";
+import { ErrorText } from "./ui/field";
 import { GlobeIcon, NoteIcon, TagIcon, UsersIcon } from "./ui/icons";
 
 /** Optional sections the form shows only once they have something, or are asked for. */
@@ -62,6 +63,12 @@ export function ContactEditor({
   const shown = (section: Optional) =>
     opened.has(section) || contact.fields[section].length > 0 || draft[section].length > 0;
   const formRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // A new contact is typed at once, starting with its name.
+  useEffect(() => {
+    if (isNew) nameRef.current?.focus({ preventScroll: true });
+  }, [isNew]);
 
   // A section asked for gets the focus, once it is on the page.
   const open = (section: Optional | "bday", sectionId: string) => {
@@ -121,6 +128,7 @@ export function ContactEditor({
       />
 
       <ContactEditorIdentity
+        firstFieldRef={nameRef}
         draft={draft}
         dispatch={dispatch}
         errors={errors}
@@ -220,7 +228,7 @@ export function ContactEditor({
             <button
               type="button"
               onClick={onShowUnknown}
-              className="rounded-sm underline decoration-leader underline-offset-2 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-sm underline decoration-input underline-offset-2 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {unknownCount === 1
                 ? t("preserved_fields_1")

@@ -12,6 +12,7 @@ import { UploadIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { useBookTransfer } from "@/hooks/use-book-transfer";
 import { useDemoArrival } from "@/hooks/use-demo-arrival";
+import { useListPosition } from "@/hooks/use-list-position";
 import { useVcfDrop } from "@/hooks/use-vcf-drop";
 import { useI18n } from "@/i18n/react";
 import { bookParam, findBook } from "@/lib/book-param";
@@ -54,6 +55,8 @@ export function ContactsScreen() {
   const setSortBy = usePreferences((state) => state.setSortBy);
   const groupFilter = useSessionStore((state) => state.groupFilter);
   const setGroupFilter = useSessionStore((state) => state.setGroupFilter);
+
+  useListPosition(!hasContact, JSON.stringify([selectedBook?.href, groupFilter, sortBy]));
 
   // A contact, a new contact or the settings name the tab themselves.
   useEffect(() => {
@@ -122,6 +125,12 @@ export function ContactsScreen() {
       ? { kind: "loading" }
       : { kind: "failed", expired: loadError instanceof DavError && loadError.code === "AUTH" };
 
+  // A first load most likely brings contacts, so the invitation doesn't wait for
+  // them. Retrying a failed one clears its error, but not its count.
+  const canSelect =
+    books?.length !== 0 &&
+    (contacts ? contacts.length > 0 : (books ? contactsQuery : booksQuery).errorUpdateCount === 0);
+
   return (
     <>
       <div className="lg:grid lg:h-dvh lg:grid-rows-[auto_1fr]">
@@ -180,7 +189,7 @@ export function ContactsScreen() {
               onGroupFilter={setGroupFilter}
             />
           </div>
-          <ContactDetailPane hasContact={hasContact}>
+          <ContactDetailPane hasContact={hasContact} canSelect={canSelect}>
             <Outlet />
           </ContactDetailPane>
         </main>

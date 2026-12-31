@@ -1,6 +1,6 @@
 /**
- * The edit form's building blocks: a labelled field, a value row with its
- * type menu and remove button, an error line, and the groups editor.
+ * The edit form's building blocks: a value row with its type menu and remove
+ * button, and the groups editor.
  */
 
 import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
@@ -8,18 +8,6 @@ import { useI18n } from "@/i18n/react";
 import { cn } from "@/lib/utils";
 import { fieldClass } from "./ui/button";
 import { XSmallIcon } from "./ui/icons";
-
-export function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-sm font-bold">
-        {label}
-      </label>
-      {children(id)}
-    </div>
-  );
-}
 
 /**
  * A value with its type menu and its remove button, on one line when the
@@ -65,22 +53,14 @@ export function EditRow({
   );
 }
 
-export function ErrorText({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className="mt-1 text-sm text-destructive">
-      {children}
-    </p>
-  );
-}
-
-const LEAVES_FORM = "[data-leaves-form], a[href]";
+const LEAVES_FORM = "[data-leaves-form], a[href]:not([target='_blank'])";
 
 /**
  * Groups in edit mode (DESIGN.md): the chips gain a ×, and an "Ajouter un
  * groupe" input ends the line, suggesting the book's other group names.
  * Enter adds the typed name; leaving the field adds it only when
  * `joinsOnBlur` says so, and otherwise leaves it typed. A name still typed
- * when the form is left, through a link, a control marked
+ * when the form is left, through a link opening in this tab, a control marked
  * `data-leaves-form` or a dialog taking the focus (the discard dialog asks
  * about leaving), is dropped rather than added.
  */
@@ -127,7 +107,7 @@ export function GroupsEditor({
       {names.map((name) => (
         <li
           key={name}
-          className="inline-flex h-8 items-center gap-1 rounded-md bg-secondary pl-3 pr-1 text-sm font-medium text-secondary-foreground"
+          className="inline-flex h-8 items-center gap-1 rounded-md bg-secondary pl-3 pr-1 text-sm text-secondary-foreground"
         >
           {name}
           <button

@@ -199,3 +199,160 @@ describe("writing", () => {
     expect(line).toBe("BDAY:--0314");
   });
 });
+
+/** Some cards join the marker to VALUE with a comma instead of a semicolon (ADR 078). */
+describe("the marker joined to VALUE with a comma", () => {
+  const JOINED = "BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03";
+  const FIXTURE = readFileSync(
+    resolve(import.meta.dirname, "../fixtures/public/birthday-comma-omit-year.vcf"),
+    "utf8",
+  );
+  const noteChanged = (draft: ContactDraft) => {
+    draft.note = "Changed note";
+  };
+
+  it.each(["3.0", "4.0", "2.1"])("reads the birthday without a year in a %s card", (version) => {
+    const contact = parse(card(JOINED, version));
+    expect(contact.fields.bday).toMatchObject({ year: null, month: 5, day: 3 });
+    expect(buildDraft(contact).bday).toMatchObject({ year: "", month: "5", day: "3" });
+  });
+
+  it("reads the birthday without a year in a card without VERSION", () => {
+    const text = card(JOINED).replace("VERSION:3.0\r\n", "");
+    expect(parse(text).fields.bday).toMatchObject({ year: null, month: 5, day: 3 });
+  });
+
+  it("shows the day and the month only", () => {
+    const birthday = parse(FIXTURE).fields.bday;
+    expect(birthday && formatBirthday(birthday, "fr")).toBe("3 mai");
+  });
+
+  it("reads a date in the basic form", () => {
+    const bday = parse(card("BDAY;VALUE=date,x-apple-omit-year=1604:16040503")).fields.bday;
+    expect(bday).toMatchObject({ year: null, month: 5, day: 3 });
+  });
+
+  it("reads a year-less 29 February", () => {
+    const bday = parse(card("BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-02-29")).fields.bday;
+    expect(bday).toMatchObject({ year: null, month: 2, day: 29 });
+  });
+
+  it("keeps a year the marker doesn't name", () => {
+    const bday = parse(card("BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1987-05-03")).fields.bday;
+    expect(bday).toMatchObject({ year: 1987, month: 5, day: 3 });
+  });
+
+  it.each(["1604-13-03", "1604-05-32", "1604-02-30", "1604-05", "3 mai"])(
+    "reads no date in a value that is not a full date (%s)",
+    (value) => {
+      const bday = parse(card(`BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:${value}`)).fields.bday;
+      expect(bday).toMatchObject({ source: value, year: null, month: null, day: null });
+    },
+  );
+
+  it("keeps the whole card as written when only a note is added", () => {
+    const draft = buildDraft(parse(FIXTURE));
+    noteChanged(draft);
+    const saved = serialise(applyDraft(parse(FIXTURE), draft));
+    const lines = saved.split("\r\n").filter((line) => !/^(NOTE|REV)[;:]/.test(line));
+    expect(lines.join("\r\n")).toBe(FIXTURE);
+  });
+
+  it.each(["3.0", "4.0", "2.1"])(
+    "keeps the line as written in a %s card when another field changes",
+    (version) => {
+      expect(bdayLineAfter(card(JOINED, version), noteChanged)).toBe(JOINED);
+    },
+  );
+
+  it("keeps a date in the basic form as written when another field changes", () => {
+    const line = "BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:16040503";
+    expect(bdayLineAfter(card(line), noteChanged)).toBe(line);
+  });
+
+  it("keeps the line as written beside another parameter", () => {
+    const line = "BDAY;X-OTHER=1;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03";
+    expect(bdayLineAfter(card(line), noteChanged)).toBe(line);
+  });
+
+  it.each([
+    ["BDAY;VALUE=DATE,X-OTHER=1:1987-05-03", "BDAY;VALUE=DATE:19870503"],
+    ["BDAY;VALUE=TEXT,X-OTHER=1:circa 1987", "BDAY;VALUE=TEXT:circa 1987"],
+  ])("reads a 3.0 VALUE joined to another parameter as before (%s)", (line, saved) => {
+    expect(bdayLineAfter(card(line), noteChanged)).toBe(saved);
+  });
+
+  it("writes Apple's form, without the time, once a date-time is edited", () => {
+    const line = "BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03T10:00:00Z";
+    expect(bdayLineAfter(card(line), noteChanged)).toBe(line);
+    const edited = bdayLineAfter(card(line), (draft) => {
+      if (draft.bday) draft.bday = { ...draft.bday, month: "5", day: "4" };
+    });
+    expect(edited).toBe("BDAY;X-APPLE-OMIT-YEAR=1604;VALUE=DATE:16040504");
+  });
+
+  it("keeps the line as written after a nested card", () => {
+    const text = card(JOINED, "2.1").replace(
+      "FN:Bob Pommé\r\n",
+      "FN:Bob Pommé\r\nAGENT:\r\nBEGIN:VCARD\r\nFN:Agent\r\nEND:VCARD\r\n",
+    );
+    expect(parse(text).fields.bday).toMatchObject({ year: null, month: 5, day: 3 });
+    expect(bdayLineAfter(text, noteChanged)).toBe(JOINED);
+  });
+
+  it("writes Apple's form once the day is edited", () => {
+    const line = bdayLineAfter(card(JOINED), (draft) => {
+      if (draft.bday) draft.bday.day = "4";
+    });
+    expect(line).toBe("BDAY;X-APPLE-OMIT-YEAR=1604;VALUE=DATE:16040504");
+  });
+
+  it("writes a plain date when a date-time edited on another version of the card lands on the line", () => {
+    const draft = buildDraft(parse(card("BDAY:19870503T100000Z")));
+    if (draft.bday) draft.bday.day = "4";
+    const line = serialise(applyDraft(parse(card(JOINED)), draft))
+      .split("\r\n")
+      .find((written) => written.startsWith("BDAY"));
+    expect(line).toBe("BDAY;VALUE=DATE:19870504");
+  });
+
+  it("keeps the line as written inside a nested card", () => {
+    const text = card("BDAY:1987-03-14", "2.1").replace(
+      "FN:Bob Pommé\r\n",
+      `FN:Bob Pommé\r\nAGENT:\r\nBEGIN:VCARD\r\nFN:Agent\r\n${JOINED}\r\nEND:VCARD\r\n`,
+    );
+    const draft = buildDraft(parse(text));
+    noteChanged(draft);
+    expect(serialise(applyDraft(parse(text), draft))).toContain(`\r\n${JOINED}\r\n`);
+  });
+
+  it("leaves nothing of its own on the parameters it read", () => {
+    const text = card(JOINED).replace("FN:", `X-OTHER;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1\r\nFN:`);
+    expect(serialise(parse(text))).toContain("\r\nX-OTHER;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1\r\n");
+    for (const prop of componentOf(parse(text).raw).getAllProperties()) {
+      const [, params] = prop.toJSON() as [string, object];
+      expect(Object.getOwnPropertySymbols(params)).toEqual([]);
+    }
+  });
+
+  it("writes a plain date once a year is typed", () => {
+    const line = bdayLineAfter(card(JOINED), (draft) => {
+      if (draft.bday) draft.bday.year = "1990";
+    });
+    expect(line).toBe("BDAY;VALUE=DATE:19900503");
+  });
+
+  it("writes a 4.0 birthday without a year once the day is edited", () => {
+    const line = bdayLineAfter(card(JOINED, "4.0"), (draft) => {
+      if (draft.bday) draft.bday.day = "4";
+    });
+    expect(line).toBe("BDAY:--0504");
+  });
+
+  it("removes the birthday once its parts are cleared", () => {
+    const line = bdayLineAfter(card(JOINED), (draft) => {
+      if (draft.bday) draft.bday = { ...draft.bday, month: "", day: "" };
+    });
+    expect(line).toBeUndefined();
+  });
+});

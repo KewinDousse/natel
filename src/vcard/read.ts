@@ -10,11 +10,20 @@ import {
   type CardDate,
   type Contact,
   groupNameOf,
+  type OtherDate,
   typesIn,
   type VCardAddress,
 } from "../model/contact";
-import { appleOmittedYear } from "./apple-birthday";
-import { addressCodesOf, appleLabelOf, groupOf, valueText } from "./fields";
+import { appleOmittedYear, commaJoinedOmitYear, isCommaJoinedOmitYear } from "./apple-birthday";
+import {
+  addressCodesOf,
+  appleLabelOf,
+  appleLabelProperty,
+  groupOf,
+  unescapeText,
+  valueText,
+} from "./fields";
+import { dateIn } from "./ical-workarounds";
 import { componentOf, type RawComponent, type RawProperty } from "./raw";
 
 /** @internal Read ORG first component from a raw component. */
@@ -84,6 +93,8 @@ export function readBirthday(raw: RawComponent): Birthday | null {
   const jcal = prop.toJSON() as [string, Record<string, string | string[]>, string, unknown];
   const source = String(jcal[3] ?? "");
   const valueType = jcal[2] || undefined;
+  const joined = commaJoinedOmitYear(valueType, source);
+  if (joined) return { source, valueType, ...joined };
   let value: unknown;
   try {
     value = prop.getFirstValue();
@@ -101,6 +112,48 @@ export function readBirthday(raw: RawComponent): Birthday | null {
     return { source, valueType, ...parts, year: appleOmittedYear(raw, jcal[1], parts) };
   }
   return { source, valueType, year: null, month: null, day: null };
+}
+
+/** Apple's built-in label for the date `ANNIVERSARY` holds. */
+const ANNIVERSARY_LABEL = "_$!<Anniversary>!$_";
+
+/**
+ * @internal Read every `ANNIVERSARY` and `X-ABDATE` with a value (ADR 080),
+ * in the card's order, each with the properties it is read from: its own and
+ * its group's `X-ABLABEL`.
+ */
+export function readOtherDates(raw: RawComponent): { date: OtherDate; props: RawProperty[] }[] {
+  return raw
+    .getAllProperties()
+    .filter((prop) => prop.name === "anniversary" || prop.name === "x-abdate")
+    .flatMap((prop) => {
+      const value = readOtherDate(raw, prop);
+      if (value.source.trim() === "") return [];
+      const own = appleLabelProperty(raw, prop);
+      const ownLabel = appleLabelOf(raw, prop);
+      // A blank label names nothing: it stays among the details not shown.
+      if (own && ownLabel?.trim())
+        return { date: { ...value, label: ownLabel }, props: [prop, own] };
+      const date = prop.name === "anniversary" ? { ...value, label: ANNIVERSARY_LABEL } : value;
+      return { date, props: [prop] };
+    });
+}
+
+function readOtherDate(raw: RawComponent, prop: RawProperty): Birthday {
+  const [, params, valueType, value] = prop.toJSON() as [
+    string,
+    Record<string, string | string[]>,
+    string,
+    unknown,
+  ];
+  const written = String(value ?? "");
+  const noDate = { year: null, month: null, day: null };
+  if (valueType === "text") return { source: written, valueType, ...noDate };
+  const joined = commaJoinedOmitYear(valueType, written);
+  if (joined) return { source: written, valueType, ...joined };
+  const date = isCommaJoinedOmitYear(valueType) ? undefined : dateIn(written);
+  if (!date) return { source: unescapeText(written), valueType: "text", ...noDate };
+  return { ...date, valueType, year: appleOmittedYear(raw, params, date) };
 }
 
 /**

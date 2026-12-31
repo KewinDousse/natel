@@ -29,14 +29,15 @@ release checks before starting Natel; restart Natel after changing it.
 Development, preview and demo builds perform no external release checks.
 
 When a signed-in user opens the app, Natel can fetch
-`https://demo.natel.app/version.json` from GitHub Pages. The server shares an
-in-memory result for 24 hours across users and tabs. Failed attempts count toward
-this interval too. No checks run while the app is unused. Restarting Natel clears
-the cache, so the next use can check again.
+`https://demo.natel.app/version.json`. Your Natel server shares an in-memory
+result for 24 hours across users and tabs. Failed attempts count toward this
+interval too. No checks run while the app is unused. Restarting Natel clears the
+cache, so the next use can check again.
 
 The request contains no contacts, credentials, visitor IP addresses, installed
-version or instance identifier. GitHub Pages receives the server's public outbound
-IP address and may log it. The browser only contacts the Natel instance.
+version or instance identifier. Whoever serves that address receives your server's
+public outbound IP address: natel.app's [privacy page](https://natel.app/privacy/)
+says what is kept. The browser only contacts the Natel instance.
 A failed check never blocks contact loading or editing; it does not establish that
 the installation is up to date. The check has a five-second timeout, follows no
 redirects and accepts only a small release manifest from the fixed address.
@@ -61,7 +62,7 @@ across the instance, including failures.
 | `NATEL_TRUSTED_PROXIES` | (none) | The reverse proxies in front of Natel, as addresses or ranges separated by spaces (`172.16.0.0/12`), or `private_ranges` if nothing on those networks reaches Natel directly. The CardDAV server then sees each client's own address instead of the proxy's (see below). Only list your proxies: an address listed here can claim to be any client. |
 | `NATEL_HTTPS_ONLY_COOKIE` | `false` | Set it to `true` for HTTPS access: see [HTTPS session cookies](#https-session-cookies). |
 | `NATEL_UPDATE_CHECKS` | `true` | Set it to `false` to turn off every release check: see [Update checks](#update-checks). |
-| `NATEL_AUTH_MODE`, `NATEL_SSO_*` | `natel_login` | How users sign in: see [Sign-in from an SSO proxy](#sign-in-from-an-sso-proxy). |
+| `NATEL_AUTH_MODE`, `NATEL_SSO_*` | `carddav` | How users sign in: see [Sign-in from an SSO proxy](#sign-in-from-an-sso-proxy). |
 | `NATEL_ROOT` | `/usr/share/caddy` | The folder holding the contents of `dist/`, and nothing else. The image already has them there. |
 | `NATEL_ADMIN` | (off) | Caddy's admin API, which reconfigures Caddy without authentication, for anyone on the machine. Leave it off: nothing in Natel needs it. Only an unset variable or `off` keeps it off; an empty value turns it on at `localhost:2019`. |
 | `NATEL_SESSION_ADDR` | `127.0.0.1:2020` | Where `natel-session`, which holds sign-in sessions, listens for Caddy: a loopback address and a port. Change the port only if another service in the same network namespace uses it, as in [Host network, sidecars and pods](#host-network-sidecars-and-pods). |
@@ -70,6 +71,23 @@ across the instance, including failures.
 The container runs as an unprivileged user, UID 10001. A new named volume on
 `/data` needs nothing; a host directory mounted there must belong to that
 user (`chown -R 10001:10001`).
+
+### What 1.x keeps
+
+From 1.0.0 on, an install keeps working across 1.x releases without changing
+its configuration (ADR 083). That covers:
+
+- the settings this page documents;
+- the image's ports, 8080 and 8443, its `/data` and its UID;
+- `import natel.caddy` in a [Caddy that serves other
+  sites](bare-metal.md#in-a-caddy-that-serves-other-sites);
+- without Docker, Natel's own `Caddyfile` and `natel.caddy`, unedited and both
+  replaced at each update.
+
+It leaves out any other variable the code reads, the global options of a
+Caddy that serves other sites, the versions of Caddy, Go and Node an install
+without Docker needs, and the
+[Xandikos example](#protecting-xandikos-with-a-password).
 
 ### HTTPS session cookies
 
@@ -133,7 +151,8 @@ reaches the contacts. Put an authenticating proxy between them, and point
 [`tests/e2e/xandikos.Caddyfile`](../tests/e2e/xandikos.Caddyfile) is the Caddy
 site the end-to-end suite runs Xandikos behind, in its port form. Run it with
 the official Caddy image, mounted at `/etc/caddy/Caddyfile`, with the socket's
-folder shared. It reads these variables:
+folder shared. It is an example, which a release may change: keep your own
+copy. It reads these variables:
 
 | Variable                 | Value                                                                                                     |
 | ------------------------ | --------------------------------------------------------------------------------------------------------- |
@@ -220,8 +239,9 @@ Behind a proxy that signs users in, such as Authentik, Authelia or
 oauth2-proxy, Natel can take the user from the header the proxy sets
 instead of asking for a password (ADR 071). `NATEL_AUTH_MODE` chooses:
 
-- `natel_login`, the default: the sign-in form only. Natel refuses to
-  start if a `NATEL_SSO_*` variable is set to a value.
+- `carddav`, the default: the sign-in form only, where users type their
+  CardDAV server's username and password. Natel refuses to start if a
+  `NATEL_SSO_*` variable is set to a value.
 - `sso`: the header only. A user the accounts file doesn't list sees that
   no address book is set up for them.
 - `mixed`: the header for the users the accounts file lists, the form for
@@ -341,8 +361,8 @@ with a reverse proxy, as in the Traefik example above, needs none of this.
 
 ### Without Docker
 
-Natel is static files, a Caddyfile and a small Go binary, so it runs on any
-machine with Caddy.
+Natel is static files, a Caddy configuration and a small Go binary, so it
+runs on any machine with Caddy.
 [bare-metal.md](bare-metal.md) covers the build, what changes in the settings,
 and the defaults to change for it to stay safe.
 

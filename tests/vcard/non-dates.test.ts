@@ -35,8 +35,11 @@ describe.each(["3.0", "4.0"])("%s date that is not a date", (version) => {
     for (const line of lines) expect(second).toContain(`\r\n${line}\r\n`);
   });
 
-  it("is listed as written among the card's unshown properties", () => {
-    expect(unshownLinesOf(card(version, lines).unshown, { datesShown: false })).toEqual(lines);
+  it("is listed as written among the card's unshown properties, unless the page shows it", () => {
+    const [shown, ...unshown] = lines;
+    const contact = card(version, lines);
+    expect(contact.otherDates.map(({ source }) => `ANNIVERSARY:${source}`)).toEqual([shown]);
+    expect(unshownLinesOf(contact.unshown, { datesShown: false })).toEqual(unshown);
   });
 });
 

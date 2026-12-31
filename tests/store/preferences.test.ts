@@ -43,11 +43,10 @@ beforeEach(() => {
     sortBy: "given",
     theme: null,
     mapApp: null,
-    labelPosition: "auto",
     avatarShape: "round",
     showCardDates: false,
-    phoneFormat: "raw",
-    phoneDefaultCountry: null,
+    phoneFormat: "local",
+    phoneCountry: null,
   });
 });
 
@@ -142,18 +141,6 @@ describe("what the preferences hold", () => {
   });
 });
 
-describe("label position", () => {
-  it("preserves other preferences and removes only the automatic choice", () => {
-    usePreferences.getState().setMapApp("osm");
-    usePreferences.getState().setLabelPosition("left");
-    expect(stored()).toEqual({ map: "osm", labelPosition: "left" });
-    usePreferences.getState().setLabelPosition("above");
-    expect(stored()).toEqual({ map: "osm", labelPosition: "above" });
-    usePreferences.getState().setLabelPosition("auto");
-    expect(stored()).toEqual({ map: "osm" });
-  });
-});
-
 describe("contact image shape", () => {
   it("defaults to round images", () => {
     expect(usePreferences.getInitialState().avatarShape).toBe("round");
@@ -187,19 +174,19 @@ describe("card dates", () => {
 });
 
 describe("phone number format", () => {
-  it("defaults to raw and stores explicit format and default country choices", () => {
-    expect(usePreferences.getInitialState().phoneFormat).toBe("raw");
-    expect(usePreferences.getInitialState().phoneDefaultCountry).toBeNull();
+  it("defaults to local with no country, and stores explicit format and country choices", () => {
+    expect(usePreferences.getInitialState().phoneFormat).toBe("local");
+    expect(usePreferences.getInitialState().phoneCountry).toBeNull();
     usePreferences.getState().setSortBy("family");
     usePreferences.getState().setPhoneFormat("international");
-    usePreferences.getState().setPhoneDefaultCountry("FR");
+    usePreferences.getState().setPhoneCountry("FR");
     expect(stored()).toEqual({
       sort: "family",
       phoneFormat: "international",
-      phoneDefaultCountry: "FR",
+      phoneCountry: "FR",
     });
-    usePreferences.getState().setPhoneFormat("raw");
-    usePreferences.getState().setPhoneDefaultCountry(null);
+    usePreferences.getState().setPhoneFormat("local");
+    usePreferences.getState().setPhoneCountry(null);
     expect(stored()).toEqual({ sort: "family" });
   });
 });

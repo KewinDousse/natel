@@ -9,16 +9,17 @@ import { devSession } from "./session/dev-session.ts";
 import { DEMO_BOOKS } from "./src/dav/demo-seed.ts";
 import { proxyLocation } from "./src/dav/proxy-location.ts";
 
-// The app's security headers, read from the Caddyfile so the e2e suite runs
+// The app's security headers, read from natel.caddy so the e2e suite runs
 // the production bundle under the headers users get.
-const caddyfile = readFileSync(`${import.meta.dirname}/Caddyfile`, "utf8");
-const snippet = /\(security_headers\)\s*\{\s*header\s*\{([^}]*)\}/.exec(caddyfile)?.[1] ?? "";
+const natelCaddy = readFileSync(`${import.meta.dirname}/natel.caddy`, "utf8");
+const snippet =
+  /\(natel_security_headers\)\s*\{\s*header\s*\{([^}]*)\}/.exec(natelCaddy)?.[1] ?? "";
 const securityHeaders: Record<string, string> = {};
 for (const [, name, value] of snippet.matchAll(/^\s*([\w-]+) "([^"]+)"$/gm)) {
   if (name && value) securityHeaders[name] = value;
 }
 const csp = securityHeaders["Content-Security-Policy"];
-if (!csp) throw new Error("No Content-Security-Policy in the Caddyfile's security_headers");
+if (!csp) throw new Error("No Content-Security-Policy in natel.caddy's natel_security_headers");
 
 // The demo build (ADR 025): an in-memory CardDAV stand-in.
 const demo = process.env.VITE_DEMO === "1";
@@ -60,7 +61,6 @@ export function demoPages(): string[] {
     "login",
     "logout",
     "settings",
-    "settings/help",
     ...DEMO_BOOKS.flatMap(({ slug, cards }) => [
       `contacts/${slug}`,
       `contacts/${slug}/new`,
@@ -137,7 +137,7 @@ function demoStaticHost(): Plugin {
   };
 }
 
-/** What the /dav proxy relays: the methods the app sends, as in the Caddyfile. */
+/** What the /dav proxy relays: the methods the app sends, as in natel.caddy. */
 const DAV_METHODS = ["PROPFIND", "REPORT", "PUT", "DELETE"];
 const davOrigin = process.env.VITE_DAV_URL;
 
@@ -165,7 +165,7 @@ export default defineConfig({
   server: {
     // VITE_DAV_URL must be origin-only (scheme://host[:port], no path).
     // When set, requests to /dav/* are proxied to the CardDAV server.
-    // The same escaped-path prefix removal as the production Caddyfile:
+    // The same escaped-path prefix removal as natel.caddy's:
     // /dav/dav.php/... reaches {$CARDDAV_URL}/dav.php/...
     proxy: davOrigin
       ? {
@@ -173,14 +173,14 @@ export default defineConfig({
             target: davOrigin,
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/dav/, ""),
-            // Same as the Caddyfile: only the methods the app sends.
+            // Same as natel.caddy: only the methods the app sends.
             bypass: (req, res) => {
               if (res && !DAV_METHODS.includes(req.method ?? "")) {
                 res.writeHead(405, { Allow: DAV_METHODS.join(", ") }).end();
                 return req.url;
               }
             },
-            // Same as the Caddyfile's header_up and header_down: map redirects
+            // Same as natel.caddy's header_up and header_down: map redirects
             // under /dav, drop the challenge that opens the browser's login
             // prompt, let no cookie through either way, and drop the server's
             // software and version.

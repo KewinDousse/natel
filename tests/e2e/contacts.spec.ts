@@ -85,7 +85,7 @@ test("rejects a wrong password", async ({ page }) => {
 test("signs in, opens a contact and signs out", async ({ page }) => {
   await signIn(page);
   await openAda(page);
-  await expect(page.getByRole("link", { name: "079 000 00 01" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "+41 79 000 00 01" }).first()).toBeVisible();
   // On a phone the contact is its own screen, without the header.
   if (test.info().project.name === "mobile") {
     await page.getByRole("link", { name: "Back to “Contacts”" }).filter({ visible: true }).click();
@@ -223,7 +223,7 @@ test("refuses the merge when the other client changed the phones too", async ({ 
   await dialog.getByRole("radio", { name: /Keep the other version/ }).check();
   await dialog.getByRole("button", { name: "Discard my changes" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("link", { name: "079 000 00 21" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "+41 79 000 00 21" }).first()).toBeVisible();
 });
 
 test("merges the fields the user changed into the other version after a conflict", async ({
@@ -348,7 +348,7 @@ test("does not delete a contact changed on the server since it was opened", asyn
   expect(await getCard("ada")).toContain("+41 79 000 00 21");
 
   await page.getByRole("alert").getByRole("button", { name: "Reload" }).click();
-  await expect(page.getByRole("link", { name: "079 000 00 21" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "+41 79 000 00 21" }).first()).toBeVisible();
 });
 
 test("a background refresh during editing does not write over another client's change", async ({

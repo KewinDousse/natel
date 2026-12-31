@@ -29,7 +29,6 @@ for (const path of [
   "./contacts/runeterra/p01?edit=true",
   "./contacts/runeterra/new",
   "./settings",
-  "./settings/help",
 ]) {
   test(`shows the mark in the top bar of ${path} at 320px`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });

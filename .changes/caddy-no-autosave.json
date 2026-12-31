@@ -1,0 +1,4 @@
+{
+  "type": "Security",
+  "text": "Caddy no longer writes its config to disk (`caddy/autosave.json` in its config folder, in the image and bare metal), where the secret it shares with `natel-session` let anyone who could read the file while Natel ran trade a session cookie for the CardDAV password."
+}

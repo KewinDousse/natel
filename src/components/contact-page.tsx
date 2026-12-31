@@ -8,17 +8,27 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useParams, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Link, useParams, useRouter } from "@tanstack/react-router";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { useContactGroupEdits } from "@/hooks/use-contact-group-edits";
 import { useContactNavigation } from "@/hooks/use-contact-navigation";
 import { useEditShortcuts } from "@/hooks/use-edit-shortcuts";
+import { useListLink } from "@/hooks/use-list-link";
 import { usePhotoChoice } from "@/hooks/use-photo-choice";
 import { type I18nContextValue, useI18n } from "@/i18n/react";
 import { bookParam } from "@/lib/book-param";
 import {
   applyDraft,
   buildDraft,
+  buildNewDraft,
   type CardConflict,
   type ConflictOutcome,
   type ContactDraft,
@@ -67,18 +77,20 @@ import { usePreferences } from "@/store/preferences";
 import { useAuth, useSelectedBook, useSessionStore } from "@/store/session";
 import { ConflictDialog } from "./conflict-dialog";
 import { ConfirmDialog, UnshownPropertiesDialog } from "./contact-dialogs";
-import { ContactEditBar } from "./contact-edit-bar";
+import { ContactEditBar, type SaveError } from "./contact-edit-bar";
 import { ContactEditor } from "./contact-editor";
 import { ContactManageMenu } from "./contact-manage-menu";
 import { ContactManageNotice, type ManageFailure } from "./contact-manage-notice";
 import { ContactView } from "./contact-view";
 import { GroupFormatDialog } from "./group-format-dialog";
+import { StateBox } from "./list-states";
 import { MobileTopBar } from "./mobile-top-bar";
 import { MoveDialog } from "./move-dialog";
 import { PhotoCropDialog } from "./photo-crop-dialog";
+import { buttonClass } from "./ui/button";
 import { SpinnerIcon, TrashIcon } from "./ui/icons";
 import { useToast } from "./ui/toast";
-import { writeErrorText } from "./write-error";
+import { isExpired, writeErrorText } from "./write-error";
 
 const NO_GROUPS: BookGroupFormats = { cards: new Set(), categories: new Set(), complete: true };
 
@@ -171,16 +183,16 @@ function nameOf(card: Contact, t: I18nContextValue["t"]): string {
 
 function NotFoundView() {
   const { t } = useI18n();
+  const list = useListLink();
   return (
     <>
       <MobileTopBar />
       <div className="mx-auto w-full max-w-[44rem] px-5 pb-10 pt-6 sm:px-8 lg:px-10 lg:pt-10 xl:px-14">
-        <div className="px-4 py-14 text-center">
-          <p className="font-display text-3xl font-bold leading-tight">{t("contact_not_found")}</p>
-          <p className="mt-2 text-sm leading-snug text-muted-foreground">
-            {t("contact_not_found_body")}
-          </p>
-        </div>
+        <StateBox title={t("contact_not_found")} hint={t("contact_not_found_body")}>
+          <Link {...list} activeOptions={{ exact: true }} className={buttonClass()}>
+            {t("back_to_list")}
+          </Link>
+        </StateBox>
       </div>
     </>
   );
@@ -246,7 +258,8 @@ function ContactFiche({
   // ETag, so a change made elsewhere meanwhile comes back as a 412 instead of
   // being written over.
   const [editBase, setEditBase] = useState(contact);
-  const initialDraft = useMemo(() => buildDraft(contact), [contact]);
+  const startDraft = isNew ? buildNewDraft : buildDraft;
+  const initialDraft = useMemo(() => startDraft(contact), [contact, startDraft]);
   const [draft, dispatch] = useReducer(draftReducer, initialDraft);
   // The draft as it is now, for a save that ends after it changed.
   const draftRef = useRef(draft);
@@ -281,7 +294,7 @@ function ContactFiche({
     () => (booksQuery.data ?? []).filter((book) => book.href !== selectedBook?.href),
     [booksQuery.data, selectedBook],
   );
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<SaveError | null>(null);
   const showToast = useToast();
   const [showUnshown, setShowUnshown] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -345,13 +358,23 @@ function ContactFiche({
   );
 
   // Draft and base are taken from the current version when edit mode starts,
-  // and deliberately not refreshed while editing.
+  // and deliberately not refreshed while editing. A layout effect, so the form
+  // is never seen, nor its first field looked for, on an earlier draft.
   const prevEdit = useRef(edit);
-  useEffect(() => {
+  /** The field to open the form on, when the reading view asked to add one. */
+  const adding = useRef<"tel" | "email" | null>(null);
+  useLayoutEffect(() => {
     if (edit && !prevEdit.current) {
       setManageFailure(null);
       setEditBase(contact);
-      dispatch({ type: "REBUILD", draft: buildDraft(contact) });
+      const rebuilt = buildDraft(contact);
+      dispatch({ type: "REBUILD", draft: rebuilt });
+      // A blank line the card holds takes the value, rather than a second one.
+      const field = adding.current;
+      adding.current = null;
+      if (field && rebuilt[field].length === 0) {
+        dispatch({ type: field === "tel" ? "ADD_TEL" : "ADD_EMAIL" });
+      }
       resetGroups(groups);
     }
     prevEdit.current = edit;
@@ -381,7 +404,7 @@ function ContactFiche({
   const exitEdit = useCallback(
     (savedId?: string) => {
       editSession.current++;
-      dispatch({ type: "REBUILD", draft: buildDraft(contact) });
+      dispatch({ type: "REBUILD", draft: startDraft(contact) });
       setDraftGroups(groups);
       clearGroupFailures();
       setErrors({});
@@ -414,6 +437,7 @@ function ContactFiche({
     },
     [
       contact,
+      startDraft,
       groups,
       router,
       routeId,
@@ -455,8 +479,10 @@ function ContactFiche({
   // The form never opens under a move or a delete in flight: its result
   // would take the page away with what was typed.
   const startEdit = useCallback(
-    (sectionId?: string) => {
-      if (!busy) enterEdit(sectionId);
+    (sectionId?: string, row: "tel" | "email" | null = null) => {
+      if (busy) return;
+      adding.current = row;
+      enterEdit(sectionId, row !== null);
     },
     [busy, enterEdit],
   );
@@ -547,9 +573,11 @@ function ContactFiche({
   // Validate on blur
   const handleBlurValidate = useCallback(() => {
     const validation = validateDraft(draft, dirty);
+    // The form opens in the name: leaving it blank to start elsewhere is no mistake yet.
+    if (isNew && errors.name === undefined) delete validation.name;
     setErrors(validation);
     if (invalidCount > 0) setInvalidCount(Object.keys(validation).length);
-  }, [draft, dirty, invalidCount]);
+  }, [draft, dirty, invalidCount, isNew, errors.name]);
 
   // After the contact's card: its group changes, then the end of the save.
   // Group changes that fail leave the save in place and stay pending, in
@@ -571,7 +599,7 @@ function ContactFiche({
       };
       if (hasGroupChanges(pending) && !selectedBook) {
         keepEditing();
-        setSaveError(t("err_save_unexpected"));
+        setSaveError({ kind: "error", text: t("err_save_unexpected") });
         setSaveStatus("idle");
         return;
       }
@@ -612,10 +640,14 @@ function ContactFiche({
           let fetched: Contact;
           try {
             fetched = await refetchCard(editBase.href);
-          } catch {
+          } catch (readErr) {
             if (session !== editSession.current) return;
             setConflict(null);
-            setSaveError(t("conflict_unread"));
+            setSaveError(
+              isExpired(readErr)
+                ? { kind: "expired" }
+                : { kind: "error", text: t("conflict_unread") },
+            );
             setSaveStatus("idle");
             return;
           }
@@ -628,9 +660,15 @@ function ContactFiche({
           // likely an earlier attempt whose answer was lost: the list should
           // be reloaded instead.
           setSaveError(
-            err instanceof DavError && err.code === "CONFLICT"
-              ? t("err_create_exists")
-              : writeErrorText(err, "save", t, locale),
+            isExpired(err)
+              ? { kind: "expired" }
+              : {
+                  kind: "error",
+                  text:
+                    err instanceof DavError && err.code === "CONFLICT"
+                      ? t("err_create_exists")
+                      : writeErrorText(err, "save", t, locale),
+                },
           );
         }
         setSaveStatus("idle");
@@ -1049,6 +1087,7 @@ function ContactFiche({
           contact={contact}
           groups={groups}
           onEdit={startEdit}
+          onAdd={(field) => startEdit(`sec-${field}`, field)}
           editDisabled={busy}
           manage={manageMenu("md")}
           notice={
@@ -1125,6 +1164,7 @@ function ContactFiche({
 
       {managing?.command === "move" && (
         <MoveDialog
+          name={pageName}
           books={otherBooks}
           running={saveStatus === "moving"}
           spinner={<SpinnerIcon />}

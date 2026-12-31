@@ -1,10 +1,11 @@
 # Base images are pinned by digest; Dependabot moves the digests.
 # Build stage. Its output is static files, the same for every platform: it
 # runs once, natively, and each platform's image copies it.
-FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
+FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
+# The build runs third-party code, so it gets Alpine's package fixes too.
 # Corepack and pnpm handle installs; the bundled npm is not needed.
-RUN apk add --no-cache zlib=1.3.2-r1 \
+RUN apk upgrade --no-cache \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN corepack enable && pnpm install --frozen-lockfile
@@ -14,7 +15,7 @@ RUN corepack enable && NATEL_REVISION="$NATEL_REVISION" pnpm build
 
 # The session process (ADR 032): a static binary, cross-compiled natively
 # for each platform like the build stage above.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS session
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS session
 WORKDIR /src
 COPY session/ ./
 ARG TARGETOS TARGETARCH
@@ -29,19 +30,21 @@ RUN setcap -r /usr/bin/caddy
 
 # Runtime stage: what the official image adds to Alpine, minus curl and
 # libcap, which nothing here runs.
-FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # Caddy runs as an unprivileged user, owning what it writes: certificates in
-# /data, the autosaved config in /config.
-RUN apk add --no-cache ca-certificates mailcap zlib=1.3.2-r1 \
+# /data.
+# The upgrade takes Alpine's package fixes as soon as they are published,
+# trading Dependabot's delay and a reproducible layer for faster fixes.
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates mailcap \
   && addgroup -S -g 10001 natel && adduser -S -D -H -u 10001 -G natel -s /sbin/nologin natel \
-  && mkdir -p /config/caddy /data/caddy /etc/caddy /usr/share/caddy \
-  && chmod 1777 /config/caddy /data/caddy \
-  && chown -R natel:natel /data /config
+  && mkdir -p /data/caddy /etc/caddy /usr/share/caddy \
+  && chmod 1777 /data/caddy \
+  && chown -R natel:natel /data
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=builder /app/dist /usr/share/caddy
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile natel.caddy /etc/caddy/
 COPY --from=session /natel-session /usr/bin/natel-session
-ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data \
+ENV XDG_DATA_HOME=/data \
   NATEL_HTTP_PORT=8080 NATEL_HTTPS_PORT=8443 \
   NATEL_SESSION_ADDR=127.0.0.1:2020 NATEL_HEALTH_PORT=2021
 WORKDIR /srv

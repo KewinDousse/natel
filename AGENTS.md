@@ -166,10 +166,10 @@ not build on it. Stop when none is left.
 
 When a step needs the maintainer (a tag or a publication, a check on a real
 device, an asset or a design to provide), do the part that does not depend
-on it and merge it with a pull request that references the issue without
-closing it. Then comment on the issue with what is left for the
-maintainer, and move on. When the maintainer's part comes first, only
-comment with what is needed, and move on.
+on it in a pull request that references the issue without closing it. Then
+comment on the issue with what is left for the maintainer, and move on. When
+the maintainer's part comes first, only comment with what is needed, and move
+on.
 
 An issue whose body has a bold item starting with « Decision » that
 calls for an ADR starts with a pull request that only proposes the ADR in
@@ -254,19 +254,36 @@ what the code, its tests or the design documents hold.
    `<details>` block, each round's items and what was done about them, for
    later sessions. A question goes in a new comment, as below, since an
    edit notifies nobody; the review comment only points to it.
-6. Except for an ADR proposal, mark it ready and squash-merge it once the
-   last review has no blocking or major item, `src/vcard/` and `src/dav/`
-   included, and CI is green. Marking it ready starts CI, the only place
-   Baïkal runs. On a documentation-only change, as `CONTRIBUTING.md`'s
-   « Pull requests » defines it, the other checks pass without testing. The
-   squash title is the pull request's title, without the ` (#N)` GitHub
-   appends, with only the trailers as body.
+6. Except for an ADR proposal, which stays a draft, mark it ready once the
+   last review has no blocking or major item. That starts CI, the only place
+   Baïkal runs. When CI is green, squash-merge it if « Merging without
+   approval » below allows it or the maintainer has approved it. Otherwise
+   leave it open, and move on as for any issue waiting on the maintainer. On a
+   documentation-only change, as `CONTRIBUTING.md`'s « Pull requests » defines
+   it, the other checks pass without testing. The squash title is the pull
+   request's title, without the ` (#N)` GitHub appends, with only the trailers
+   as body.
 7. Report in a few lines: what changed, the review rounds, and whether
-   `src/vcard/` or `src/dav/` was touched (the maintainer reads those diffs
-   after the merge). Then go on to the next step.
+   `src/vcard/` or `src/dav/` was touched. Then go on to the next step.
 
 Never merge on red CI and never re-run it hoping for green: fix the failure
 within the step, or, when it lies outside, ask the maintainer about it.
+
+## Merging without approval
+
+A session can merge a pull request without the maintainer's approval only when
+both hold:
+
+- it has change notes, all of type `None`, and the review agrees that nothing
+  changes for users or operators;
+- it leaves alone, wherever they live: the code that reads or writes vCards,
+  talks to the CardDAV server or handles sign-in and sessions; the ADRs; the
+  documentation for users and operators; dependencies, base images and actions
+  included; what publishes a release; and the rules for agents and
+  contributors.
+
+In doubt, it asks. Before merging, it starts the review comment with « Merged
+without approval », then one line per choice it made.
 
 ## Reviewing a change
 
@@ -294,11 +311,15 @@ diff, no feature ideas.
 
 Ask before adding a dependency, for a decision that belongs in an ADR, for a
 design not drawn in `docs/DESIGN.md`, when four review rounds do not
-converge, and whenever in doubt. Asking means: post the question as a comment
-on the pull request (on the issue when there is none yet) so a later
-session sees it, leave the pull request as a draft, do not merge, and move
-on as for any issue waiting on the maintainer. When the session stops,
-its last message lists every open question.
+converge, and whenever in doubt about what users get or what a save writes.
+Any other choice, such as a name or how a test is built, is the session's to
+make.
+
+Asking means: post the question as a comment on the pull request (on the
+issue when there is none yet) so a later session sees it, leave the pull
+request as a draft, do not merge, and move on as for any issue waiting on the
+maintainer. When the session stops, its last message lists every open
+question.
 
 ## Commits
 

@@ -139,7 +139,7 @@ export function BookSwitcher({
           }
         }}
         className={cn(
-          "inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+          "inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
           FOCUS_RING,
         )}
       >
@@ -171,7 +171,7 @@ export function BookSwitcher({
                     onSelect(book);
                     close();
                   }}
-                  className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                  className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                 >
                   <span className="truncate">{book.displayName || book.href}</span>
                   {checked && (
@@ -195,7 +195,7 @@ export function BookSwitcher({
                 close();
                 onExport();
               }}
-              className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
+              className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
             >
               <DownloadIcon className="size-4 text-muted-foreground" />
               <span className="truncate">
@@ -215,7 +215,7 @@ export function BookSwitcher({
                 fileRef.current?.click();
                 close();
               }}
-              className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
+              className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
             >
               <UploadIcon className="size-4 text-muted-foreground" />
               <span className="truncate">{t("menu_import")}</span>

@@ -75,13 +75,13 @@ export function UpdateStatus() {
     <>
       {highlighted && (
         <div className="space-y-2 rounded-md border bg-muted px-4 py-3 lg:bg-background text-sm">
-          <p className="font-bold">{t("update_available", { version: release.version })}</p>
+          <p className="font-semibold">{t("update_available", { version: release.version })}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a
               href={release.releaseUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={`inline-flex min-h-10 items-center font-bold underline underline-offset-2 ${FOCUS_RING}`}
+              className={`inline-flex min-h-10 items-center font-semibold underline underline-offset-2 ${FOCUS_RING}`}
             >
               {t("update_notes")}
             </a>
@@ -126,7 +126,7 @@ export function UpdateStatus() {
         <div className="space-y-2">
           <button
             type="button"
-            className={buttonClass({ variant: "outline", size: "sm" })}
+            className={buttonClass({ variant: "secondary", size: "sm" })}
             aria-disabled={check.isPending}
             onClick={() => {
               if (!check.isPending) check.mutate();

@@ -1,4 +1,4 @@
 {
   "type": "Upgrade notes",
-  "text": "Phone numbers are now shown as stored by default; choose Local or International under Contact details, and a default country if numbers written nationally should be formatted."
+  "text": "Phone numbers are no longer read as Swiss: Local now leaves out the country code only for numbers from the default country, which each user chooses under Settings → Contact details."
 }

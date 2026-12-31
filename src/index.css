@@ -25,6 +25,8 @@
   color-scheme: light;
   --background: oklch(1 0 0); /* #FFFFFF */
   --foreground: oklch(0.21 0.008 274.5); /* #17181C */
+  /* The reading pane, a shade off the list's white. */
+  --pane: oklch(0.982 0.003 84.6); /* #FAF9F7 */
   --card: oklch(1 0 0); /* #FFFFFF */
   --card-foreground: oklch(0.21 0.008 274.5); /* #17181C */
   --popover: oklch(1 0 0); /* #FFFFFF */
@@ -35,20 +37,23 @@
   --brand-foreground: oklch(1 0 0); /* #FFFFFF */
   --brand-surface: oklch(0.569 0.213 29); /* #D8261D */
   --brand-surface-foreground: oklch(1 0 0); /* #FFFFFF */
-  --secondary: oklch(0.946 0 0); /* #EDEDEC */
+  --secondary: oklch(0.918 0.003 106.5); /* #E4E4E2 */
+  --secondary-hover: oklch(0.882 0.003 106.5); /* #D8D8D6 */
   --secondary-foreground: oklch(0.21 0.008 274.5); /* #17181C */
   --muted: oklch(0.967 0 0); /* #F4F4F3 */
   --muted-foreground: oklch(0.493 0.011 273.2); /* #5F6168 */
   --accent: oklch(0.958 0 0); /* #F1F1F0 */
   --accent-foreground: oklch(0.21 0.008 274.5); /* #17181C */
-  --selection: oklch(0.954 0.02 25.2); /* #FDEBE9 */
+  --selection: oklch(0.965 0.014 28); /* #FDF0EE */
   --selection-foreground: oklch(0.21 0.008 274.5); /* #17181C */
+  /* Red text on the selection: --brand falls just under 4.5:1 there. */
+  --selection-brand: oklch(0.56 0.213 29); /* #D52119 */
   --destructive: oklch(0.501 0.178 28.7); /* #B3261E */
   --destructive-foreground: oklch(1 0 0); /* #FFFFFF */
-  --border: oklch(0.918 0.003 106.5); /* #E4E4E2 */
-  --input: oklch(0.587 0.009 271.3); /* #7A7C82 */
+  --border: oklch(0.94 0.003 106.5); /* #EBEBE9 */
+  --input: oklch(0.641 0.011 273.3); /* #8A8C93 */
   --ring: oklch(0.21 0.008 274.5); /* #17181C */
-  --leader: oklch(0.789 0.006 274.9); /* #B9BABE */
+  --leader: oklch(0.858 0.004 271.4); /* #CFD0D3 */
   --highlight: oklch(0.903 0.05 25.7); /* #FFD3CE */
   --highlight-foreground: oklch(0.21 0.008 274.5); /* #17181C */
   --avatar: oklch(0.952 0.003 106.4); /* #EFEFED */
@@ -78,6 +83,7 @@
   color-scheme: dark;
   --background: oklch(0.187 0.006 271.1); /* #121316 */
   --foreground: oklch(0.943 0 0); /* #ECECEC */
+  --pane: oklch(0.227 0.008 274.6); /* #1B1C20 */
   --card: oklch(0.257 0.009 276.7); /* #222328 */
   --card-foreground: oklch(0.943 0 0); /* #ECECEC */
   --popover: oklch(0.274 0.009 276.8); /* #26272C */
@@ -88,14 +94,16 @@
   --brand-foreground: oklch(0.154 0.04 31.1); /* #1A0503 */
   --brand-surface: oklch(0.462 0.167 28.7); /* #A11F18 */
   --brand-surface-foreground: oklch(1 0 0); /* #FFFFFF */
-  --secondary: oklch(0.274 0.009 276.8); /* #26272C */
+  --secondary: oklch(0.315 0.011 278.2); /* #303137 */
+  --secondary-hover: oklch(0.373 0.012 279.3); /* #3F4047 */
   --secondary-foreground: oklch(0.943 0 0); /* #ECECEC */
   --muted: oklch(0.227 0.008 274.6); /* #1B1C20 */
   --muted-foreground: oklch(0.719 0.01 273.3); /* #A2A4AB */
   --accent: oklch(0.274 0.009 276.8); /* #26272C */
   --accent-foreground: oklch(0.943 0 0); /* #ECECEC */
-  --selection: oklch(0.266 0.049 22.8); /* #3A1B1A */
+  --selection: oklch(0.234 0.031 23); /* #2B1817 */
   --selection-foreground: oklch(0.925 0.022 24.4); /* #F5E1DF */
+  --selection-brand: oklch(0.644 0.204 27.8); /* #F04A40 */
   --destructive: oklch(0.71 0.183 26.6); /* #FF6B61 */
   --destructive-foreground: oklch(0.154 0.04 31.1); /* #1A0503 */
   --border: oklch(0.298 0.009 276.8); /* #2C2D32 */
@@ -130,6 +138,7 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-pane: var(--pane);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -141,6 +150,7 @@
   --color-brand-surface: var(--brand-surface);
   --color-brand-surface-foreground: var(--brand-surface-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -148,6 +158,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-selection: var(--selection);
   --color-selection-foreground: var(--selection-foreground);
+  --color-selection-brand: var(--selection-brand);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -182,12 +193,14 @@
   --text-name--line-height: 1.5rem; /* noms de la liste */
   --text-wordmark: 2rem;
   --text-wordmark--line-height: 1; /* « Natel » dans l'en-tête */
+  --text-letter: 1.875rem;
+  --text-letter--line-height: 1; /* lettres de la liste */
   --text-title-sm: 2.25rem;
-  --text-title-sm--line-height: 1; /* titres d'écran sur mobile, lettres de la liste */
+  --text-title-sm--line-height: 1; /* titres d'écran sur mobile */
   --text-title: 2.75rem;
-  --text-title--line-height: 0.95; /* titres d'écran à partir de sm */
-  --text-person: 3.5rem;
-  --text-person--line-height: 0.95; /* titres d'écran à partir de lg */
+  --text-title--line-height: 0.95; /* titre de connexion à partir de sm */
+  --text-page: 2.5rem;
+  --text-page--line-height: 0.95; /* titres de page à partir de sm */
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
@@ -213,6 +226,10 @@
   /* Numéros, dates, compteurs : chiffres tabulaires et alignés */
   :where(a[href^="tel:"], time, .tabular) {
     font-variant-numeric: tabular-nums lining-nums;
+  }
+  b,
+  strong {
+    @apply font-semibold;
   }
   mark {
     @apply bg-highlight text-highlight-foreground rounded-[2px];
@@ -246,6 +263,34 @@
   background-size: 6px 4px;
   background-repeat: repeat-x;
   background-position: left center;
+}
+
+/* The contact page's photo, name and commands. The photo is centred on the name
+   alone: it takes no height of its own, and the rows around the name keep room
+   for the half that overflows a one-line name. */
+@utility contact-identity {
+  --photo: 6rem;
+  --initials: var(--text-5xl);
+  --name-line: calc(var(--text-3xl) * var(--leading-tight));
+  --overflow: calc((var(--photo) - var(--name-line)) / 2);
+  /* A button and the gap under it. */
+  --commands: calc(--spacing(10) + --spacing(3));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(var(--overflow), auto) auto minmax(var(--overflow), auto);
+  column-gap: --spacing(4);
+  @variant sm {
+    --photo: 7rem;
+    --name-line: calc(var(--text-4xl) * var(--leading-tight));
+  }
+  /* Where the pane has room, the commands' row fits above and below a one-line
+     name, so the photo's top is level with the commands. */
+  @variant lg {
+    @variant @lg {
+      --photo: calc(var(--name-line) + 2 * var(--commands));
+      --initials: var(--text-6xl);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

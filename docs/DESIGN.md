@@ -22,9 +22,9 @@ Fonts come from Fontsource: no CDN, no Google Fonts URL, no remote images.
 ## Core rules
 
 1. **Directory grammar.** A contact row reads like a phone directory entry: the part the list sorts by in bold, the other after it, dotted leader, primary phone number right-aligned. The default sort is by first name (**Given** Family, ADR 026); by last name the row reads like a Swiss phone book, **Family** Given.
-2. **Red (`brand`) marks position, never action.** Allowed: wordmark, A–Z group letters, the 3px selection bar, the sign-in panel. Forbidden: buttons, links, error states, icons meaning "delete".
+2. **Red (`brand`) marks position, never action.** Allowed: wordmark, A–Z group letters, the A–Z rail's current letter, the 3px selection bar, the sign-in panel. Forbidden: buttons, links, error states, icons meaning "delete".
 3. **Primary action = ink pill.** Destructive actions use `destructive`, always with an icon and a text label.
-4. **Two typefaces, strict roles.** `font-display` (Big Shoulders 700) for the wordmark, the A–Z letters (group letters and rail), screen, state and dialog titles, and avatar initials; never for running text or labels. Everything else is `font-sans` (Work Sans 400/700, and 500 for the second part of a list name).
+4. **Two typefaces, strict roles.** `font-display` (Big Shoulders 700) for the wordmark, the A–Z letters (group letters and rail; the system's font outside Latin), screen, state and dialog titles, and avatar initials; never for running text or labels. Everything else is `font-sans` (Work Sans): 400 for text, 600 for what this document calls bold, titles, labels, menu items and the other buttons, 500 for secondary buttons, the address-book switcher, the group filter, the sort pills and the conflict table's field names. Only the contact's name on its page takes 700.
 5. **Numbers are tabular.** Phone numbers, dates, counts.
 6. **Nothing that sits on the page has a shadow.** Only floating layers: `shadow-float` (menus, popovers, toasts), `shadow-overlay` (dialogs, mobile sheets).
 7. **Contact images are round by default, with rounded squares available in settings.** No photo → initials in the display face, in the order the list sorts by (Aline Dessendre → "AD", by last name "DA"), on one of six tints drawn from the card's UID, so a person keeps theirs on every device, while the name is typed, and after a rename. The tints have no red or pink (marks and selection use them) and one lightness, so none stands out. An organisation-only card shows a building icon on the neutral avatar.
@@ -37,12 +37,13 @@ Sizes are tokens in `src/index.css` (`--text-*`), used as `text-<name>`; `cn` kn
 |---|---|---|
 | `caption` | 12 / 16px | Counts, hints, kbd |
 | `small` | 13 / 18px | Sign-in tabs |
-| `body` | 15 / 24px | Running text from `lg` (16px below, so iOS doesn't zoom) |
+| `body` | 15 / 24px | Running text from `lg` (16px below, so iOS doesn't zoom), and section titles at every width |
 | `name` | 17 / 24px | Names in the list, the page's main information |
 | `wordmark` | 32px / 1 | "Natel" in the header |
-| `title-sm` | 36px / 1 | Group letters; screen titles on phones |
-| `title` | 44px / 0.95 | Screen titles from `sm` |
-| `person` | 56px / 0.95 | Screen titles from `lg` |
+| `letter` | 30px / 1 | Group letters |
+| `title-sm` | 36px / 1 | Screen titles on phones |
+| `page` | 40px / 0.95 | Settings title from `sm` |
+| `title` | 44px / 0.95 | Sign-in titles from `sm` |
 
 Tailwind's own sizes, `text-sm` (14px) to `text-5xl`, cover the rest, apart from the sign-in's giant wordmark.
 
@@ -50,9 +51,9 @@ The list's hierarchy follows what people look for: the name first, then its numb
 
 ## Layout
 
-**Desktop (`lg`, ≥ 1024px):** full-height grid. Header bar, then the list pane (`26rem` to `34rem` up to 1440px, own scroll) beside the detail pane on `bg-muted` (own scroll, content at most `44rem` wide).
+**Desktop (`lg`, ≥ 1024px):** full-height grid. Header bar, then the list pane (`26rem` to `34rem` up to 1440px, own scroll) beside the detail pane on `bg-pane`, a shade off the list's white, or lighter than the list in dark (own scroll, content at most `44rem` wide).
 
-**Mobile (< 1024px):** page scroll. Sticky header: wordmark, address-book switcher, settings and the round "+" on one row down to 320px, then the search. No detail pane: opening a contact is a separate route.
+**Mobile (< 1024px):** page scroll. Sticky header: wordmark, address-book switcher, settings and the round "+" on one row down to 320px, then the search. No detail pane: opening a contact is a separate route, under a top bar on `bg-pane`.
 
 Sticky offsets use `--header-h`, never hardcoded pixels.
 
@@ -68,7 +69,7 @@ From 1440px the reading pane keeps the `56rem` it has there and the list takes t
 - Book menu, below the books (ADR 020): export the selected book as `<name>.vcf` (disabled, still focusable, while the book shows no contact) and import a `.vcf` file.
 - Import dialog: first what the import will do (ADR 042): the cards to import, those already in the book, and those that can't be imported, each with its reason. Cards that look like a contact of the book are listed with that contact's name, above an unticked box that leaves them out. Cancel, or the primary "Import N contacts", which has the focus; with nothing to import, or every card left out, only Close, and nothing is sent. Then progress while cards are sent, which can't be dismissed meanwhile; then the counts (imported, already in the book, left out as look-alikes when any, failed) and each failed card with its reason. The list behind fills in as contacts are created.
 - Search: `/` focuses it, `Esc` clears it; a `/` hint on desktop while empty, a clear button while not.
-- Settings: a gear link, always present, even with no address book. Signing out lives in the settings, so the bar keeps its room for the book's name. Being a link, it gets the discard dialog first when an edit is unsaved. It carries the dot of Update notifications.
+- Settings: a gear link, always present, even with no address book. Signing out lives in the settings, so the bar keeps its room for the book's name. Being a link, it gets the discard dialog first when an edit is unsaved. In the settings, it closes them. It carries the dot of Update notifications.
 - Sync warning, only when the contacts shown couldn't be reloaded: an alert button before the settings link, in `text-warning`, its label from `xl`. Its panel says when the last sync worked and offers to retry, or, when the server refused the session, to sign in again. A reload that works closes it and confirms in a toast. Nothing shows while sync works; a book that never loaded shows the list's failed state instead.
 - New contact: a round ink "+" link, a labelled pill from `lg`, once the server has an address book.
 
@@ -79,11 +80,22 @@ Once the selected book's cards are loaded, a single `.vcf` file dropped anywhere
 A two-column grid: the letter, sticky under the list toolbar, then the section's rows. The letter sits centred on its section's first row, never above it.
 
 ### Contact row
-- The name puts the part the list sorts by first, in bold, the other in medium weight so it stays legible; the full name is in `title`. A card with neither a name nor an organisation shows "Unnamed contact" in muted italic (the muted grey keeps 4.5:1; transparency wouldn't), on its page too.
+- The name puts the part the list sorts by first, in bold, the other in regular weight; the full name is in `title`. A card with neither a name nor an organisation shows "Unnamed contact" in muted italic (the muted grey keeps 4.5:1; transparency wouldn't), on its page too.
 - From `sm`, a dotted leader runs to the trailing value. On phones the value drops under the name and the leader hides: single-line rows truncate names too much there.
 - Trailing value priority: first `TEL` with `TYPE=cell` → first `TEL` → first `EMAIL` → `ORG`. A phone number is in ink from `sm` (muted under the name on phones), the others muted.
 - The current contact takes the selection background and the red selection bar.
-- On desktop, the list scrolls just enough to show the open contact's row, as after a direct link or a step back in the history.
+- On desktop, opening a contact whose row is out of view, as from a direct link, brings the row to the middle of the list. The arrow keys scroll just enough to show the next one.
+
+### Search match under the name
+
+While searching, when neither the name nor the trailing value shows why a
+contact was found, the matching value (number, e-mail or organisation) sits
+under the name, small and muted, with the match highlighted. Other rows get
+no extra line. From `sm` the row has no leader then, and keeps its height. On
+phones the match comes between the name and the trailing value, and the image
+stays level with the section's letter. When an e-mail or
+organisation doesn't fit its line, there or in the trailing value, the text
+around the match is cut before the match is.
 
 ### Contact selection marker
 
@@ -100,9 +112,13 @@ the list pane width and trailing-value limits stay the same. Phones keep
 the value under the name without leaders.
 
 ### A–Z rail
-Right edge, all 26 letters followed by "#"; absent groups are greyed, hidden from screen readers and out of the tab order. Jumps are instant. Hidden while a search is active. Contacts whose initial isn't A–Z share the "#" group at the end of the list.
-- Height: the 27 cells share the rail's full height, up to 32px each and centred beyond that. The letters take three quarters of a cell, up to 16px, outside the size tokens.
-- Short rail: when a cell would drop under 15px (letters under 11px), the rail shows letters alternating with dots, from A to #, the letters spread evenly over the alphabet, as iOS does. A finger sliding along it still maps onto all 27 letters; mouse and keyboard reach the shown ones only.
+Right edge, A–Z followed by "#" for most books; absent groups are greyed, hidden from screen readers and out of the tab order. Jumps are instant. Hidden while a search is active. Names that start with a digit, a symbol or a Chinese character share the "#" group at the end of the list.
+- Other alphabets: the initials the book holds outside A–Z join the rail, in the order of the browser's language. A–Z is there only when a name starts with a Latin letter, or while the book loads. A group filter only greys letters.
+- Accents: letters the browser's language holds equal when it sorts share a section, under the plain one: É is under E, but Å is a letter of its own in Swedish. Letter pairs such as the Czech Ch stay under their first letter.
+- From `lg` it is the fore-edge of a thumb-indexed directory: a 32px band on `bg-pane` along the list pane's whole right edge, with no line between letters. On phones it has no background.
+- Current letter: the letter of the section at the top of the list turns red (`selection-brand`) on the current contact's background (`selection`), as wide as the band, and up to the screen's edge on phones. It follows the scroll. A letter jumped to stays marked until its section moves, even when the list ends before it reaches the top. On phones, coming back from a contact marks the letter at the top again. No letter is marked while the list loads.
+- Height: the cells share the rail's full height, up to 32px each on phones and a 27th of the rail from `lg` (20px at least), and centred beyond that. The letters take three quarters of a cell, up to 16px on phones and 14px from `lg`, outside the size tokens.
+- Short rail: when a cell would drop under 15px (letters under 11px), the rail shows letters alternating with dots, from the first to #, the letters spread evenly, as iOS does. A finger sliding along it still maps onto every letter; mouse and keyboard reach the shown ones only. A dot takes the mark for the letters it hides, for the eye only: like the hidden letters, it doesn't exist for screen readers.
 - Touch: sliding a finger along the rail follows the letter under it, as native contact apps do; an absent letter lands on the next present one (or the last one before it). The page doesn't scroll meanwhile.
 - From `lg`, the rail sits outside the list's scrolling pane, so the whole scrollbar stays clickable.
 
@@ -115,7 +131,8 @@ The count (announced politely) on the left, the group filter, and from `sm` the 
 - Failed: a state title, a hint and a retry button. An expired session offers to sign in again instead.
 - Empty book: offers a new contact and an import.
 - No book on the server, an empty group and no search result use the same state block, title and hint only.
-- The detail pane with no contact open shows the wordmark, and on desktop the `N` and `?` keys.
+- No search result in the chosen group, while another contact of the book matches: the title and the announced count name the group, and a button searches in all groups.
+- The detail pane with no contact open shows the wordmark, the invitation to select a contact and the `N` and `?` keys. When there is none to select (no book, an empty one, a failed load), it shows the wordmark alone.
 
 ### Incomplete address book
 A successful fetch can still leave cards unreadable or missing. Above the
@@ -141,9 +158,9 @@ Shown only when the book has a group (ADR 022: group cards and `CATEGORIES`). On
 - The filter ends when the book has no group left.
 
 ### Buttons
-`buttonClass({ variant, size })` gives every button and button-like link its classes. Variants: `primary` (the ink pill), `outline`, `destructive` (always icon + label), `ghost` (quiet; an icon-only one has a translated `aria-label`). Sizes `sm`, `md` (default), `lg`, `icon`, `icon-sm`.
+`buttonClass({ variant, size })` gives every button and button-like link its classes. Variants: `primary` (the ink pill), `secondary` (a grey pill without a border), `destructive` (always icon + label), `ghost` (quiet; an icon-only one has a translated `aria-label`). Sizes `sm`, `md` (default), `lg`, `icon`, `icon-sm`.
 
-Touch targets are ≥ 40px (44–48px on mobile forms). Every interactive element shows keyboard focus: `FOCUS_RING` by default, an inset ring on contact rows, the muted background on menu items.
+Touch targets are ≥ 40px (44–48px on mobile forms). Every interactive element shows keyboard focus: `FOCUS_RING` by default, an inset ring on contact rows and the A–Z rail's letters, the muted background on menu items.
 
 ### Buttons inside a field
 The password's show button and the search's clear button are ghost buttons 32px high, centred vertically in the field, so they never touch its border. `FIELD_BUTTON_HIT_AREA` extends their touch target to 44px in height without drawing it, and never over the field's text.
@@ -151,8 +168,14 @@ The password's show button and the search's clear button are ghost buttons 32px 
 ### Form fields
 `fieldClass()`. Labels above, in bold; hints and error messages below, linked with `aria-describedby`. Invalid fields take `aria-invalid="true"` and a red border. A focused field's border turns ink, doubled by a 1px ring (red when invalid), with the mouse as with the keyboard. Mobile inputs stay at 16px so iOS doesn't zoom.
 
+### Error boxes
+`ErrorNotice` is the box that says what failed, on the sign-in screen, in the form's bottom bar and above a contact: a red border on a light red ground, its text in red. An icon at the left, a bold title and a small button at the right of the message are optional; the button goes below when they don't fit.
+
 ### Selects
 A select keeps the platform's control, with its list, keyboard and touch behaviour, and draws the chevron of the book switcher and the group filter at its right, in its own text colour.
+
+### Switches
+A setting that is on or off and applies at once is a switch: 44 × 24px, its track in `input` when off and in `primary` when on, so it reads without colour from the knob's side. A choice sent later with a form, as in the import dialog, stays a checkbox.
 
 ### Sign-in screen
 Desktop: a full-height red panel on the left, the form on the right. On the panel's right edge, a full-height column of thumb-index tabs as on a paper phone book (A–B … W–Z), decorative and desktop only; N–P, for Natel, is the white tab. Their labels stay fully opaque: lighter, they fall under 4.5:1 on the red. At the bottom, the tagline and a giant wordmark. A compact language select sits top right and writes the same preference as the settings (ADR 019); on the red panel it is restyled by overriding colour variables locally, never with new colours. Mobile: a red band on top with the wordmark and the language select, on one row from 375px wide, and the form below, so the sign-in button stays in view on a 320 × 568 screen outside the demo. The tagline shows from `lg` only. Below `sm`, the select's label is for screen readers only. Below `lg`, the select is 44px high for touch.
@@ -161,7 +184,7 @@ The form has two fields, username and password. There is no server field: the Ca
 
 Outside a secure context (plain HTTP, except on `localhost`), a warning line says the password can be read on the network. It doesn't block the sign-in: a trusted network over HTTP is a legitimate use, and the browser already flags the page.
 
-Connection errors appear above the form, saying what failed and what to do: wrong credentials, or the CardDAV server not answering behind the proxy.
+Connection errors appear above the form, saying what failed and what to do: wrong credentials, or the CardDAV server not answering behind the proxy. Under the red title, what to do is in the text colour.
 
 An empty field shows its error on blur or on submit; a submit puts the focus on the first field in error, and the error clears as soon as the field is filled in.
 
@@ -172,28 +195,30 @@ In the settings, a session the proxy opened signs out at the provider's sign-out
 
 ## Contact page: a reading view and a form
 
-Clicking a contact opens its page **to read**. "Edit" switches the same route to **the form**. The two are laid out separately, each for its job: the reading view shows only what the card has, in compact rows; the form shows every field the card can take, labelled. Switching keeps the section the user was looking at in place (see Switching), not every pixel.
+Clicking a contact opens its page **to read**. "Edit" switches the same route to **the form**. The two are laid out separately, each for its job: the reading view shows only what the card has, in compact rows (but see Contact with neither a phone nor an e-mail); the form shows every field the card can take, labelled. Switching keeps the section the user was looking at in place (see Switching), not every pixel.
 
 Why read first: people mostly look up, call and copy. Numbers must stay `tel:` links, and a keyboard must not pop up on mobile just to read. Per-field autosave is ruled out: each save is a full vCard PUT with `If-Match`, so autosave multiplies conflicts and makes "cancel" impossible.
 
 The page root is `<article data-mode="view|edit">` with a visually hidden `<h1>`. The tab title is the card's `FN` followed by " · Natel". Both states share one column and `src/components/contact-fields.tsx`: sections, type labels and menus, the row buttons.
 
 ### Settings
-`/settings` (ADR 019): in the detail pane on desktop, its own screen with the contact page's top bar on phones. Sections open like the contact page's:
+`/settings` (ADR 019): in the detail pane on desktop, its own screen with the contact page's top bar on phones. Sections open like the contact page's, and row labels are in regular weight (see Section titles):
 - Account: who is signed in, and sign-out. When the server doesn't confirm the sign-out, the user stays signed in and a toast says so.
 - Display: language and appearance (system, light, dark). A change applies at once; there is no save button.
 - Contact: which name comes first, and the contact image shape.
-- Contact details: the phone number format, the label position, and the map addresses open in (automatic, OpenStreetMap, the device's maps app, Apple Maps, Google Maps).
-- Address books: each book's group format (see Group format setting).
+- Contact details: the country and the format for phone numbers, and the map addresses open in (automatic, OpenStreetMap, the device's maps app, Apple Maps, Google Maps).
+- Group format: each book's (see Group format setting).
 - Keyboard shortcuts, desktop only.
 - About and help, last (see below).
 
-Back, or `Esc` on desktop, returns to the selected book's list.
+On phones, the top bar's back link returns to the selected book's list, where it
+was left. On desktop, a cross at the title's right, the header's gear or `Esc` does.
 
 ### App information and help
 In settings, an "About and help" section shows the version, and the source
-revision when the build has one. The user guide opens inside the app, at `/settings/help`;
-the bug form stays external, with `noopener noreferrer`.
+revision when the build has one. The user guide (ADR 076) and the bug form open on
+GitHub in another tab, with `noopener noreferrer`. In French, the guide's link says it is
+in English.
 
 ### Installing the app
 
@@ -211,7 +236,7 @@ new version available". The dot goes away once the settings have shown that
 release, and comes back only for a later one. Nothing else in the list announces it.
 
 In the settings' "About and help", the release has a block with a border, without a
-shadow, in `bg-muted` on phones and in `bg-background` on the desktop's muted pane:
+shadow, in `bg-muted` on phones and in `bg-background` on the desktop's pane:
 "Natel X is available." in bold, a link opening the release notes in another tab
 and an "Ignore this version" button. Ignoring stores only the version in this browser and
 focuses the line that replaces the block, which links to the latest known release.
@@ -221,54 +246,77 @@ status. A check never prevents contact use or asks for a reload.
 
 ### Manual update check
 
-An outline "Check for updates" button follows the release status in About and
+A secondary "Check for updates" button follows the release status in About and
 help, hidden when checks are disabled and in the demo. It keeps focus while
 checking, with `aria-disabled`; a polite status region announces the result or error.
 
-### Embedded user guide
-`/settings/help` uses the contact page's column and top bar. The
-content is `docs/user-guide.md`, imported at build time, English only and
-marked `lang="en"`; only the surrounding navigation is translated. Its
-renderer turns headings, paragraphs, bold, inline code and links into
-React elements, so no HTML sink or new dependency is needed; unsupported
-syntax fails the checks. Relative links resolve to the public documentation on GitHub. The
-heading takes focus on arrival. Arrow keys scroll natively here, and `Esc`
-doesn't navigate.
-
 ### New contact
-`/contacts/<book>/new` is the form on a blank vCard 3.0 card, with no reading view to go back to. Save creates the card in the selected book (`If-None-Match: *`) and lands on its page, read; cancel goes back to the list. A 412 on create is an error, not an edit conflict.
+`/contacts/<book>/new` is the form on a blank vCard 3.0 card, with no reading view to go back to. It opens with the focus on the part of the name the list sorts by, and a phone and an e-mail row ready; one left blank is not saved. A missing name is reported on Save, not on leaving the field. Save creates the card in the selected book (`If-None-Match: *`) and lands on its page, read; cancel goes back to the list. A 412 on create is an error, not an edit conflict.
 
 ### Sections
-The form groups values in this order: phones, e-mails, addresses, birthday, groups, website, nickname, note. The reading view uses phones, e-mails, addresses, website, birthday, groups, note; the nickname is under the name. Form sections open with a light rule and an icon-led title; the title’s right slot holds the section’s action. Titles follow the number of values ("Phone" / "Phones").
+The form groups values in this order: phones, e-mails, addresses, birthday, groups, website, nickname, note. The reading view uses phones, e-mails, addresses, website, birthday, other dates, groups, note; the nickname is under the name. Form sections open with a light rule and an icon-led title; the title’s right slot holds the section’s action. Titles follow the number of values ("Phone" / "Phones").
 
 ### Reading view identity
 
 The avatar and the name, organisation and nickname sit side by side at every
 width. Photos, initials and the organisation icon are 96px below `sm` and 112px
-from `sm`, as in the form, using the chosen contact image shape. Names and
-subtitles wrap without truncation. The desktop Edit action stays at the top right.
+from `sm`, as in the form, using the chosen contact image shape. From `lg`, when
+the page's content is at least 32rem wide, they grow to 149px, so beside a
+one-line name the image's top is level with "Edit"; narrower, long names need
+the room. The form's photo stays at 112px. The image is always centred
+vertically on the name alone, however many lines it takes; the organisation and
+nickname extend below. The room kept above a one-line name for the image stays
+above a longer one. Names and subtitles wrap without
+truncation. From `lg`, "Edit" and "Manage" sit on the right, above the name, which
+keeps the full width.
 
 ### Reading view sections
 
 Below `xl`, section titles sit above the rows, without icons and with light
-rules, and a section's edit action sits on its title row: the list's fixed width
-leaves the pane too narrow for a title column and a whole phone number. From
-`xl`, section titles sit in a left column, on the baseline of their first line
-(the row label when labels sit above), copy and edit share a vertical centre, and
-a section's edit action accompanies its first value. Birthday, groups and note
-form a separate area. Section layout follows screen width and is independent of
-the row label preference.
+rules: the list's fixed width leaves the pane too narrow for a title column and
+a whole phone number. From `xl`, section titles sit in a left column, on the
+baseline of their first line. Row actions are grouped at the right: copy at
+the edge of the pane's content and, from `xl`, the section's edit action just
+before it on the first row, or at the edge, level with the first line, when the
+row has nothing to copy. Below `xl`, the edit action ends the title's row,
+above copy. Copy is drawn in the `input` colour until its row is pointed at or it
+takes the focus; on touch it has the usual muted colour. Birthday, groups and
+note form a separate area. Row labels such as Mobile and Work sit above their
+value below `xl` and to its left from `xl` (ADR 075).
 
-### Label position preference
+### Contact not found
+The state block of List states says the contact may have been deleted or moved, with a link back to the list.
 
-Settings offers Auto, Left and Above for row labels such as Mobile and Work.
-Auto places labels above values below `xl`, and to their left from `xl`.
-Either explicit choice applies at every width. The choice applies immediately
-and persists in the browser; Auto is the default. It changes only row labels in
-the reading view, preserving section titles, information order and the form.
-A preview under the select shows a fictitious phone section using the same
-reading components as contact pages and updates when this choice or the phone
-number format changes.
+### Other dates
+
+The reading view shows a wedding anniversary and any other date of the card
+(ADR 080) after the birthday, each in a section of its own, in the card's
+order. The title is the date's label, which wraps: Apple's built-in ones are
+translated, custom ones show as stored, and a date without one, or with Apple's
+"Other", is an "Other date". French says "Anniversaire de mariage", since
+"Anniversaire" is the birthday. The date reads and copies as the birthday does,
+without an age; a value that is no date shows as stored. There is no edit
+action: the form has no such field. What shows is left out of the
+information-not-shown dialog.
+
+### Contact with neither a phone nor an e-mail
+
+The reading view shows the "Phone" and "Email" sections, each with the form's
+"Add" button instead of a value, which opens the form with that field added and
+focused. A blank line on the card counts as neither: the form opens on it
+instead of adding a second one.
+
+### Section titles
+
+The reading view, the form and the settings share one style: ink, 600, 15px. The
+form alone adds an icon before the title. In the settings, row labels take 400, so
+the titles stand out.
+
+### Blank phone and e-mail lines
+
+A blank line the card holds is kept on save, and shows neither in the reading
+view nor in the list. A row the form added and the user left blank is neither
+saved nor a change to discard.
 
 ### Contact image shape preference
 
@@ -279,41 +327,44 @@ display: the crop frame and saved photo stay square.
 
 ### Phone number format preference
 
-Settings offers As stored (the default), Local and International under
-Contact details, above the label position. A valid number with a country code
-(+, or a leading 00) shows as stored, in its own country's national format
-(079 000 00 01, (212) 555-0166), or in international format
-(+41 79 000 00 01). A number of no country (+800) keeps its country code either
-way, and one that doesn't parse shows as stored.
+Under Contact details, the default country for phone numbers comes first, then
+the format: Local (the default), International or As stored (ADR 085). Local
+leaves out the country code of numbers from that country, or from one that
+shares its code (079 000 00 01), and keeps it on all others (+44 20 7946
+0958); International shows it on every number; As stored changes nothing. A
+leading 00 counts as a country code, unless the number also reads as another
+one in the chosen country (ADR 085). A number that doesn't parse shows as
+stored, and so does one without a country code until a country is chosen.
 
-A number stored without a country code is only read when the user chooses a
-Default country for national numbers; None is the default. With a country
-chosen, International adds its calling code and Local keeps the stored text
-rather than removing a prefix the number does not carry. With None, every
-format shows the stored text. A hint under each select says that only the
-display changes, which numbers the country setting applies to, and the label
-position preview shows its number in the chosen format. The choices apply at
-once to the list and the reading view, and persist in the browser; the form,
-copy and `tel:` links keep the stored value. Search finds a number by its
-stored digits and by those of the formats the chosen country can produce,
-whichever setting shows.
+The country is not set by default. The countries are listed by name in the
+app's language; a chosen name too long for the select ends with an ellipsis.
+
+The country's hint says what it is used for and that contacts don't change.
+The format's hint follows both choices: an example number of the chosen
+country and, for Local, a foreign one. Without a country it says that numbers
+without a country code show as stored, and for As stored, that all do. Both
+choices apply at once to the list and the reading view, and persist in the
+browser; the form, copy and `tel:` links keep the stored value. Search finds a
+number by its stored, national and international digits, whichever the setting
+shows. It reads numbers with the chosen country too, and so does the import's
+search for look-alikes.
 
 ### Card dates preference
 
-Settings offers a checkbox at the end of Contact details, "Show creation and
+Settings offers a switch at the end of Contact details, "Show creation and
 modification dates", off by default. It shows or hides the dates line at the
 foot of the reading view (see Reading view, item 8) at once, and persists in
-the browser. Being a yes or no, it is a checkbox rather than a select: the box
-comes before its label on one row at every width, the whole row toggles it,
-and it is as tall as a select.
+the browser. Being a yes or no, it is a switch rather than a select: label on the
+left and switch on the right, on one row at every width. The whole row toggles
+it, and it is as tall as a select.
 
 ### Group format setting
 
-An "Address books" section (ADR 052) opens with a one-line hint: the
+A "Group format" section (ADR 052) opens with a one-line hint: the
 format Natel stores new groups in, to match the apps used with each book.
-Each book follows, its name in bold over its format in muted text:
+Each book follows, its name over its format in muted text:
 Automatic (the default, nothing stored), Group cards, or Categories on
-each contact. Its "Edit" button, named with the book for screen readers,
+each contact. Its "Change" button, named with the book for screen readers,
 opens the group format dialog (see Group format question) in its settings
 form: the title names the book, the intro is the question's, and an
 Automatic option comes first, saying Natel
@@ -322,32 +373,34 @@ options describe their format in general terms and the drawings show the
 sample name. The last line says a change applies to memberships added
 afterwards and converts nothing, since an existing group keeps its format.
 "Save" stores the choice, kept in this browser; Cancel, `Esc` or a click
-outside change nothing, and the focus goes back to the book's "Edit"
+outside change nothing, and the focus goes back to the book's "Change"
 button. Without a book, the section is absent.
 
 ### Settings sections
 
-Account, Display, Contact, Contact details, Address books, Keyboard shortcuts
+Account, Display, Contact, Contact details, Group format, Keyboard shortcuts
 and About and help are separate sections. Display holds language and
 appearance. Contact holds which name comes first ("Show first": first name or
 last name, the same preference as the list's sort toggle, which also orders
-the list) and the contact image shape. Contact details holds the phone number
-format, the label position and its preview, the map preference and the card
+the list) and the contact image shape. Contact details holds the
+country and the format for phone numbers, the map preference and the card
 dates preference.
-Preference labels sit above controls on phones and beside them from `sm`;
-changes apply without a save button, except Address books, saved from the
-group format dialog.
+Preference labels sit beside their control, 18rem wide, where the settings
+column has 32rem, and above it in a narrower one: on phones and in the detail
+pane of a small desktop window. A hint sits under its label. Changes apply
+without a save button, except the group format, saved from its dialog.
 
 ### Reading view, top to bottom
 1. Mobile only: a top bar, back left, "Edit" and "Manage" right. The back link names the selected book, so the page says which book it belongs to; with no book, it reads "Contacts".
-2. Photo, initials, or the building icon. Desktop: the "Edit" and "Manage" pills top right.
+2. Photo, initials, or the building icon. Desktop: the "Edit" pill and the "Manage" button above the name, at the right.
 3. The name, in the text face and in ink, in the order the list sorts by. It is the page's identity: no part of it is muted.
 4. Under it, muted: job title · organisation (the organisation is left out on an organisation's own card), then the nickname.
-5. Call (primary), Text and Email (outline), for the first number and the first e-mail; absent when the card has neither.
-6. The sections the card has, and only those. A section's pencil opens the form on that section; on devices that hover, it shows on hover or focus, on touch it always shows.
-7. Rows show a type label, a value and its copy button. The label sits to the left or above according to the row preference. A birthday, and a website without a label, have no type. Long type labels wrap within their column. No copy button on a phone's touch screen: a long press on a link already offers to copy.
+5. Call (primary), Text and Email (secondary), for the first number and the first e-mail; absent when the card has neither.
+6. The sections the card has, and only those (see also Contact with neither a phone nor an e-mail). A section's pencil opens the form on that section; on devices that hover, it shows on hover or focus, on touch it always shows.
+7. Rows show a type label, a value and its copy button. The label sits to the left or above (see Reading view sections). A birthday, and a website without a label, have no type. Long type labels wrap within their column. No copy button on a phone's touch screen: a long press on a link already offers to copy.
+   - E-mails and websites wrap instead of being cut.
    - Phones and e-mails are `tel:` and `mailto:` links. The primary number (first `TYPE=cell`, else the first number) is larger and bold.
-   - Each address is one block, as on an envelope, each line only when the card has it; copying joins the lines with commas.
+   - Each address is one block, as on an envelope, each line only when the card has it: the postal code before the locality and the region after it ("1000 Lausanne, VD"); copying joins the lines with commas. An address whose country is one of these follows its order: the United States ("New York, NY 10001"), Canada and Australia ("Sydney NSW 2000"), the United Kingdom (locality, county and postal code, a line each). Its country field names it in English, in French or by its code; any other spelling keeps the default order.
    - Each address links to a map search on its street, postal code and locality, region and country: a post office box or an extended line would only blur the search. A post office box alone has no link. The map is the one the settings choose (ADR 037); a web map opens in a new tab, the device's maps app (`geo:`) in place.
    - A website is a link only for `http(s)`: another scheme could open a local application.
    - A birthday with a day, a month and a year is followed by the age, muted, from 1 to 130: past that, the year is a placeholder.
@@ -360,18 +413,18 @@ Dotted leaders are used in the list only: they need right-aligned values.
 ### Edit and Manage on the reading view
 
 An existing contact's reading view has two commands, side by side: "Edit",
-then "Manage", which opens the menu of Contact management. Both are outline
-pills, on desktop and in the phone's top bar, so Call stays the reading
-view's only ink pill. "Manage" carries a chevron. A new contact has no
-"Manage".
+then "Manage", which opens the menu of Contact management. Both use the
+secondary grey, on desktop and in the phone's top bar, so Call stays the reading
+view's only ink pill. "Manage" is a round button with three vertical dots; its
+name is in the tooltip and for screen readers. A new contact has no "Manage".
 
 ### Form, top to bottom
 1. Mobile only: the top bar, back left.
 2. Photo, with change and remove buttons beside it, or an add button when there is none; the buttons are centred vertically on the photo.
 3. Given name and family name, in the order the list sorts by, then organisation and job title, two by two on every screen so the top stays short. A card needs one of the three names: with none, all three are invalid under one message. An organisation's card is named after it: when an edit changes its organisation or clears the person's name, `FN` follows `ORG` (unless it was a name of its own).
 4. Phones and e-mails always, each with a text "Add" button under its last row: the new row appears right above it and takes the focus. Addresses when the card has them, with the same button, the new address's street taking the focus. Birthday when the card has one; groups on an existing card; website, nickname and note when the card has them or the user opened them.
-5. Rows: type menu | field | remove button. When the field would get narrower than 10rem, it takes its own line under the menu and the button. A row without a remove button keeps its room, so fields line up. Picking a type rewrites only the card's `cell`/`work`/`home` types and keeps the others (`INTERNET`, `PREF`, `VOICE`…); a type the menu doesn't offer still shows as it is. Phones offer mobile, work, home and other; e-mails, addresses and websites offer home, work and other.
-   - Address: the extended line (c/o, building), then street, then postal code and locality on one line, then region, then country, in the order the reading view shows them. A post office box stays as the card has it.
+5. Rows: type menu | field | remove button. When the field would get narrower than 10rem, it takes its own line under the menu and the button. A row without a remove button keeps its room, so fields line up. Picking a type rewrites only the card's `cell`/`work`/`home` types and keeps the others (`INTERNET`, `PREF`, `VOICE`…); a type the menu doesn't offer still shows as it is. Phones offer mobile, work, home and other, and an added one starts as mobile; e-mails, addresses and websites offer home, work and other.
+   - Address: the extended line (c/o, building), then street, then postal code and locality on one line, then region, then country, whatever the country. A post office box stays as the card has it.
    - Birthday: day / month / year.
    - Website: any URI. A host with a dot typed without a scheme is saved with `https://`. A website the edit leaves untouched never blocks the save.
    - Groups (ADR 022): chips with a ×, and a field suggesting the book's other groups (see Group format question). Group cards never show in the list.
@@ -383,7 +436,7 @@ view's only ink pill. "Manage" carries a chevron. A new contact has no
 On the contact page and its form, primary actions keep the ink pill. Field
 additions use a plus icon and text, without a border or fill, with a 44px target;
 "Add information" also has a chevron. Group chips are small rounded rectangles
-with medium-weight text, and the group-entry field uses the usual 44px field.
+with regular text, and the group-entry field uses the usual 44px field.
 In the Manage menu, Delete uses destructive text and a trash icon without
 a filled pill; its confirmation dialog keeps the destructive button.
 
@@ -423,7 +476,9 @@ labels show as stored.
 
 The row's type menu offers its label first, selected, then the usual types.
 Choosing a type removes the group's `X-ABLABEL` on save, even when that type
-matches the underlying `TYPE`; reselecting the label cancels that. Editing a
+matches the underlying `TYPE`; reselecting the label cancels that. When
+another property of the card shares the group, the label stays with it and the
+row's property leaves the group. Editing a
 value keeps the label. Displayed labels are left out of the
 information-not-shown dialog.
 
@@ -443,11 +498,12 @@ don't offer it.
 
 ### States
 - **Field error**: validated on blur and on save, not on each keystroke. A save that finds errors sends nothing, counts them in the bottom bar, scrolls the first one to the middle of the screen and focuses it.
-- **ETag conflict (412)** (ADR 065): Natel reads the card again, still saving, then opens a dialog titled "This contact changed elsewhere while you were editing it". The user picks what to keep, then confirms; nothing is written before that. Three outcomes, as radio cards under "What to keep? The ✓ show the result.": "Merge" ("Both, with mine first.", ADR 013), "Keep my version" ("My form, exactly as it is.") and "Keep the other version" ("My changes are lost."). The merge is checked first, else the user's version, else the other version. The primary button names the outcome: "Save the merge", "Save my version", "Discard my changes". "Back to editing", the close button, `Esc` and the backdrop go back to the form with the draft as it was. On phones the buttons stack full width, the primary one on top. Both writing outcomes write onto the card read again, with its ETag; a new 412 opens the dialog again on the card read then. When the card can't be read again, the bottom bar says so and the draft stays: nothing is written.
+- **Session expired on save**: the bottom bar says so, with a grey "Sign in again" that opens the sign-in screen in a new tab. The form stays as it is, and its next save uses the new session of the same user.
+- **ETag conflict (412)** (ADR 065): Natel reads the card again, still saving, then opens a dialog titled "This contact changed elsewhere while you were editing it". The user picks what to keep, then confirms; nothing is written before that. Three outcomes, as radio cards under "What to keep? The ✓ show the result.": "Merge" ("Both, with mine first.", ADR 013), "Keep my version" ("My form, exactly as it is.") and "Keep the other version" ("My changes are lost."). The merge is checked first, else the user's version, else the other version. The primary button names the outcome: "Save the merge", "Save my version", "Discard my changes". "Back to editing", `Esc` and the backdrop go back to the form with the draft as it was. Both writing outcomes write onto the card read again, with its ETag; a new 412 opens the dialog again on the card read then. When the card can't be read again, the bottom bar says so and the draft stays: nothing is written.
 - **What changed elsewhere (412)**: under the outcomes, a table of the fields changed here or elsewhere, in the order the form shows them, the given and family names, and the website and its type, on rows of their own, the photo before the note: the field, "My version", "Other version" ("empty" when it has none). On phones the field sits above its two versions. A phone, e-mail or address reads with its type ("+41 79 000 00 01 (Mobile)"), so a change alone of a type the form offers shows. A birthday the form can't read as a date, such as a two-digit year, shows its parts as typed ("Day 14, Month 3, Year 19"); one held as text alone shows that text. A photo shows as a thumbnail. The value the checked outcome keeps is bold with a check; the other one is struck through and muted. A field whose two versions read the same has no row, unless an outcome replaces it: a list or photo whose parameters alone changed elsewhere, or a website label changed elsewhere that reads the same, keeps its row, with "Other details differ" under the other version.
 - **List changed on both sides (412, ADR 038)**: when a phone, e-mail or address list the user changed was changed elsewhere too, "Merge" is disabled and says which ("Unavailable: Phones changed here and elsewhere."). "Keep my version" is disabled when the other version has another vCard `VERSION`.
-- **Dialogs** (`src/components/ui/dialog.tsx`): a bottom sheet on phones, centred from `sm`. Focus stays inside; `Esc` or a click outside closes, except while something runs. The discard dialog offers to keep editing or to discard (destructive).
-- **Move** (ADR 021): in the Manage menu, above delete, absent with a single book. It moves the version the reading view showed when its dialog opened. Its dialog lists the other books as radio buttons; while the move runs, the focus goes to the dialog's panel. Success lands on the contact's page in the target book, now selected. A card changed or gone elsewhere shows the conflict with "Reload" only.
+- **Dialogs** (`src/components/ui/dialog.tsx`): a bottom sheet on phones, centred from `sm`. Focus stays inside; `Esc` or a click outside closes, except while something runs. No close button in the corner: the way out is the secondary button, or "Close" when there is nothing to confirm. The main action is on the right, and on top on phones, where the buttons stack full width. The discard dialog offers to keep editing or to discard (destructive).
+- **Move** (ADR 021): in the Manage menu, above delete, absent with a single book. It moves the version the reading view showed when its dialog opened. Its dialog names the contact and lists the other books as radio buttons; while the move runs, the focus goes to the dialog's panel. Success lands on the contact's page in the target book, now selected. A card changed or gone elsewhere shows the conflict with "Reload" only.
 - **Delete**: the Manage menu's last entry. The dialog names the contact and says it goes from every synced device. It deletes the version the reading view showed when the dialog opened. A 412 offers "Reload" only: there is no version of the user's to push, and deleting a card changed elsewhere unseen is exactly what the ETag prevents.
 - **Photo** (ADR 023): the file picker, then a crop dialog with a square frame. The frame has the initial focus and takes drag, pinch, wheel, arrow keys and `+` / `-`; a zoom slider goes from 1× to 4×. The new photo shows in the form before it is saved. On a vCard 2.1 card, or one without a version, only removing the photo is offered.
 - **Information not shown**: what the card holds that Natel doesn't show (`X-` properties, `IMPP`, `RELATED`…) is never edited and survives every save (invariant 4). A link under the form, absent at 0, counts them and opens a dialog listing them as the card writes them, so someone who knows vCard can inspect them.
@@ -499,8 +555,8 @@ asking, and the next save asks.
 - Categories is preselected for a book with categories and no group cards,
   Group cards otherwise. When the cards read hold groups in one format
   only, the preselected option also carries a "Recommended" badge: a
-  filled `secondary` pill in bold `caption` after its name, a look no
-  button uses, inside its label so screen readers read it. A mixed book,
+  pill with an `input` border and no fill, in bold `caption` after its
+  name, a look no button uses, inside its label so screen readers read it. A mixed book,
   or one with no group, gets none.
 - A last line says the choice is kept in this browser and
   can be changed in settings.
@@ -552,16 +608,16 @@ carry it. The one exception is the dialog overlay, which dims more in dark
 A book's pages sit under its own path, the last segment of its href (ADR 043): the list at `/contacts/<book>`, a contact at `/contacts/<book>/<id>`, a new contact at `/contacts/<book>/new`. A reload or a shared link opens the same book. Switching books opens the other book's list as a navigation of its own, so Back returns to the book before. `/contacts`, or a book the server no longer has, opens the selected book, else the first one.
 
 ### Pages outside a book
-The settings and the user guide, at `/settings` and `/settings/help`, belong to no book: beside them, the list shows the selected book, and switching books there changes the list and leaves the page open.
+The settings, at `/settings`, belong to no book: beside them, the list shows the selected book, and switching books there changes the list and leaves the page open.
 
 ### Signing in to a page
-Opening a page under `/contacts` or `/settings` while signed out goes to `/login?redirect=<that page>`, and signing in opens it. "Sign in again", after the session expired, does the same for the page it was on. Only a path under `/contacts` or `/settings` is followed; anything else opens the list.
+Opening a page under `/contacts` or `/settings` while signed out goes to `/login?redirect=<that page>`, and signing in opens it. "Sign in again", after the session expired, does the same for the page it was on, except in the edit form, whose own tab stays on the form. Only a path under `/contacts` or `/settings` is followed; anything else opens the list.
 
 ## Demo
 
 Only in the demo build (ADR 025), so a visitor always knows nothing is saved. It has two books (ADR 027), so the book switcher and moving a contact have something to show.
 - Sign-in: a line above the form says any username and password work and nothing is saved; the privacy note under it says nothing typed leaves the browser.
-- Signed in: one reminder per screen. Under the header bar, a line on a grey band starts with the "Demo" mark and says nothing is saved. On phones, where a contact, a new contact, the settings or the user guide replace the header, the mark sits alone in the top bar instead.
+- Signed in: one reminder per screen. Under the header bar, a line on a grey band starts with the "Demo" mark and says nothing is saved. On phones, where a contact, a new contact or the settings replace the header, the mark sits alone in the top bar instead.
 
 ### Demo mark
 
@@ -601,7 +657,7 @@ Offline state.
 These elements appear in the references, but which vCard property they read and write is not decided. Don't build them until it is recorded in `docs/DECISIONS.md`.
 
 - **Favourite** (top-right of the contact page): no standard vCard property.
-- **"Other date"**: `ANNIVERSARY` is vCard 4.0 only, and cards are created as 3.0 (ADR 008).
+- **Editing an "Other date"**: the reading view shows them (see Other dates); how the form would write them is not decided (ADR 080).
 
 ## Keyboard shortcuts
 Single keys never fire while typing in a field, in a menu, behind a dialog, or with a modifier they don't expect (Shift and AltGr are left to the layout, since some need them for `/` or `?`).
@@ -625,17 +681,18 @@ The shortcuts dialog shows `⌘` on Apple devices and `Ctrl` elsewhere, and on p
 
 ## Copy and i18n
 - FR and EN from day one; FR is ~30% longer. No fixed-width buttons. Every icon-only button has a translated `aria-label`.
-- Only list-row names and trailing values truncate, plus the book's name on phones, in the header and in the top bar's back link. UI labels wrap.
+- Only list-row names, search matches and trailing values truncate, plus the book's name on phones, in the header and in the top bar's back link. UI labels wrap.
 - Natel speaks to the user in the second person: "you", and "vous" in French, never "tu". A choice the user makes, such as a button or a radio card, may speak as the user ("Keep my version", "Garder ma version"). One control never mixes both voices: a label and its hint use the same person, and a hint under a label with no person, such as "Merge", follows the other choices of its dialog.
 - French typography: `’` apostrophe, « » with non-breaking spaces, a non-breaking space before `?` and `:`.
 - The mobile phone type is labelled "Mobile" in both languages: "Natel", the Swiss word for it, would read as the app's name.
 - The French "E-mail" keeps its hyphen on one line: the strings put a word joiner (U+2060) on each side of it, since Work Sans has no non-breaking hyphen.
-- Swiss numbers are displayed in local format (`079 000 00 01`), foreign numbers in international format. Numbers are stored as they are in the vCard; formatting is display only.
+- Phone numbers show in the format the settings choose. They are stored as they are in the vCard; formatting is display only.
 - Search is accent-insensitive, matches name, organisation, e-mail and phone digits, and highlights matches.
-- The language defaults to the browser's (ADR 019). Languages are listed by their own names.
+- The language defaults to the browser's (ADR 019), else to English (ADR 077). Languages are listed by their own names.
 
 ## Accessibility checklist
 - Text contrast ≥ 4.5:1; the large A–Z letters, input borders and the focus ring ≥ 3:1, in light and dark (checked by `tests/lib/contrast.test.ts`).
+- A grey button has no outline, so its fill differs from `background`, `pane` and `card` by at least 0.05 in OKLCH lightness, in light and dark (same test).
 - Every screen and dialog passes axe (WCAG 2.1 A and AA, plus best practices) in light and dark, on desktop and phone (`tests/e2e/a11y.spec.ts`); the states it can't reach against a test server, no address book and an import in progress or failing, are not checked. The empty detail pane's wordmark is a logotype, which WCAG 1.4.3 exempts from contrast: it carries `data-logotype` and the check skips it.
 - The `hidden` attribute always wins over display utilities (base layer rule): use it instead of toggling classes.
 - List = `<nav aria-label>` + `<ul role="list">`; the current contact has `aria-current`.

@@ -292,14 +292,13 @@ describe("web address", () => {
 
 describe("phones and action row", () => {
   it("formats the displayed number but keeps tel:/sms:/mailto: hrefs raw", async () => {
-    usePreferences.setState({ phoneFormat: "local", phoneDefaultCountry: null });
     await renderLoggedIn("/contacts/a/full");
 
-    const callLink = await screen.findByRole("link", { name: "079 000 00 01" });
+    const callLink = await screen.findByRole("link", { name: "+41 79 000 00 01" });
     expect(callLink.getAttribute("href")).toBe("tel:+41790000001");
     expect(screen.getByRole("link", { name: "SMS" }).getAttribute("href")).toBe("sms:+41790000001");
 
-    const workLink = screen.getByRole("link", { name: "021 000 00 02" });
+    const workLink = screen.getByRole("link", { name: "+41 21 000 00 02" });
     expect(workLink.getAttribute("href")).toBe("tel:+41210000002");
 
     const writeLink = screen.getByRole("link", { name: "E\u2060-\u2060mail" });
@@ -310,7 +309,7 @@ describe("phones and action row", () => {
 
     // The list row's trailing phone is formatted too (display only).
     const row = screen.getByRole("link", { name: /Du Couteau Katarina/ });
-    expect(within(row).getByText("079 000 00 01")).toBeTruthy();
+    expect(within(row).getByText("+41 79 000 00 01")).toBeTruthy();
   });
 
   // A card imported from a file or shared by another account can carry any value.
@@ -342,17 +341,16 @@ describe("phones and action row", () => {
     expect(hrefs.filter((href) => /^(tel|sms|mailto):.*[?#]/.test(href ?? ""))).toEqual([]);
   });
 
-  it("marks the primary number (first TYPE=cell) text-xl font-bold, others not", async () => {
-    usePreferences.setState({ phoneFormat: "local", phoneDefaultCountry: null });
+  it("marks the primary number (first TYPE=cell) text-xl font-semibold, others not", async () => {
     await renderLoggedIn("/contacts/a/full");
 
-    const primary = await screen.findByRole("link", { name: "079 000 00 01" });
+    const primary = await screen.findByRole("link", { name: "+41 79 000 00 01" });
     expect(primary.className).toContain("text-xl");
-    expect(primary.className).toContain("font-bold");
+    expect(primary.className).toContain("font-semibold");
     // The body text's step-down at lg would override text-xl and shrink it.
     expect(primary.className).not.toContain("lg:text-body");
 
-    const work = screen.getByRole("link", { name: "021 000 00 02" });
+    const work = screen.getByRole("link", { name: "+41 21 000 00 02" });
     expect(work.className).not.toContain("text-xl");
   });
 
@@ -742,11 +740,16 @@ describe("loading, not-found and mobile top bar", () => {
   });
 
   it("shows an honest not-found state for an id outside the book", async () => {
-    await renderLoggedIn("/contacts/a/unknown");
+    const router = await renderLoggedIn("/contacts/a/unknown");
 
     expect(await screen.findByText("Contact introuvable")).toBeTruthy();
-    expect(screen.getByText("Ce contact n’est pas dans ce carnet.")).toBeTruthy();
+    expect(screen.getByText(/^Ce contact n’est pas dans ce carnet\./)).toBeTruthy();
     expect(screen.queryByRole("article")).toBeNull();
+
+    const back = screen.getByRole("link", { name: "Retour aux contacts" });
+    expect(back.getAttribute("aria-current")).toBeNull();
+    await userEvent.setup().click(back);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/contacts/a"));
   });
 
   it("mobile top bar is a router Link back to the list, named after the book", async () => {

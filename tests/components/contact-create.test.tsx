@@ -14,6 +14,7 @@ import type { DavAddressBook, DavAuth } from "@/dav/types";
 import { I18nProvider } from "@/i18n/react";
 import { createQueryClient } from "@/queries";
 import { routeTree } from "@/routeTree.gen";
+import { usePreferences } from "@/store/preferences";
 import { useSessionStore } from "@/store/session";
 
 const { mockDiscoverAddressBooks, mockListContacts, mockFetchCards, mockCreateCard } = vi.hoisted(
@@ -75,6 +76,7 @@ async function nameInputs(): Promise<[HTMLInputElement, HTMLInputElement]> {
 beforeEach(() => {
   setLanguage("fr-FR");
   vi.clearAllMocks();
+  usePreferences.setState({ sortBy: "given" });
   mockDiscoverAddressBooks.mockResolvedValue([BOOK]);
   mockListContacts.mockResolvedValue([]);
 });
@@ -129,6 +131,38 @@ describe("new contact", () => {
     expect(screen.getByRole("status").textContent).toBe("Enregistré");
   });
 
+  it("opens on the name, with a mobile and an email to fill in", async () => {
+    mockCreateCard.mockImplementation(async (_auth, href, vcardText) => ({
+      href,
+      etag: '"e1"',
+      vcardText,
+    }));
+    renderApp("/contacts/a/new");
+    const user = userEvent.setup();
+    const [, given] = await nameInputs();
+    await waitFor(() => expect(document.activeElement).toBe(given));
+
+    expect(screen.getByLabelText(/^Adresse .*mail \(Autre\)$/)).toBeTruthy();
+
+    // Leaving the name blank to start with the number is no mistake yet.
+    await user.type(screen.getByLabelText("Numéro de téléphone (Mobile)"), "+41790001111");
+    expect(screen.queryByText("Indiquez un nom, un prénom ou une organisation.")).toBeNull();
+    await user.type(given, "Sarah");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(() => expect(mockCreateCard).toHaveBeenCalledTimes(1));
+    const vcard = mockCreateCard.mock.calls[0]?.[2];
+    expect(vcard).toMatch(/^TEL;TYPE=cell:\+41790001111$/im);
+    expect(vcard).not.toMatch(/^EMAIL/m);
+  });
+
+  it("opens on the last name when the list sorts by it", async () => {
+    usePreferences.setState({ sortBy: "family" });
+    renderApp("/contacts/a/new");
+    const [family] = await nameInputs();
+    await waitFor(() => expect(document.activeElement).toBe(family));
+  });
+
   it("requires a name before anything is sent", async () => {
     renderApp("/contacts/a/new");
     const user = userEvent.setup();
@@ -138,6 +172,11 @@ describe("new contact", () => {
 
     expect(await screen.findByText("Indiquez un nom, un prénom ou une organisation.")).toBeTruthy();
     expect(mockCreateCard).not.toHaveBeenCalled();
+    // Once asked for, the name stays asked for.
+    const given = screen.getByLabelText("Prénom");
+    await waitFor(() => expect(document.activeElement).toBe(given));
+    await user.tab();
+    expect(screen.getByText("Indiquez un nom, un prénom ou une organisation.")).toBeTruthy();
   });
 
   it("goes back to the list on cancel", async () => {

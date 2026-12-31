@@ -1,10 +1,10 @@
 # Running Natel without Docker
 
-Natel is a folder of static files, a Caddyfile and `natel-session`: Caddy
-serves the files and proxies `/dav` to your CardDAV server, and
-`natel-session` holds sign-in sessions and runs Caddy as its child. The
-Docker image is that, set up for you. Without it, these are the steps, and
-the places where a default would leave a hole.
+Natel is a folder of static files, a Caddy configuration and
+`natel-session`: Caddy serves the files and proxies `/dav` to your CardDAV
+server, and `natel-session` holds sign-in sessions and runs Caddy as its
+child. The Docker image is that, set up for you. Without it, these are the
+steps, and the places where a default would leave a hole.
 
 ## Build
 
@@ -84,10 +84,16 @@ separate body inactivity limit or minimum transfer rate.
 A CardDAV server that gives up on a stalled upload may answer 408 before the
 body has arrived. On a kept-alive HTTP/1 connection with less than 256 KiB of
 the body still to come, Caddy first reads the rest, so the client sees the
-answer only when the total read budget expires. The Caddyfile closes the
-connection on that 408 so it goes out at once. Keep its `@rejected`
-`handle_response` block in the CardDAV proxy when integrating Natel into an
-existing configuration.
+answer only when the total read budget expires. `natel.caddy` closes the
+connection on that 408 so it goes out at once.
+
+### The session secret stays off the disk
+
+Caddy saves each config it loads to `caddy/autosave.json` in its user's config
+folder. Natel's config holds a secret that, with a session cookie, gets the
+CardDAV password from `natel-session`. The Caddyfile's `persist_config off`
+turns that copy off. Add it to your global options when integrating Natel into
+an existing configuration, then delete the `autosave.json` left from before.
 
 ## Install
 
@@ -95,21 +101,72 @@ Copy `dist/` alone into a folder of its own. Caddy serves every file in that
 folder but those whose name starts with a dot (`.git/`, a `.env`), so never
 point it at the repository: everything else in it would be served too.
 
+If this Caddy already serves other sites, copy `natel.caddy` alone:
+`Caddyfile` would overwrite yours. Then follow
+[In a Caddy that serves other sites](#in-a-caddy-that-serves-other-sites).
+
 ```sh
 sudo mkdir -p /usr/share/natel
 sudo cp -r dist/. /usr/share/natel/
-sudo cp Caddyfile /etc/caddy/Caddyfile
+sudo cp Caddyfile natel.caddy /etc/caddy/
 sudo install -m 755 natel-session /usr/local/bin/natel-session
 ```
 
-If this Caddy already serves other sites, copy the `(security_headers)`
-snippet and the site block into your own Caddyfile instead, and keep your
-global options. The admin API then follows them: Caddy turns it on by
-default, so add `admin off` there unless you need it. Run that Caddy under
-`natel-session` too, as below, and restart it rather than reload it: a
-`caddy reload` (`systemctl reload caddy`) drops the secret Caddy gets from
-`natel-session`, and every request to the address book fails until the next
-restart.
+### In a Caddy that serves other sites
+
+Import `natel.caddy` from your own Caddyfile, beside it:
+
+```caddyfile
+import natel.caddy
+```
+
+`natel.caddy` holds Natel's whole site and no global options. Don't edit it:
+the next update replaces it. If your Caddyfile holds a copy of Natel's site,
+delete that site block and its snippets first.
+
+The global options stay yours. Natel needs these, which apply to your other
+sites too. Caddy's admin API is on by default and lets anyone on the machine
+reconfigure Caddy; the sections [above](#http-read-timeouts) give the reasons
+for `persist_config` and `servers`:
+
+```caddyfile
+{
+	admin off
+	persist_config off
+	log {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 1m
+			read_body 10m
+			read_body_idle -1s
+		}
+	}
+}
+```
+
+The `log` block hides Caddy's HTTP and proxy errors, your other sites' too:
+those entries hold contact paths, client addresses and the SSO proxy's
+secret. Natel's access log leaves them out by itself. A named global `log`
+block of yours receives that log unfiltered, though: give it the
+`format filter` of `natel.caddy` too.
+
+Run that Caddy under `natel-session`, as in [Configure](#configure), with
+these differences:
+
+- Set `SITE_ADDRESS` to Natel's domain, or `http://contacts.example.com:8080`
+  behind a reverse proxy, on a port no other site uses. Without it, Natel
+  answers for every plain HTTP host your other sites don't.
+- `NATEL_HTTP_PORT`, `NATEL_HTTPS_PORT`, `NATEL_BIND`,
+  `NATEL_TRUSTED_PROXIES`, `NATEL_ADMIN` and `NATEL_HEALTH_PORT` do nothing.
+  Behind a reverse proxy, add `trusted_proxies static <addresses>` inside
+  `servers`, and keep Natel's port closed to anything else in the firewall:
+  the global `default_bind` would move your other sites too.
+- Restart Caddy to apply a change: `caddy reload` fails with `admin off`. With
+  the admin API on, it drops the secret Caddy gets from `natel-session`, and
+  every request to the address book fails until the next restart.
 
 ## Configure
 
@@ -144,13 +201,13 @@ default. Without Docker:
 - Set `NATEL_ROOT` to the folder from [Install](#install).
 - Leave `NATEL_ADMIN` unset: `Environment=NATEL_ADMIN=` sets it empty,
   which turns Caddy's admin API on.
-- Nothing queries the healthcheck port (`NATEL_HEALTH_PORT`): delete its
-  site block, the first after the global options, from your copy of the
-  Caddyfile, or change the port if another service uses it.
+- Nothing queries the healthcheck port (`NATEL_HEALTH_PORT`): change it only
+  if another service uses it.
 
 ## Update
 
 Build the new tag, replace the contents of `/usr/share/natel` with the new
 `dist/` and `/usr/local/bin/natel-session` with the new binary, and copy the
-new Caddyfile if it changed (the release notes say so). Then
-`sudo systemctl restart caddy`, which signs everyone out.
+new `Caddyfile` and `natel.caddy`, or `natel.caddy` alone where your own
+Caddyfile imports it. Then `sudo systemctl restart caddy`, which signs
+everyone out.

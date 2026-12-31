@@ -8,9 +8,10 @@
  * toolbar and the letters stick on phones.
  */
 
-import { Link } from "@tanstack/react-router";
+import { Link, useMatchRoute } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useHeightVar } from "@/hooks/use-height-var";
+import { useListLink } from "@/hooks/use-list-link";
 import { useI18n } from "@/i18n/react";
 import { bookParam } from "@/lib/book-param";
 import { isDesktop, isDialogOpen, isInMenu, isPlainKey, isTyping } from "@/lib/shortcuts";
@@ -22,6 +23,8 @@ import { type SyncState, SyncWarning } from "./sync-warning";
 import { buttonClass, FIELD_BUTTON_HIT_AREA } from "./ui/button";
 import { GearIcon, PlusIcon, SearchIcon, XIcon } from "./ui/icons";
 import { UpdateBadge, useUpdateBadge } from "./update-notice";
+
+export const SETTINGS_LINK_ID = "settings-link";
 
 type AppHeaderProps = {
   books: DavAddressBook[] | undefined;
@@ -64,7 +67,11 @@ export function AppHeader({
   const searchRef = useRef<HTMLInputElement>(null);
   const settingsRef = useRef<HTMLAnchorElement>(null);
   const updateBadge = useUpdateBadge();
-  const settingsLabel = t(updateBadge ? "settings_update" : "settings");
+  const list = useListLink();
+  const inSettings = useMatchRoute()({ to: "/settings" }) !== false;
+  const settingsLabel = t(
+    inSettings ? "settings_close" : updateBadge ? "settings_update" : "settings",
+  );
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -171,10 +178,12 @@ export function AppHeader({
             onRetry={onRetrySync}
             focusAfter={settingsRef}
           />
-          {/* A link, so an unsaved edit gets the discard dialog first. */}
+          {/* A link, so an unsaved edit gets the discard dialog first; in the
+              settings, it closes them. */}
           <Link
             ref={settingsRef}
-            to="/settings"
+            id={SETTINGS_LINK_ID}
+            {...(inSettings ? list : { to: "/settings" })}
             aria-label={settingsLabel}
             title={settingsLabel}
             className={buttonClass({ variant: "ghost", size: "icon" }, "group relative")}

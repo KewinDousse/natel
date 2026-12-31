@@ -36,7 +36,7 @@ export function useBookTransfer() {
   const queryClient = useQueryClient();
   const auth = useAuth();
   const selectedBook = useSelectedBook();
-  const phoneDefaultCountry = usePreferences((state) => state.phoneDefaultCountry);
+  const phoneCountry = usePreferences((state) => state.phoneCountry);
   const [importState, setImportState] = useState<ImportState | null>(null);
   // The address picks the book, so Back can change it under an open import:
   // the import stays on the book it was opened for.
@@ -91,7 +91,7 @@ export function useBookTransfer() {
       });
       return;
     }
-    const similarTo = similarContactFinder(cached?.contacts ?? [], phoneDefaultCountry);
+    const similarTo = similarContactFinder(cached?.contacts ?? [], phoneCountry);
     const similar = plan.create.flatMap((card) => {
       const match = card.contact && similarTo(card.contact);
       if (!match) return [];

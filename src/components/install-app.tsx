@@ -12,7 +12,7 @@ export function InstallApp() {
       <button
         type="button"
         onClick={() => void way.install()}
-        className={buttonClass({ variant: "outline" })}
+        className={buttonClass({ variant: "secondary" })}
       >
         {t("install_app")}
       </button>

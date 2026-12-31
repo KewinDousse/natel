@@ -58,6 +58,7 @@ const APPLE_LABELS: Record<string, TranslationKey> = {
   partner: "ab_partner",
   assistant: "ab_assistant",
   manager: "ab_manager",
+  anniversary: "ab_anniversary",
 };
 
 export function appleLabelText(label: string, t: (key: TranslationKey) => string): string {
@@ -148,7 +149,7 @@ export function Section({
   return (
     <section id={id} className={cn("group/section border-t pt-1", className)}>
       <div className="flex h-10 items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-bold">
+        <h2 className="flex items-center gap-2 text-body font-semibold">
           <span aria-hidden="true" className="text-muted-foreground">
             {icon}
           </span>
@@ -191,6 +192,7 @@ export function SectionEditButton({
   );
 }
 
+/** Pale until the row or the button is pointed at, or focused; touch has no hover to darken it. */
 export function CopyButton({ label, onCopy }: { label: string; onCopy: () => void }) {
   return (
     <button
@@ -198,7 +200,10 @@ export function CopyButton({ label, onCopy }: { label: string; onCopy: () => voi
       aria-label={label}
       title={label}
       onClick={onCopy}
-      className={buttonClass({ variant: "ghost", size: "icon-sm" })}
+      className={buttonClass(
+        { variant: "ghost", size: "icon-sm" },
+        "[@media(hover:hover)]:text-input [@media(hover:hover)]:group-hover/row:text-foreground [@media(hover:hover)]:focus-visible:text-foreground",
+      )}
     >
       <CopyIcon />
     </button>
@@ -223,23 +228,26 @@ export function RemoveButton({ label, onClick }: { label: string; onClick: () =>
 export function AddFieldButton({
   label,
   onClick,
+  disabled,
   className,
 }: {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "inline-flex h-11 items-center gap-1.5 rounded-md -ml-2.5 pl-2.5 pr-3 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        "inline-flex h-11 items-baseline gap-1.5 rounded-md -ml-2.5 pl-2.5 pr-3 text-sm leading-11 font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50",
         FOCUS_RING,
         className,
       )}
     >
-      <PlusIcon className="size-4" />
+      <PlusIcon className="size-4 self-center" />
       {label}
     </button>
   );

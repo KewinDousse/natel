@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import packageInfo from "../../package.json" with { type: "json" };
 import { putCard, resetBook, vcard } from "./dav";
@@ -87,11 +86,11 @@ test("shows a contact's dates once the settings ask for them", async ({ page }) 
   await expect(page.getByText(/^Created /)).toHaveCount(0);
 
   await page.goto("/settings");
-  const checkbox = page.getByRole("checkbox", { name: "Show creation and modification dates" });
-  await expect(checkbox).not.toBeChecked();
-  await checkbox.check();
+  const dates = page.getByRole("switch", { name: "Show creation and modification dates" });
+  await expect(dates).not.toBeChecked();
+  await dates.click();
   await page.reload();
-  await expect(checkbox).toBeChecked();
+  await expect(dates).toBeChecked();
 
   await page.goto("/contacts/contacts/ada");
   await expect(page.getByText("Created April 18, 2021 · Modified November 12, 2026")).toBeVisible();
@@ -104,8 +103,36 @@ test("goes back to the list with Esc on desktop", async ({ page, isMobile }) => 
   await expect(page).toHaveURL(/\/settings$/);
   // The URL changes before the page is drawn and listens for Esc.
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await page.getByRole("switch").focus();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/contacts\/contacts$/);
+  await expect(
+    page.locator("#app-header").getByRole("link", { name: "Settings", exact: true }),
+  ).toBeFocused();
+});
+
+test("closes the settings with the cross or the gear on desktop", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones use the back link");
+  await signIn(page);
+  const gear = page.locator("#app-header").getByRole("link", { name: "Settings", exact: true });
+  const close = page.getByRole("link", { name: "Close settings" });
+  const heading = page.getByRole("heading", { level: 1, name: "Settings" });
+  await gear.click();
+  const cross = page.locator("aside").getByRole("link", { name: "Close settings" });
+  const newTab = page.context().waitForEvent("page");
+  await cross.click({ modifiers: ["ControlOrMeta"] });
+  await (await newTab).close();
+  await expect(cross).toBeFocused();
+  await cross.click();
+  await expect(page).toHaveURL(/\/contacts\/contacts$/);
+  await expect(heading).toHaveCount(0);
+  await expect(gear).toBeFocused();
+  await gear.click();
+  await expect(heading).toBeVisible();
+  await expect(close).toHaveCount(2);
+  await page.locator("#app-header").getByRole("link", { name: "Close settings" }).click();
+  await expect(page).toHaveURL(/\/contacts\/contacts$/);
+  await expect(gear).toBeVisible();
 });
 
 test("goes back to the list from the phone's top bar", async ({ page, isMobile }) => {
@@ -139,16 +166,16 @@ test("shows the running version and safe links to help", async ({ page, isMobile
   await signIn(page);
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByText(`Version ${version}`, { exact: false })).toBeVisible();
-  const column = page.getByRole("heading", { name: "Settings", level: 1 }).locator("..");
+  const column = page.getByRole("heading", { name: "Settings", level: 1 }).locator("../..");
   await expect(column.getByRole("heading", { level: 2 })).toHaveText(
     isMobile
-      ? ["Account", "Display", "Contact", "Contact details", "Address books", "About and help"]
+      ? ["Account", "Display", "Contact", "Contact details", "Group format", "About and help"]
       : [
           "Account",
           "Display",
           "Contact",
           "Contact details",
-          "Address books",
+          "Group format",
           "Keyboard shortcuts",
           "About and help",
         ],
@@ -160,60 +187,17 @@ test("shows the running version and safe links to help", async ({ page, isMobile
   );
   await expect(bug).toHaveAttribute("target", "_blank");
   await expect(bug).toHaveAttribute("rel", "noopener noreferrer");
-  const guide = page.getByRole("link", { name: "User guide (English)", exact: true });
-  await expect(guide).toHaveAttribute("href", "/settings/help");
-  await expect(guide).not.toHaveAttribute("target", "_blank");
-  await guide.click();
-  await expect(page.getByRole("heading", { level: 1, name: "Using Natel" })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowUp");
-  await expect(page).toHaveURL(/\/settings\/help$/);
-  await expect(page).toHaveTitle("User guide · Natel");
-  await expect(page.getByRole("heading", { name: "Concurrent edits" })).toBeVisible();
-  await expect(
-    page.getByText("Your password stays on the server running Natel", { exact: false }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Back to settings" }).click();
-  await expect(page.getByText("alice", { exact: true })).toBeVisible();
+  const guide = page.getByRole("link", { name: "User guide", exact: true });
+  await expect(guide).toHaveAttribute(
+    "href",
+    "https://github.com/KewinDousse/natel/blob/main/docs/user-guide.md",
+  );
+  await expect(guide).toHaveAttribute("target", "_blank");
+  await expect(guide).toHaveAttribute("rel", "noopener noreferrer");
   await page.getByRole("combobox", { name: "Language" }).selectOption("fr");
   await expect(page.getByRole("heading", { name: "À propos et aide" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Guide utilisateur (anglais)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Guide utilisateur (en anglais)" })).toBeVisible();
 });
-
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`reads the English Markdown guide with French navigation, ${colorScheme}`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    await signIn(page);
-    await page.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("combobox", { name: "Language" }).selectOption("fr");
-    await page.getByRole("link", { name: "Guide utilisateur (anglais)" }).click();
-    await expect(page).toHaveURL(/\/settings\/help$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Using Natel" })).toBeFocused();
-    await expect(page.getByRole("heading", { name: "Sign in and sign out" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Concurrent edits" })).toBeVisible();
-    await expect(page.getByRole("article")).toHaveAttribute("lang", "en");
-    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-    await expect(page.getByRole("link", { name: "Retour aux paramètres" })).toBeVisible();
-    const troubleshooting = page.getByRole("link", { name: "troubleshooting", exact: true });
-    await expect(troubleshooting).toHaveAttribute(
-      "href",
-      "https://github.com/KewinDousse/natel/blob/main/docs/troubleshooting.md#photos-and-large-cards",
-    );
-    await expect(troubleshooting).toHaveAttribute("target", "_blank");
-    await expect(troubleshooting).toHaveAttribute("rel", "noopener noreferrer");
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
-    expect(violations.map((v) => v.id)).toEqual([]);
-    // Without a session, the guide is behind the sign-in.
-    await page.context().clearCookies();
-    await page.reload();
-    await expect(page.getByRole("button", { name: "Se connecter" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "Using Natel" })).toHaveCount(0);
-  });
-}
 
 test("opens contacts whose UID is help", async ({ page }) => {
   await putCard("help", vcard(["UID:help", "FN:Help Example", "N:Example;Help;;;"]));

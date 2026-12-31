@@ -169,6 +169,30 @@ describe("a contact without UID", () => {
     expect(second?.[1]).toBe(first?.[1]);
     expect(mocks.updateCard).toHaveBeenCalledTimes(1);
   });
+
+  it("offers to sign in again when the session expires before the groups are written", async () => {
+    mocks.createCard.mockRejectedValueOnce(new DavError("expired", "AUTH"));
+    await renderEdit(GRACE);
+    const user = await addGroup("Club");
+    await chooseFormat(user, "cards");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText(/^Club · session expirée/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Se reconnecter" })).toBeTruthy();
+  });
+
+  it("keeps a typed group when signing in again in another tab", async () => {
+    mocks.createCard.mockRejectedValueOnce(new DavError("expired", "AUTH"));
+    await renderEdit(GRACE);
+    const user = await addGroup("Club");
+    await chooseFormat(user, "cards");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    const signIn = await screen.findByRole("link", { name: "Se reconnecter" });
+    await user.type(groupInput(), "Voisins");
+    await user.click(signIn);
+
+    expect(screen.getByRole("button", { name: /Retirer de «\s?Voisins\s?»/ })).toBeTruthy();
+  });
 });
 
 describe("Écraser on a group card", () => {
@@ -733,6 +757,20 @@ describe("the group format question (ADR 052, rule 4)", () => {
     expect(question()).toBeNull();
     expect(groupInput()).toHaveProperty("value", "Club");
     expect(screen.queryByRole("button", { name: /Retirer de «\s?Club\s?»/ })).toBeNull();
+  });
+
+  it("leaves a group typed when the focus moves to signing in again in another tab", async () => {
+    mocks.updateCard.mockRejectedValueOnce(new DavError("expired", "AUTH"));
+    await renderEdit(ADA);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Prénom" }), "x");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    const signIn = await screen.findByRole("link", { name: "Se reconnecter" });
+    await user.type(groupInput(), "Club");
+    act(() => signIn.focus());
+
+    expect(question()).toBeNull();
+    expect(groupInput()).toHaveProperty("value", "Club");
   });
 
   it("adds a typed group when the field is left, once its format is known", async () => {

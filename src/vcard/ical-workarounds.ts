@@ -4,6 +4,7 @@
  */
 
 import ICAL from "ical.js";
+import { dayExists, isCommaJoinedOmitYear } from "./apple-birthday";
 import { versionOf } from "./fields";
 import { joinedDesign, type ParameterDesignSet } from "./joined-types";
 import type { RawComponent, RawProperty } from "./raw";
@@ -66,11 +67,14 @@ type ParseMultiValue = (
   designSet: unknown,
   structuredValue?: string | false,
 ) => unknown;
+/** A `VALUE` that joins Apple's omitted-year marker, and the property value written after it. */
+type WrittenValue = { type: string; value: string };
+type ReadParameters = Record<string, unknown> & { [WRITTEN_VALUE]?: WrittenValue };
 type ParseParameters = ((
   line: string,
   start: number,
   designSet: ParameterDesignSet,
-) => [params: Record<string, unknown>, value: unknown, valuePos: number]) & {
+) => [params: ReadParameters, value: unknown, valuePos: number]) & {
   [READS_CONTENT_LINES]?: true;
 };
 /** Whether a parse reads bare parameters as types, and whether it met one. */
@@ -87,6 +91,9 @@ type ScannedParameter = { name: string; values: string[]; quoted: boolean; start
 type TrailingBare = { names: string; start: number };
 
 const READS_CONTENT_LINES = Symbol.for("natel.vcard.readsContentLines");
+// On the parameters the reader returns, which ical.js puts in the property
+// it builds: keepJoinedOmitYearAsWritten takes it from there.
+const WRITTEN_VALUE = Symbol.for("natel.vcard.writtenValue");
 // On the parser rather than in this module, so a reader patched by an earlier
 // evaluation of index.ts (hot reload, tests) sees what parseWithWrittenTypes sets.
 const BARE_PARAMETERS = Symbol.for("natel.vcard.bareParameters");
@@ -132,6 +139,21 @@ const bareParametersAsTypes = (
     pos = end;
   }
   return met && line[pos] === ":" ? { line: rewritten + line.slice(pos), end: pos } : undefined;
+};
+
+/**
+ * Records, on the parameters read from `line`, a `VALUE` that joins Apple's
+ * omitted-year marker, with the property value as written.
+ */
+const recordJoinedOmitYear = (
+  line: string,
+  [params, value, valuePos]: ReturnType<ParseParameters>,
+): void => {
+  const type = params.value;
+  if (typeof type !== "string" || !isCommaJoinedOmitYear(type) || valuePos === -1) return;
+  // ical.js takes the property value after the first `:` past the parameters.
+  const colon = line.indexOf(":", valuePos + [value].flat().map(String).join("").length);
+  if (colon !== -1) params[WRITTEN_VALUE] = { type, value: line.slice(colon + 1) };
 };
 
 /** Whether a card with this VERSION value is read as vCard 2.1. */
@@ -321,9 +343,11 @@ export function readContentLinesAsRfc6350(): void {
 
   const readParameters: ParseParameters = (line, start, designSet) => {
     const bare = parser[BARE_PARAMETERS];
-    return bare?.asTypes
+    const read = bare?.asTypes
       ? readAs21(line, start, designSet, bare)
       : readWritten(line, start, designSet);
+    recordJoinedOmitYear(line, read);
+    return read;
   };
 
   const readWritten: ParseParameters = (line, start, designSet) => {
@@ -472,6 +496,28 @@ export function keepNonDatesAsWritten(): void {
 }
 
 /**
+ * The date ical.js reads in `text`, of a property it holds as text or by the
+ * card's version, such as `X-ABDATE`. Undefined when it isn't a date
+ * (ADR 064) or its day doesn't exist.
+ */
+export function dateIn(
+  text: string,
+): { source: string; year: number | null; month: number | null; day: number | null } | undefined {
+  const codec = (ICAL.design.vcard.value as Record<string, DateCodec | undefined>)[
+    "date-and-or-time"
+  ];
+  if (!codec?.decorate) throw new Error("ical.js has no vCard date-and-or-time value");
+  const source = String(codec.fromICAL(text));
+  // ical.js reads the hour of a time alone, `10:22`, as a year.
+  if (!/^(\d{4}|--)/.test(source) || !codec[READS_AS_DATE]?.(source)) return undefined;
+  const read = codec.decorate(source) as { year?: unknown; month?: unknown; day?: unknown };
+  const part = (value: unknown) => (typeof value === "number" ? value : null);
+  const [year, month, day] = [part(read.year), part(read.month), part(read.day)];
+  if (month !== null && !dayExists(year, month, day ?? 1)) return undefined;
+  return { source, year, month, day };
+}
+
+/**
  * In a 3.0 card, ical.js reads `TZ` as a UTC offset, which would cut an
  * untouched `TZ:Europe/Zurich`, the 4.0 form some clients write there. Natel
  * doesn't show it: hold it as written. See DECISIONS.md 061.
@@ -528,20 +574,6 @@ export function retypeEditedNumbersAndBooleans(edited: RawProperty[]): void {
 }
 
 /**
- * After a nested card, such as a vCard 2.1 `AGENT`, ical.js reads the rest
- * with the 3.0 types, which split a NOTE at each unescaped comma. A card not
- * opening with `VERSION:3.0` is written with the 4.0 types, where a NOTE
- * keeps only its first value, so join it back. See DECISIONS.md 066.
- */
-export function joinSplitNotes(raw: RawComponent): void {
-  if (versionOf(raw) === "3.0") return;
-  for (const prop of raw.getAllProperties("note")) {
-    const values = prop.getValues();
-    if (values.length > 1) prop.setValue(values.map(String).join(","));
-  }
-}
-
-/**
  * ical.js's vCard 4.0 timestamp codec, used only by REV, drops a UTC offset
  * and garbles the extended and date-only forms clients write. Hold a 4.0
  * timestamp as written; `readRevision` reads each of those forms. See
@@ -578,19 +610,27 @@ export function encodeVcard3Semicolons(): void {
  * parses and the value round-trips. See DECISIONS.md 012 and 064.
  */
 export function retypeTextBirthdays(raw: RawComponent): void {
-  const codecs = (
-    versionOf(raw) === "3.0" ? ICAL.design.vcard3.value : ICAL.design.vcard.value
-  ) as Record<string, DateCodec | undefined>;
-  for (const prop of raw.getAllProperties("bday")) {
-    const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
-    if (type === "text") continue;
-    const codec = codecs[type];
-    const held = String(value ?? "");
-    const readsAsDate = codec?.[READS_AS_DATE];
-    if (readsAsDate ? readsAsDate(held) : hydrates(prop)) continue;
-    prop.resetType("text");
-    prop.setValue(ICAL.design.vcard.value.text.fromICAL(held, ";"));
-  }
+  const vcard3 = versionOf(raw) === "3.0";
+  const codecs = (vcard3 ? ICAL.design.vcard3.value : ICAL.design.vcard.value) as Record<
+    string,
+    DateCodec | undefined
+  >;
+  const retype = (card: RawComponent): void => {
+    for (const prop of card.getAllProperties("bday")) {
+      const [, , type, value] = prop.toJSON() as [string, unknown, string, unknown];
+      if (type === "text") continue;
+      const codec = codecs[type];
+      const held = String(value ?? "");
+      const readsAsDate = codec?.[READS_AS_DATE];
+      if (readsAsDate ? readsAsDate(held) : hydrates(prop)) continue;
+      prop.resetType("text");
+      prop.setValue(ICAL.design.vcard.value.text.fromICAL(held, ";"));
+    }
+    // ical.js types the BDAY of a card nested in a 3.0 card as a date too. In
+    // any other card, a nested BDAY keeps its default type and is written as read.
+    if (vcard3) card.getAllSubcomponents().forEach(retype);
+  };
+  retype(raw);
 }
 
 function hydrates(prop: RawProperty): boolean {
@@ -694,15 +734,78 @@ function parseReadingBareAs(text: string, asTypes: boolean): { jCal: unknown; me
   }
 }
 
+/** The line Natel adds after a `BEGIN:VCARD` so ical.js keeps the 4.0 types. */
+const VERSION_4 = "VERSION:4.0\r\n";
+
+/**
+ * The card's lines with `VERSION:4.0` added after the `BEGIN:VCARD` of each
+ * card nested in it, and after its own when `outer` is set. A line opens a
+ * card as ical.js reads it: unfolded, in any case, with nothing after `VCARD`.
+ */
+function withVersion4(text: string, outer: boolean): { text: string; nested: number } {
+  const { lines, begin } = splitAtBegin(text);
+  if (begin === -1) throw new Error("not a vCard");
+  const added: string[] = [];
+  let nested = 0;
+  lines.forEach((line, index) => {
+    added.push(line);
+    if (index === begin) {
+      if (outer) added.push(VERSION_4);
+    } else if (
+      index > begin &&
+      // Unfold only a line that may matter, not a long PHOTO. ical.js drops an
+      // empty line, so a fold right after one starts the line.
+      /^(?:\r?\n[ \t])*B/i.test(line) &&
+      /^BEGIN:VCARD\r?\n?$/i.test(unfoldLine(line))
+    ) {
+      added.push(VERSION_4);
+      nested++;
+    }
+  });
+  return { text: added.join(""), nested };
+}
+
+/**
+ * Drops the `VERSION:4.0` that `withVersion4` added to each card nested in
+ * `jCal`. Throws unless ical.js read exactly `nested` nested cards that each
+ * open with that line, rather than leave one in the card or drop another.
+ */
+function dropNestedVersion4(jCal: CardJCal, nested: number): void {
+  const opening: unknown[][] = [];
+  const collect = (components: unknown[]): boolean =>
+    components.every((component) => {
+      if (!Array.isArray(component) || !Array.isArray(component[2])) return false;
+      if (component[0] === "vcard") {
+        const properties: unknown = component[1];
+        const first: unknown = Array.isArray(properties) ? properties[0] : undefined;
+        if (!Array.isArray(properties) || !isVersion4(first)) return false;
+        opening.push(properties);
+      }
+      return collect(component[2]);
+    });
+  if (!collect(jCal[2]) || opening.length !== nested) throw new Error("not a vCard");
+  for (const properties of opening) properties.shift();
+}
+
+const isVersion4 = (property: unknown): boolean =>
+  Array.isArray(property) &&
+  property[0] === "version" &&
+  property[3] === "4.0" &&
+  typeof property[1] === "object" &&
+  property[1] !== null &&
+  Object.keys(property[1]).length === 0;
+
 /**
  * ical.js reads a card with the 3.0 types unless its first property is an
  * ungrouped `VERSION:4.0`, but edits and writes it with the 4.0 types unless
  * that property is `VERSION:3.0`. After `versionFirst`, read a card whose
  * first property is neither, such as a card without `VERSION`, as opening with
  * `VERSION:4.0`, then drop that line, so it is read with the types it is
- * written with. A nested card, such as a vCard 2.1 `AGENT`, still switches
- * ical.js to the 3.0 types from its first property on. Throws on a text that
- * is not one vCard. See DECISIONS.md 062.
+ * written with. A nested card, such as a vCard 2.1 `AGENT`, switches ical.js
+ * to the 3.0 types from its first property on, yet is written with the types
+ * of the card that holds it: in a card not opening with `VERSION:3.0`, read
+ * each nested card as opening with `VERSION:4.0` too. Throws on a text that
+ * is not one vCard. See DECISIONS.md 062 and 079.
  */
 export function parseWithWrittenTypes(text: string): CardJCal {
   const card = versionFirst(text);
@@ -717,18 +820,18 @@ export function parseWithWrittenTypes(text: string): CardJCal {
   const grouped = typeof params === "object" && params !== null && "group" in params;
   const strict = name === "version" && (value === "3.0" || value === "4.0");
   const as21 = isVcard21(name === "version" ? value : undefined);
-  if (strict && (value === "3.0" || !grouped)) {
+  const opens4 = strict && value === "4.0" && !grouped;
+  if ((strict && value === "3.0") || (opens4 && jCal[2].length === 0)) {
     const kept = metBare ? parseReadingBareAs(card, false).jCal : jCal;
     if (!isCard(kept)) throw new Error("not a vCard");
-    return flattenRepeatedParameters(kept);
+    return flattenRepeatedParameters(keepJoinedOmitYearAsWritten(kept));
   }
-  const { lines, begin } = splitAtBegin(card);
-  if (begin === -1) throw new Error("not a vCard");
-  lines.splice(begin + 1, 0, "VERSION:4.0\r\n");
-  const read = parseReadingBareAs(lines.join(""), as21).jCal;
+  const added = withVersion4(card, !opens4);
+  const read = parseReadingBareAs(added.text, opens4 ? false : as21).jCal;
   if (!isCard(read)) throw new Error("not a vCard");
-  read[1].shift();
-  return flattenRepeatedParameters(read);
+  dropNestedVersion4(read, added.nested);
+  if (!opens4) read[1].shift();
+  return flattenRepeatedParameters(keepJoinedOmitYearAsWritten(read));
 }
 
 /**
@@ -750,6 +853,31 @@ function flattenRepeatedParameters<T extends readonly unknown[]>(jCal: T): T {
   }
   for (const component of Array.isArray(components) ? components : []) {
     if (Array.isArray(component)) flattenRepeatedParameters(component);
+  }
+  return jCal;
+}
+
+/**
+ * ical.js types a 3.0 `BDAY` by its value alone and drops its `VALUE`, so a
+ * save of another field would cut `VALUE=DATE,X-APPLE-OMIT-YEAR=1604`, a
+ * marker some cards join with a comma, down to `VALUE=DATE`. Hold such a
+ * `BDAY` as ical.js holds it in a 4.0 card, typed by its whole `VALUE`, with
+ * its value as written. See DECISIONS.md 078.
+ */
+function keepJoinedOmitYearAsWritten<T extends readonly unknown[]>(jCal: T): T {
+  const [, properties, components] = jCal;
+  for (const property of Array.isArray(properties) ? properties : []) {
+    const params: unknown = Array.isArray(property) ? property[1] : undefined;
+    if (typeof params !== "object" || params === null) continue;
+    const read = params as ReadParameters;
+    const written = read[WRITTEN_VALUE];
+    if (!written) continue;
+    delete read[WRITTEN_VALUE];
+    if (property[0] !== "bday") continue;
+    property.splice(2, Infinity, written.type.toLowerCase(), written.value);
+  }
+  for (const component of Array.isArray(components) ? components : []) {
+    if (Array.isArray(component)) keepJoinedOmitYearAsWritten(component);
   }
   return jCal;
 }

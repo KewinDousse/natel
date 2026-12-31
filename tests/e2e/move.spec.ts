@@ -45,7 +45,7 @@ test("moves a contact to another book, card unchanged", async ({ page }) => {
   await signIn(page);
   await openAda(page);
   await startMove(page);
-  const dialog = page.getByRole("dialog", { name: "Move this contact?" });
+  const dialog = page.getByRole("dialog", { name: "Move Ada Lovelace?" });
   // The only other book is chosen already.
   await expect(dialog.getByRole("radio", { name: "Work" })).toBeChecked();
   await dialog.getByRole("button", { name: "Move" }).click();
@@ -89,7 +89,7 @@ test("stops without writing when the card changed elsewhere", async ({ page }) =
   const changed = ADA.replace("FN:Ada Lovelace", "FN:Ada King");
   await putCard("ada", changed);
   await startMove(page);
-  const dialog = page.getByRole("dialog", { name: "Move this contact?" });
+  const dialog = page.getByRole("dialog", { name: "Move Ada Lovelace?" });
   await dialog.getByRole("radio", { name: "Work" }).check();
   await dialog.getByRole("button", { name: "Move" }).click();
 
@@ -118,7 +118,7 @@ test("stops without writing when the card was deleted elsewhere", async ({ page 
   await openAda(page);
   await deleteCard("ada");
   await startMove(page);
-  const dialog = page.getByRole("dialog", { name: "Move this contact?" });
+  const dialog = page.getByRole("dialog", { name: "Move Ada Lovelace?" });
   await dialog.getByRole("radio", { name: "Work" }).check();
   await dialog.getByRole("button", { name: "Move" }).click();
 
@@ -136,7 +136,7 @@ test("edits and saves a contact moved into a book already opened", async ({ page
   await page.getByRole("menuitemradio", { name: "Contacts" }).click();
   await openAda(page);
   await startMove(page);
-  const dialog = page.getByRole("dialog", { name: "Move this contact?" });
+  const dialog = page.getByRole("dialog", { name: "Move Ada Lovelace?" });
   await dialog.getByRole("radio", { name: "Work" }).check();
   await dialog.getByRole("button", { name: "Move" }).click();
   await expect(page.getByText("Moved to “Work”")).toBeVisible();

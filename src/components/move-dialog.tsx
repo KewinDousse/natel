@@ -14,12 +14,15 @@ import { buttonClass } from "./ui/button";
 import { Dialog, DialogActions, DialogTitle } from "./ui/dialog";
 
 export function MoveDialog({
+  name,
   books,
   running,
   spinner,
   onCancel,
   onMove,
 }: {
+  /** The contact's name, as its page shows it. */
+  name: string;
   /** The books the contact can go to: every book but its own. */
   books: DavAddressBook[];
   running: boolean;
@@ -66,13 +69,13 @@ export function MoveDialog({
       onDismiss={onCancel}
       onKeyDown={keepFocus}
     >
-      <DialogTitle id={titleId}>{t("move_title")}</DialogTitle>
+      <DialogTitle id={titleId}>{t("move_title", { name })}</DialogTitle>
       <fieldset disabled={running} className="mt-4 space-y-1 border-0 p-0">
         <legend className="sr-only">{t("move_to")}</legend>
         {books.map((book, index) => (
           <label
             key={book.href}
-            className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-bold hover:bg-muted"
+            className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm font-semibold hover:bg-muted"
           >
             <input
               ref={index === 0 ? firstRef : undefined}
@@ -96,7 +99,7 @@ export function MoveDialog({
           type="button"
           onClick={onCancel}
           disabled={running}
-          className={buttonClass({ variant: "outline" })}
+          className={buttonClass({ variant: "secondary" })}
         >
           {t("cancel")}
         </button>

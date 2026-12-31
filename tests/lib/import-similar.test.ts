@@ -16,7 +16,7 @@ const BOOK = [
 ];
 
 describe("similarContactFinder", () => {
-  const similarTo = similarContactFinder(BOOK);
+  const similarTo = similarContactFinder(BOOK, null);
   const similarSwiss = similarContactFinder(BOOK, "CH");
   const similarFrench = similarContactFinder(BOOK, "FR");
 
@@ -28,12 +28,18 @@ describe("similarContactFinder", () => {
     expect(similarTo(contact("x", ["FN:A. L.", "EMAIL:ada@example.ORG"]))?.uid).toBe("ada");
   });
 
-  it("matches a number written nationally only with the chosen default country", () => {
+  it("matches a number written nationally only with the chosen country", () => {
     expect(similarTo(contact("x", ["FN:Robert", "TEL:+41 79 000 00 01"]))).toBeNull();
     expect(similarSwiss(contact("x", ["FN:Robert", "TEL:+41 79 000 00 01"]))?.uid).toBe("bob");
     expect(similarFrench(contact("x", ["FN:Robert", "TEL:+33 6 12 34 56 78"]))?.uid).toBe(
       "camille",
     );
+  });
+
+  it("matches a number written with 00 and with +, without a chosen country", () => {
+    const book = [contact("vi", ["FN:Vi", "TEL:0041 79 000 00 03"])];
+    const similar = similarContactFinder(book, null);
+    expect(similar(contact("x", ["FN:Violet", "TEL:+41 79 000 00 03"]))?.uid).toBe("vi");
   });
 
   it("matches nothing else, and never a group card", () => {

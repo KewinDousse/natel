@@ -4,9 +4,9 @@ import type { TranslationKey } from "@/i18n/setup";
 import type { ContactDraft, ValidationErrors } from "@/lib/contact-edit";
 import type { DraftAction } from "@/lib/draft-reducer";
 import { cn } from "@/lib/utils";
-import { ErrorText, Field } from "./contact-editor-parts";
 import { Section } from "./contact-fields";
 import { fieldClass } from "./ui/button";
+import { ErrorText, Field } from "./ui/field";
 import { CakeIcon } from "./ui/icons";
 
 export function ContactEditorBirthday({

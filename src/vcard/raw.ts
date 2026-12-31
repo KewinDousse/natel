@@ -29,6 +29,7 @@ export interface RawComponent {
   getFirstPropertyValue(name: string): unknown;
   getFirstProperty(name: string): RawProperty | null;
   getAllProperties(name?: string): RawProperty[];
+  getAllSubcomponents(name?: string): RawComponent[];
   removeAllProperties(name: string): void;
   removeProperty(nameOrProp: string | RawProperty): boolean;
   addProperty(prop: RawProperty): unknown;

@@ -47,13 +47,13 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      # The app bundles the English guide, and the demo build reads its link
-      # preview image from docs/brand. A move counts its old path too.
+      # The demo build reads its link preview image from docs/brand. A move
+      # counts its old path too.
       - id: diff
         run: |
           files=$(git diff --name-only --no-renames HEAD^1 HEAD)
           if printf '%s\n' "$files" | grep -qvE '^(docs|\.changes)/|\.md$' ||
-            printf '%s\n' "$files" | grep -qE '^docs/(user-guide\.md$|brand/)'; then
+            printf '%s\n' "$files" | grep -qE '^docs/brand/'; then
             echo code=true >> "$GITHUB_OUTPUT"
           else
             echo code=false >> "$GITHUB_OUTPUT"
@@ -85,21 +85,21 @@ jobs:
           artifact: ${{ inputs.candidate_artifact }}
       # A pull request or a push to main tests the image only when it changes
       # what the image adds around the app: Caddy, the build, the /dav proxy.
-      # The e2e suite already runs under the Caddyfile's CSP (vite.config.ts).
+      # The e2e suite already runs under natel.caddy's CSP (vite.config.ts).
       - id: image
         env:
           BASE: ${{ (github.event_name == 'pull_request' && 'HEAD^1') || (github.ref == 'refs/heads/main' && github.event.before) || '' }}
         run: |
           if [ -z "$BASE" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
           git cat-file -e "$BASE" 2>/dev/null || git fetch --quiet --depth=1 origin "$BASE"
-          if git diff --name-only "$BASE" HEAD | grep -qE '^(Dockerfile|Caddyfile|\.dockerignore|package\.json|pnpm-(lock|workspace)\.yaml|vite\.config\.ts|playwright\.config\.ts|session/|src/dav/|tests/e2e/|\.github/workflows/)'; then
+          if git diff --name-only "$BASE" HEAD | grep -qE '^(Dockerfile|Caddyfile|natel\.caddy|\.dockerignore|package\.json|pnpm-(lock|workspace)\.yaml|vite\.config\.ts|playwright\.config\.ts|session/|src/dav/|tests/e2e/|\.github/workflows/)'; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
             echo run=false >> "$GITHUB_OUTPUT"
           fi
       # Reads the pnpm version from package.json's packageManager field.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -172,7 +172,7 @@ jobs:
       - if: env.TESTS == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - if: env.TESTS == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -316,7 +316,7 @@ jobs:
       # The e2e suite again, this time through the image's Caddy: its /dav
       # proxy, redirect mapping and dropped WWW-Authenticate are what users run.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: ${{ env.RELEASE_BUILD != 'true' && 'pnpm' || '' }}
@@ -333,7 +333,7 @@ jobs:
       # privileges, a read-only filesystem.
       - run: >
           docker run -d --name natel --network host
-          --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /config
+          --cap-drop ALL --security-opt no-new-privileges --read-only
           -e CARDDAV_URL=http://127.0.0.1:5299 -e SITE_ADDRESS=:4299
           -e NATEL_UPDATE_CHECKS=false natel:ci
       - run: curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:4299/
@@ -349,6 +349,7 @@ jobs:
           import { readFileSync } from "node:fs";
           const config = JSON.parse(readFileSync("caddy.json", "utf8"));
           assert.equal(config.admin.disabled, true);
+          assert.equal(config.admin.config.persist, false);
           const listeners = Object.values(config.apps.http.servers).flatMap((server) => server.listen);
           assert.ok(listeners.includes("127.0.0.1:2021"));
           assert.ok(listeners.filter((address) => address.endsWith(":2021")).every((address) => address === "127.0.0.1:2021"));
@@ -383,6 +384,60 @@ jobs:
             }
           }
           JS
+      # A Caddy that serves other sites imports natel.caddy alone, beside
+      # snippets of its own, with the global options docs/bare-metal.md gives.
+      # Its logs must stay private there, on a 401 and on the 502 of a
+      # natel-session that doesn't answer.
+      - run: |
+          cat > shared.Caddyfile <<'CADDY'
+          {
+            admin off
+            persist_config off
+            log {
+              exclude http.log.error http.handlers.reverse_proxy
+            }
+            servers {
+              protocols h1 h2
+              timeouts {
+                read_header 1m
+                read_body 10m
+                read_body_idle -1s
+              }
+            }
+          }
+          (security_headers) {
+            header X-Other-Site yes
+          }
+          http://other.test:8080 {
+            import security_headers
+            respond "another site"
+          }
+          import /etc/caddy/natel.caddy
+          CADDY
+          docker run -d --name shared --no-healthcheck -p 127.0.0.1:4298:8080 \
+            -v "$PWD/shared.Caddyfile:/shared.Caddyfile:ro" \
+            -e SITE_ADDRESS=http://contacts.test:8080 -e CARDDAV_URL=http://127.0.0.1:9 \
+            natel:ci caddy run --config /shared.Caddyfile --adapter caddyfile
+          get() { curl -fsS --retry 10 --retry-all-errors --retry-delay 1 -H "Host: $1" http://127.0.0.1:4298/; }
+          get other.test | grep -qx "another site"
+          get contacts.test | grep -q '<div id="root"'
+          dav() {
+            curl -sS -o /dev/null -X PROPFIND -H "Host: contacts.test" \
+              -H "Natel-Sso-Proxy-Secret: private-value" "http://127.0.0.1:$1/dav/private-value/"
+          }
+          dav 4298
+          docker run -d --name shared-502 --no-healthcheck --entrypoint caddy -p 127.0.0.1:4297:8080 \
+            -v "$PWD/shared.Caddyfile:/shared.Caddyfile:ro" \
+            -e SITE_ADDRESS=http://contacts.test:8080 -e CARDDAV_URL=http://127.0.0.1:9 \
+            -e NATEL_SESSION_SECRET=ci natel:ci run --config /shared.Caddyfile --adapter caddyfile
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null -H "Host: contacts.test" http://127.0.0.1:4297/
+          dav 4297
+          (docker logs shared; docker logs shared-502) > shared.log 2>&1
+          for status in 401 502; do
+            grep '"logger":"http.log.access.log0"' shared.log | grep '"method":"PROPFIND"' | grep -q "\"status\":$status"
+          done
+          if grep private-value shared.log; then exit 1; fi
+          docker rm -f shared shared-502
       - run: pnpm e2e
         env:
           E2E_EXTERNAL_APP: "1"
@@ -397,7 +452,7 @@ jobs:
           E2E_EXTERNAL_APP: "1"
           E2E_SERVER: baikal-digest
       - if: failure()
-        run: docker logs natel
+        run: for name in natel shared shared-502; do docker logs "$name" || true; done
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -62,7 +62,7 @@ export function ConfirmDialog({
           ref={continueRef}
           type="button"
           onClick={onContinue}
-          className={buttonClass({ variant: "outline" })}
+          className={buttonClass({ variant: "secondary" })}
         >
           {continueLabel}
         </button>

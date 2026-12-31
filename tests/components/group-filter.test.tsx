@@ -110,19 +110,22 @@ async function renderList() {
 const trigger = () => screen.getByRole("button", { name: /^Filtrer par groupe/ });
 
 describe("the group filter", () => {
-  it("includes the # section in the rail and updates it with the group filter", async () => {
+  it("includes the # section and other alphabets in the rail, and greys them with the group filter", async () => {
     const book = books[BOOK.href] ?? {};
     book[`${BOOK.href}numeric.vcf`] = card(["UID:numeric", "FN:6minutes"]);
+    book[`${BOOK.href}boris.vcf`] = card(["UID:boris", "FN:Борис"]);
     const user = await renderList();
     const rail = screen.getByRole("navigation", { name: "Index alphabétique" });
     const other = within(rail).getByRole("link", { name: "#" });
     expect(other.getAttribute("href")).toBe("#g-#");
     expect(document.getElementById("g-#")?.textContent).toContain("6minutes");
+    expect(within(rail).getByRole("link", { name: "Б" })).toBeTruthy();
 
     await user.click(trigger());
     await user.click(screen.getByRole("menuitemradio", { name: /Famille/ }));
     expect(within(rail).queryByRole("link", { name: "#" })).toBeNull();
     expect(within(rail).getByText("#").getAttribute("aria-hidden")).toBe("true");
+    expect(within(rail).getByText("Б").getAttribute("aria-hidden")).toBe("true");
 
     await user.click(screen.getByRole("button", { name: "Afficher tous les groupes" }));
     expect(within(rail).getByRole("link", { name: "#" })).toBeTruthy();
@@ -162,6 +165,46 @@ describe("the group filter", () => {
     await user.click(screen.getByRole("button", { name: "Afficher tous les groupes" }));
     expect(screen.getByText("3 contacts")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Turing/ })).toBeTruthy();
+  });
+
+  it("names the group a search finds nothing in, and searches in all groups", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Famille/ }));
+    await user.type(screen.getByRole("searchbox"), "turing");
+    expect(
+      await screen.findByText("Aucun résultat dans « Famille »", { selector: "p" }),
+    ).toBeTruthy();
+    // The count line announces it too.
+    expect(
+      screen
+        .getByText("Aucun résultat dans « Famille »", { selector: "span" })
+        .closest("[aria-live]"),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Chercher dans tous les groupes" }));
+    expect(screen.getByRole("link", { name: /Turing/ })).toBeTruthy();
+    expect(trigger().textContent).toBe("Tous les groupes");
+    expect(document.activeElement).toBe(document.getElementById("list"));
+  });
+
+  it("says a search finds nothing among the contacts without a group", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Sans groupe/ }));
+    await user.type(screen.getByRole("searchbox"), "lovelace");
+    expect(
+      await screen.findByText("Aucun résultat parmi les contacts sans groupe", { selector: "p" }),
+    ).toBeTruthy();
+  });
+
+  it("doesn't lead to the other groups when they have no result either", async () => {
+    const user = await renderList();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Famille/ }));
+    await user.type(screen.getByRole("searchbox"), "zzz");
+    expect(await screen.findByText(/^La recherche porte aussi/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Chercher dans tous les groupes" })).toBeNull();
   });
 
   it("moves through the menu with the arrows, and Escape gives the focus back", async () => {

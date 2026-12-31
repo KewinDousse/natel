@@ -99,8 +99,10 @@ test("stays signed in when the sign-out doesn't reach the server", async ({ page
 });
 
 // The session can end while the app is open: elsewhere, or as the container
-// restarts. The next write says so, and a reload asks to sign in.
-test("asks to sign in again once the session ended on the server", async ({ page }) => {
+// restarts. The next write says so.
+test("signs in again from the form once the session ended on the server, and saves it", async ({
+  page,
+}) => {
   // The save needs a book, which a fresh server has none of.
   await resetBook();
   await putCard("ada", vcard(["UID:ada", "FN:Ada Lovelace", "N:Lovelace;Ada;;;"]));
@@ -115,10 +117,22 @@ test("asks to sign in again once the session ended on the server", async ({ page
   await page.getByRole("link", { name: "New contact" }).filter({ visible: true }).click();
   await page.getByLabel("Last name", { exact: true }).fill("Hopper");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Session expired: sign in again.")).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
-  await signIn(page);
+  await expect(page.getByText(/^Your session has expired/)).toBeVisible();
+
+  // The form stays open while another tab signs in, then saves.
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Sign in again" }).click();
+  const tab = await opened;
+  await expect(tab).toHaveURL(/\/login$/);
+  await tab.getByLabel("Username").fill(USER);
+  await tab.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await tab.getByRole("button", { name: "Sign in" }).click();
+  await expect(tab.getByRole("link", { name: /Lovelace/ })).toBeVisible();
+  await tab.close();
+  await expect(page.getByLabel("Last name", { exact: true })).toHaveValue("Hopper");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Hopper" })).toBeAttached();
 });
 
 // A sign-in from another tab replaces the browser's session. This tab's

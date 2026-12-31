@@ -86,7 +86,7 @@ func run(log *slog.Logger, command []string) int {
 			log.Error("no secret for Caddy", "error", err.Error())
 			return 1
 		}
-		// Caddy reads it from its environment, in the Caddyfile.
+		// Caddy reads it from its environment, in natel.caddy.
 		if err := os.Setenv("NATEL_SESSION_SECRET", secret); err != nil {
 			log.Error("no secret for Caddy", "error", err.Error())
 			return 1

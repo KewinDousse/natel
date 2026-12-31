@@ -5,8 +5,8 @@
 
 import { useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/react";
-import { Notice } from "./contact-notice";
 import { buttonClass } from "./ui/button";
+import { ErrorNotice } from "./ui/error-notice";
 
 export type ManageFailure =
   /** A 412: only reloading makes sense, there is no version to push. */
@@ -32,8 +32,8 @@ export function ContactManageNotice({
   return (
     <div ref={ref} className="mb-5">
       {failure.kind === "conflict" ? (
-        <Notice title={t("conflict_title")}>
-          <p className="mt-1 text-sm text-destructive">
+        <ErrorNotice title={t("conflict_title")}>
+          <p className="mt-1">
             {t(failure.command === "move" ? "conflict_move_hint" : "conflict_delete_hint")}
           </p>
           <div className="mt-2 flex gap-2">
@@ -41,21 +41,21 @@ export function ContactManageNotice({
               {t("conflict_reload")}
             </button>
           </div>
-        </Notice>
+        </ErrorNotice>
       ) : (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2"
+        <ErrorNotice
+          action={
+            <button
+              type="button"
+              onClick={onClose}
+              className={buttonClass({ variant: "secondary", size: "sm" })}
+            >
+              {t("close")}
+            </button>
+          }
         >
-          <p className="min-w-0 flex-1 py-1.5 text-sm text-destructive">{failure.text}</p>
-          <button
-            type="button"
-            onClick={onClose}
-            className={buttonClass({ variant: "outline", size: "sm" })}
-          >
-            {t("close")}
-          </button>
-        </div>
+          {failure.text}
+        </ErrorNotice>
       )}
     </div>
   );

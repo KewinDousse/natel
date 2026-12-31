@@ -100,6 +100,14 @@ describe("rendering", () => {
     expect(document.documentElement.lang).toBe("fr");
   });
 
+  it("shows English when the browser asks for no language Natel has (ADR 077)", async () => {
+    setLanguage("de-DE");
+    renderApp("/login");
+
+    expect(await screen.findByLabelText("Username")).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
+  });
+
   it("asks only for credentials, never for a server", async () => {
     renderApp("/login");
     await screen.findByRole("heading", { name: "Ouvrir le carnet" });
@@ -107,6 +115,23 @@ describe("rendering", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(document.querySelector('input[type="url"]')).toBeNull();
+  });
+
+  it("ties each field to its error, and the show button to the password", async () => {
+    renderApp("/login");
+    const username = await screen.findByLabelText("Nom d’utilisateur");
+    const password = screen.getByLabelText("Mot de passe");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Se connecter" }));
+
+    for (const [field, message] of [
+      [username, "Veuillez saisir votre nom d’utilisateur."],
+      [password, "Veuillez saisir votre mot de passe."],
+    ] as const) {
+      const describedBy = field.getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(describedBy)?.textContent).toBe(message);
+    }
+    const show = screen.getByRole("button", { name: "Afficher" });
+    expect(show.getAttribute("aria-controls")).toBe(password.id);
   });
 
   it("switches to English, stores the choice and updates the title", async () => {

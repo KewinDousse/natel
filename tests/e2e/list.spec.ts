@@ -62,7 +62,7 @@ test("puts the sorted part of the name first", async ({ page, isMobile }) => {
 });
 
 test("reaches the # group from the alphabetical index", async ({ page, isMobile }) => {
-  const names = ["6minutes", "@office", "#club", "+service", "😀 Smile", "東京", "Жан", "Ωmega"];
+  const names = ["6minutes", "@office", "#club", "+service", "😀 Smile", "東京"];
   for (const [i, name] of names.entries()) {
     await putCard(`other${i}`, vcard([`UID:other${i}`, `FN:${name}`]));
   }
@@ -95,6 +95,29 @@ test("reaches the # group from the alphabetical index", async ({ page, isMobile 
     await other.press("Enter");
     await expect(target.getByRole("link", { name: /6minutes/ })).toBeInViewport();
   }
+});
+
+test("centres the few letters of a book without a Latin name", async ({ page, isMobile }) => {
+  await resetBook();
+  for (const [i, name] of ["Анна", "Борис", "Вера"].entries()) {
+    await putCard(`cyrillic${i}`, vcard([`UID:cyrillic${i}`, `FN:${name}`]));
+  }
+  await page.goto("/");
+  await page.getByLabel("Username").fill(USER);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const letters = page.locator("#rail [data-letter]");
+  await expect(letters).toHaveText(["А", "Б", "В", "#"]);
+
+  const rail = await page.locator("#rail").boundingBox();
+  const first = await letters.first().boundingBox();
+  const last = await letters.last().boundingBox();
+  if (!rail || !first || !last) throw new Error("no letters on the rail");
+  const above = first.y - rail.y;
+  const below = rail.y + rail.height - (last.y + last.height);
+  expect(above).toBeGreaterThan(rail.height / 4);
+  expect(Math.abs(above - below)).toBeLessThan(2);
+  if (!isMobile) expect(first.height).toBeLessThanOrEqual(rail.height / 27 + 1);
 });
 
 test("follows a finger sliding down the A–Z rail", async ({ page, isMobile }) => {

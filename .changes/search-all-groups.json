@@ -1,0 +1,4 @@
+{
+  "type": "Changed",
+  "text": "When a search finds nothing in the chosen group but something in the rest of the address book, the list says so and offers to search in all groups."
+}

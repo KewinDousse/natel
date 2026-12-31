@@ -70,14 +70,14 @@ export function appleLabelProperty(raw: RawComponent, prop: RawProperty): RawPro
 
 export function appleLabelOf(raw: RawComponent, prop: RawProperty): string | undefined {
   const value = appleLabelProperty(raw, prop)?.getFirstValue();
-  return typeof value === "string" && value.length > 0 ? unescapeLabel(value) : undefined;
+  return typeof value === "string" && value.length > 0 ? unescapeText(value) : undefined;
 }
 
 /**
  * ical.js keeps an `X-` value as written, escapes included: a label is
  * vCard text (RFC 6350 §3.4), so it is read and written as such.
  */
-function unescapeLabel(value: string): string {
+export function unescapeText(value: string): string {
   return value.replace(/\\([\\,;nN])/g, (_, char: string) =>
     char === "n" || char === "N" ? "\n" : char,
   );
@@ -139,10 +139,19 @@ export function labelledField(raw: RawComponent, prop: RawProperty): ContactFiel
   return label === undefined ? field : { ...field, label };
 }
 
-export function dropAppleLabel(raw: RawComponent, group: string | string[] | undefined): void {
-  if (typeof group !== "string" || group.length === 0) return;
-  for (const prop of raw.getAllProperties("x-ablabel")) {
-    if (groupOf(prop) === group.toLowerCase()) raw.removeProperty(prop);
+/**
+ * Leaves `prop` without a label. A group shared with another property keeps
+ * its label: `prop` moves out of it instead.
+ */
+export function removeAppleLabel(raw: RawComponent, prop: RawProperty): void {
+  const group = groupOf(prop);
+  if (group === undefined) return;
+  if (sharesLabel(raw, prop)) {
+    moveToFreeGroup(raw, prop);
+    return;
+  }
+  for (const label of raw.getAllProperties("x-ablabel")) {
+    if (groupOf(label) === group) raw.removeProperty(label);
   }
 }
 

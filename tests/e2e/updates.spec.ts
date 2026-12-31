@@ -109,6 +109,9 @@ test("checks immediately from settings and reports unavailable checks without ex
   });
   await signIn(page.request);
   await page.goto("/settings");
+  // Both load above the button and can move it during the click.
+  await expect(page.getByRole("heading", { name: "Group format" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Latest release: 0.0.1" })).toBeVisible();
   const button = page.getByRole("button", { name: "Check for updates", exact: true });
   const status = page
     .getByRole("status")

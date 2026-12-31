@@ -17,12 +17,12 @@ export const FOCUS_RING =
 export const FIELD_BUTTON_HIT_AREA =
   "after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']";
 
-type Variant = "primary" | "outline" | "destructive" | "ghost";
+type Variant = "primary" | "secondary" | "destructive" | "ghost";
 type Size = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-primary text-primary-foreground hover:bg-primary/85 active:bg-primary/75",
-  outline: "border border-input bg-background text-foreground hover:bg-accent",
+  secondary: "bg-secondary font-medium text-secondary-foreground hover:bg-secondary-hover",
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/85",
   ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
 };
@@ -35,13 +35,13 @@ const SIZES: Record<Size, string> = {
   "icon-sm": "size-9",
 };
 
-/** A pill button: primary (ink), outline, destructive or ghost. */
+/** A pill button: primary (ink), secondary (grey), destructive or ghost. */
 export function buttonClass(
   { variant = "primary", size = "md" }: { variant?: Variant; size?: Size } = {},
   className?: string,
 ): string {
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-bold transition-colors disabled:opacity-50",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:opacity-50",
     VARIANTS[variant],
     SIZES[size],
     FOCUS_RING,

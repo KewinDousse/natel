@@ -42,7 +42,7 @@ function StorageDrawing({ format, name }: { format: GroupFormat; name: string })
         textAnchor="middle"
         className="fill-background"
         fontSize="6.4"
-        fontWeight="700"
+        fontWeight="600"
         {...(Array.from(shown).length * CHAR_WIDTH > room
           ? { textLength: room, lengthAdjust: "spacingAndGlyphs" }
           : {})}
@@ -212,10 +212,10 @@ export function GroupFormatDialog(
               className="mt-0.5 size-4 shrink-0 accent-primary"
             />
             <span className="min-w-0 grow">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
                 {t(`group_format_${value}`)}
                 {asking?.question.recommended && value === asking.question.preselected && (
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-caption font-bold text-secondary-foreground">
+                  <span className="rounded-full border border-input px-2 py-0.5 text-caption font-semibold">
                     {t("group_format_recommended")}
                   </span>
                 )}
@@ -257,7 +257,7 @@ export function GroupFormatDialog(
         {t(asking ? "group_format_kept" : "group_format_kept_settings")}
       </p>
       <DialogActions>
-        <button type="button" onClick={onCancel} className={buttonClass({ variant: "outline" })}>
+        <button type="button" onClick={onCancel} className={buttonClass({ variant: "secondary" })}>
           {t("cancel")}
         </button>
         <button type="button" onClick={confirm} className={buttonClass()}>

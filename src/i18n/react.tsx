@@ -4,7 +4,7 @@ import { storeChoice, storedChoice } from "./preferences";
 import { type Locale, type TranslationKey, translate } from "./setup";
 
 /** Locale used when no browser language is supported. */
-const FALLBACK_LOCALE: Locale = "fr";
+const FALLBACK_LOCALE: Locale = "en";
 
 /** In the order a language select lists them. */
 export const LOCALES = ["fr", "en"] as const satisfies readonly Locale[];

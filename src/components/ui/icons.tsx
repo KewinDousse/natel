@@ -165,6 +165,14 @@ export function CopyIcon({ className }: IconProps) {
   );
 }
 
+export function MoreIcon({ className }: IconProps) {
+  return (
+    <Icon className={className} strokeWidth={3.5}>
+      <path d="M12 5h.01M12 12h.01M12 19h.01" />
+    </Icon>
+  );
+}
+
 export function PencilIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

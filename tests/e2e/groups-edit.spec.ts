@@ -149,7 +149,7 @@ test("writes new groups in the format the settings choose", async ({ page }) => 
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("link", { name: "Settings" }).filter({ visible: true }).first().click();
   await page
-    .getByRole("button", { name: /^Edit the group format of/ })
+    .getByRole("button", { name: /^Change the group format of/ })
     .first()
     .click();
   const dialog = page.getByRole("dialog", { name: /^Group format of/ });
