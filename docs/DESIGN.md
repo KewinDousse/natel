@@ -462,7 +462,9 @@ labels show as stored.
 
 The row's type menu offers its label first, selected, then the usual types.
 Choosing a type removes the group's `X-ABLABEL` on save, even when that type
-matches the underlying `TYPE`; reselecting the label cancels that. Editing a
+matches the underlying `TYPE`; reselecting the label cancels that. When
+another property of the card shares the group, the label stays with it and the
+row's property leaves the group. Editing a
 value keeps the label. Displayed labels are left out of the
 information-not-shown dialog.
 

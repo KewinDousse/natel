@@ -550,6 +550,8 @@ ADR 036 amends this for addresses.
 **Consequences.** Labels show on their field rather than among the
 information not shown, and survive every save.
 
+Amended by ADR 084 for a group shared with another property.
+
 ## 031 — Bound upload reads with a total budget in the official Caddy image
 
 **Context.** Incomplete HTTP/1.1 uploads could outlive Caddy 2.11.7's body
@@ -695,6 +697,8 @@ Any other gets a new `ADR`: an `ADR` left, in its group or another, may be
 another address's, regrouped or added elsewhere, or removed by the user.
 So does one whose `X-ABADR` changed elsewhere with its country: its old
 group keeps that `X-ABADR` and the label, which shows twice on the card.
+
+Amended by ADR 084 for phones, e-mails and websites.
 
 ## 037 — Addresses open in the map the settings choose
 
@@ -1836,6 +1840,8 @@ in the same group as a phone, an e-mail or a website still loses its label
 when the user chooses a type for that one (ADR 030). Dates in other
 properties, such as `X-ANNIVERSARY`, stay among the information not shown.
 
+Amended by ADR 084 for a date sharing a group.
+
 ## 081 — A new workaround reads malformed data as meant and repairs it when the user edits it
 
 **Context.** Cards hold lines that break their RFC or a client's convention:
@@ -1918,3 +1924,22 @@ would be manual work for those installs.
 An operator who edits `natel.caddy` loses the edits at the next update. A new
 global option Natel needs still has to be added by hand in a Caddy that
 serves other sites.
+
+## 084 — A phone, e-mail or website leaves a shared group rather than its label
+
+**Context.** Choosing a type for a phone, an e-mail or a website removes the
+`X-ABLABEL` of its group (ADR 030). When another property is in that group,
+such as an `X-ABDATE` or an `X-ABRELATEDNAMES`, it loses its label too, though
+the user never edited it, against ADR 005. ADR 036 prevents this for
+addresses only.
+
+**Decision.** When the user chooses a type for a phone, an e-mail or a
+website that shares its group with another property, shown or not, Natel moves
+the edited property to a group of its own and leaves the `X-ABLABEL` with the
+others. Once no other property is left in the group, the `X-ABLABEL` goes.
+This amends ADR 030, 036 and 080.
+
+**Consequences.** The edited property no longer shares a group with
+properties a client may have meant to go with it. When the others are ones
+Natel doesn't show, the label stays on the card among the information not
+shown.

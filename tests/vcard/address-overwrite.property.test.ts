@@ -428,8 +428,8 @@ type Check = {
   baseCodes: Map<string, string>;
   out: string;
   written: Written[];
-  /** Groups whose label this save drops with a phone's, e-mail's or website's type (ADR 030). */
-  dropped: Set<string>;
+  /** Indices whose label this save drops with their type (ADR 030), by property name. */
+  dropped: Map<string, Set<number>>;
   /** Indices whose TYPE this save may rewrite, by property name. */
   retyped: Map<string, Set<number>>;
 };
@@ -501,9 +501,8 @@ function check({ baseLines, baseCodes, out, written, dropped, retyped }: Check):
     }
     // P3: it shows the label it is saved with.
     const shown = field?.label;
-    const saved = line.group !== undefined && dropped.has(line.group) ? undefined : label;
-    if (shown !== saved) {
-      problems.push(`P3 address ${i} (${owner}) shows label ${shown}, expected ${saved}`);
+    if (shown !== label) {
+      problems.push(`P3 address ${i} (${owner}) shows label ${shown}, expected ${label}`);
     }
   });
 
@@ -516,9 +515,10 @@ function check({ baseLines, baseCodes, out, written, dropped, retyped }: Check):
         const params = retyped.get(name)?.has(j)
           ? l.params.replace(/;TYPE=[^;:]*/gi, "")
           : l.params;
-        const drops = dropping && l.group !== undefined && dropped.has(l.group);
-        const label = drops ? undefined : labelOf(lines, l.group);
-        return `${l.group ?? ""}.${name}${params}:${l.value} [${label ?? ""}]`;
+        // It may leave a group it shares, whose other properties keep theirs.
+        const drops = dropped.get(name)?.has(j) === true;
+        const label = drops && dropping ? undefined : labelOf(lines, l.group);
+        return `${drops ? "*" : (l.group ?? "")}.${name}${params}:${l.value} [${label ?? ""}]`;
       });
   const names = new Set(
     [...baseLines, ...outLines]
@@ -548,31 +548,22 @@ function check({ baseLines, baseCodes, out, written, dropped, retyped }: Check):
   return problems;
 }
 
-/** Groups whose label the save drops with a phone's, e-mail's or website's type. */
-function droppedGroups(
+/** The phones, e-mails and website whose label the save drops with their type. */
+function droppedLabels(
   base: Contact,
   draft: ContactDraft,
   take: (f: "tel" | "email" | "url") => boolean,
 ) {
-  const dropped = new Set<string>();
-  const groupParam = (params: Record<string, string | string[]> | undefined) => {
-    const group = params?.group ?? params?.GROUP;
-    return typeof group === "string" ? group.toLowerCase() : undefined;
-  };
-  for (const [key, list] of [
-    ["tel", draft.tel],
-    ["email", draft.email],
-  ] as const) {
+  const dropped = new Map<string, Set<number>>();
+  for (const key of ["tel", "email"] as const) {
     if (!take(key)) continue;
-    for (const field of list) {
-      const group = groupParam(field._orig.params);
-      if (field._orig.label !== undefined && field.type !== "label" && group) dropped.add(group);
-    }
+    const indices = draft[key].flatMap((field, index) =>
+      field._orig.label !== undefined && field.type !== "label" ? [index] : [],
+    );
+    dropped.set(key.toUpperCase(), new Set(indices));
   }
-  const url = base.fields.urlField;
-  if (take("url") && url?.label !== undefined && draft.urlType !== "label") {
-    const group = groupParam(url.params);
-    if (group) dropped.add(group);
+  if (take("url") && base.fields.urlField?.label !== undefined && draft.urlType !== "label") {
+    dropped.set("URL", new Set([0]));
   }
   return dropped;
 }
@@ -635,7 +626,7 @@ function runCase(seed: number): string[] {
             const owner = source?.owner ?? "?";
             return { owner, source, read: base.codes.get(owner), adr, label: adr.label };
           });
-    const dropped = droppedGroups(contact, draft, take);
+    const dropped = droppedLabels(contact, draft, take);
     const out = serialise(applyDraft(contact, draft, dirty));
     const retyped = retypedOf(actions, take);
     report(

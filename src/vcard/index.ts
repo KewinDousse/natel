@@ -22,12 +22,12 @@ import {
   addPropertyWithValue,
   appleLabelOf,
   appleLabelProperty,
-  dropAppleLabel,
   freeGroup,
   groupOf,
   labelledField,
   nValueToStruct,
   propertyToField,
+  removeAppleLabel,
   replacePropertiesInPlace,
   valueText,
   versionOf,
@@ -671,14 +671,6 @@ export function serialise(contact: Contact): string {
 
   // --- Update ADR properties, each in place ---
   updateAddressProperties(raw, fields.adr);
-  // After the addresses, which compare their labels with the card's.
-  for (const field of [...fields.tel, ...fields.email]) {
-    if (field.dropLabel) dropAppleLabel(raw, field.params?.group ?? field.params?.GROUP);
-  }
-  if (fields.urlField?.dropLabel) {
-    const prop = raw.getFirstProperty("url");
-    if (prop) dropAppleLabel(raw, groupOf(prop));
-  }
 
   // --- Update BDAY (first property only) ---
   updateBdayProperty(raw, fields.bday);
@@ -691,6 +683,8 @@ export function serialise(contact: Contact): string {
 
   // --- Update URL (first property only) ---
   const url = raw.getFirstProperty("url");
+  // Before a cleared website goes, which would leave its label to the next one.
+  if (url && fields.urlField?.dropLabel) removeAppleLabel(raw, url);
   updateFirstStringProperty(raw, "url", fields.url);
   const editedUrl = url
     ? raw.getAllProperties("url").includes(url)
@@ -706,6 +700,19 @@ export function serialise(contact: Contact): string {
         if (isTypeKey(key)) setParameter(editedUrl, key, value);
       }
     }
+  }
+
+  // --- Drop the labels of retyped phones and e-mails ---
+  // Once the addresses and the website are written: a group one of them left isn't shared.
+  for (const [name, edited] of [
+    ["tel", fields.tel],
+    ["email", fields.email],
+  ] as const) {
+    const props = raw.getAllProperties(name);
+    edited.forEach((field, index) => {
+      const prop = props[index];
+      if (field.dropLabel && prop) removeAppleLabel(raw, prop);
+    });
   }
 
   // --- Update NOTE (first property only) ---

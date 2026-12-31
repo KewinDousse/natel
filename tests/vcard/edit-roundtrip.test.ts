@@ -1585,7 +1585,7 @@ describe("ADR: a label this save drops with another property's type", () => {
       "",
     ].join("\r\n");
 
-  it("drops it for an address sharing an e-mail's group, which stays put", () => {
+  it("keeps it for an address whose group an e-mail leaves by picking a type", () => {
     const contact = parse(
       card("item1.EMAIL:a@example.org", "item1.ADR:;;Rue A;;;;", "item1.X-ABLABEL:Chalet"),
     );
@@ -1596,7 +1596,8 @@ describe("ADR: a label this save drops with another property's type", () => {
     });
     const out = serialise(applyDraft(contact, draft));
     expect(out).toContain("ITEM1.ADR:;;Rue A;;;;");
-    expect(out).not.toContain("X-ABLABEL");
+    expect(out).toContain("ITEM1.X-ABLABEL:Chalet");
+    expect(out).toContain("ITEM2.EMAIL;TYPE=work:a@example.org");
   });
 
   it("moves an address picking a type out of a website's group, whose label goes", () => {

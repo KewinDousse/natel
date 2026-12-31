@@ -28,12 +28,10 @@ import {
   addressCodesOf,
   appleLabelOf,
   componentText,
-  dropAppleLabel,
   groupOf,
-  moveToFreeGroup,
   N_KEYS,
+  removeAppleLabel,
   setAppleLabel,
-  sharesLabel,
   writtenValue,
 } from "./fields";
 import { setParameter } from "./joined-types";
@@ -256,16 +254,12 @@ function writeAddress(prop: RawProperty, adr: VCardAddressField): void {
   if (JSON.stringify(prop.getFirstValue()) !== JSON.stringify(value)) prop.setValue(value);
 }
 
-/**
- * Gives the address the label it is saved with. A group shared with another
- * property keeps its label: the address moves out of it instead.
- */
+/** Gives the address the label it is saved with. */
 function writeAddressLabel(raw: RawComponent, prop: RawProperty, adr: VCardAddressField): void {
   const label = savedLabelOf(adr);
   if (appleLabelOf(raw, prop) === label) return;
   if (label !== undefined) setAppleLabel(raw, prop, label);
-  else if (sharesLabel(raw, prop)) moveToFreeGroup(raw, prop);
-  else dropAppleLabel(raw, groupOf(prop));
+  else removeAppleLabel(raw, prop);
 }
 
 /** Reconstruct a BDAY date string from year/month/day parts. */
