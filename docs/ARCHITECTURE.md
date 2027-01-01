@@ -42,9 +42,9 @@ configuration and `natel-session`:
 The Dockerfile builds the app and `natel-session`, and copies them with the
 official Caddy binary onto Alpine (ADR 033).
 
-Measured on 2026-10-15 (linux/amd64): 26 MB compressed (gzip of `docker
-save`), 70 MB unpacked, of which the app is 1 MB and `natel-session` 7 MB;
-about 16 MB of RAM at rest in a fresh container.
+Measured on 2027-01-01 (0.9.0, linux/amd64): 30 MB compressed (the layers
+in the registry), 77 MB unpacked, of which the app is 2 MB and
+`natel-session` 8 MB; about 16 MB of RAM at rest in a fresh container.
 The [natel.app](https://natel.app) home page quotes the compressed size and
 the RAM at rest: update it with each new measurement.
 
