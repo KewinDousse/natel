@@ -72,7 +72,7 @@ README header that follows GitHub's light/dark theme:
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/readme/banner-dark-en.png">
-  <img alt="Natel: edit your self-hosted contacts from any browser." src="docs/brand/readme/banner-light-en.png">
+  <img alt="Natel: the contact editor your CardDAV server is missing." src="docs/brand/readme/banner-light-en.png">
 </picture>
 ```
 
@@ -83,10 +83,10 @@ Neither carries the subline: a shared preview is often shown at a third of its s
 ## Tagline
 | | |
 |---|---|
-| Headline | Edit your self-hosted contacts from any browser. |
+| Headline | The contact editor your CardDAV server is missing. |
 | Subline | A directory for your contacts, on your own server. |
 
-The headline says what Natel does and who it is for, people who host their contacts themselves; the README banners and the social images carry it, in Work Sans Bold. The subline is the app's own `tagline` (`src/i18n/`), the only line the sign-in panel shows, since whoever reads it already uses Natel.
+The headline says what Natel is and who it is for, people who already run a CardDAV server; the README banners and the social images carry it, in Work Sans Bold. The subline is the app's own `tagline` (`src/i18n/`), the only line the sign-in panel shows, since whoever reads it already uses Natel.
 
 ## Regenerating
 The README banners and the social images (not the avatar) are rendered by `pnpm brand:images` (`scripts/brand-images.ts`), with Playwright: the text is set live in Work Sans, the favicon and the wordmark come from `favicon/` and `logo/`. The headline is in that script, so new wording needs no redrawing. A language given a headline there gets its own banners and `og:image`; GitHub's social preview stays in English, like the README.
