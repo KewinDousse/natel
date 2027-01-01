@@ -1,4 +1,0 @@
-{
-  "type": "Fixed",
-  "text": "A contact whose birthday is a dash and digits, such as `BDAY:-19`, can be saved again: the birthday shows as text and stays as written until it is edited."
-}

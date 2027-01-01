@@ -1,4 +1,0 @@
-{
-  "type": "Upgrade notes",
-  "text": "Without Docker, copy the new `natel.caddy` beside Natel's `Caddyfile`, or Caddy doesn't start; a Caddyfile that holds a copy of Natel's site should import that file instead: see [bare metal](docs/bare-metal.md#in-a-caddy-that-serves-other-sites)."
-}

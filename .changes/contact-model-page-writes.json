@@ -1,4 +1,0 @@
-{
-  "type": "None",
-  "text": "Internal refactor: the contact page changes, copies and creates cards through the queries, and Biome refuses its imports of the CardDAV or vCard modules, with no change to Natel itself."
-}

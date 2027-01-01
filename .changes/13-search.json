@@ -1,4 +1,0 @@
-{
-  "type": "Added",
-  "text": "Search shows under the name the email, number or organisation it found when the row doesn't show it, and when the chosen group has no match but the rest of the address book does, offers to search in all groups."
-}

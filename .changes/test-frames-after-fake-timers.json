@@ -1,4 +1,0 @@
-{
-  "type": "None",
-  "text": "Fixes a unit test that broke a later one with recent jsdom versions; nothing changes for users or operators."
-}

@@ -6,6 +6,73 @@ Notable changes to Natel. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-01
+
+### Upgrade notes
+
+- Phone numbers are no longer read as Swiss: Local now leaves out the country code only for numbers from the default country, which each user chooses under Settings → Contact details.
+- Without Docker, copy the new `natel.caddy` beside Natel's `Caddyfile`, or Caddy doesn't start; a Caddyfile that holds a copy of Natel's site should import that file instead: see [bare metal](docs/bare-metal.md#in-a-caddy-that-serves-other-sites).
+- A bare-metal install that merged Natel's Caddyfile into its own configuration needs the new `persist_config off` global option: see [bare metal](docs/bare-metal.md#the-session-secret-stays-off-the-disk).
+- Building `natel-session` from source now needs Go 1.27.5 or later; installations that run the Docker image have nothing to do.
+
+### Added
+
+- Behind an SSO proxy such as Authentik, Natel can sign users in from the header naming them, mapped to CardDAV accounts in a file, instead of asking for a password: see [Sign-in from an SSO proxy](docs/deployment.md#sign-in-from-an-sso-proxy).
+- A contact's page shows its wedding anniversary and other dates, such as those added in Apple Contacts, with their label; they can't be edited yet.
+- A contact can be exported as a .vcf file from a new menu behind three dots on its page; Move to another address book and Delete contact are now in that menu instead of the edit form.
+- Search shows under the name the email, number or organisation it found when the row doesn't show it, and when the chosen group has no match but the rest of the address book does, offers to search in all groups.
+- Settings add a default country for phone numbers stored without a country code, and an As stored phone format.
+
+### Changed
+
+- The interface looks lighter: less bold text, grey buttons without outlines, paler lines and selection, smaller letters in the list, and on a computer, a warm off-white behind the open contact.
+- A contact's page gives the name and photo more room, lines its copy buttons up at the right edge, and shows a long email address or website in full instead of cutting it.
+- The A–Z index marks in red the letter you are at, runs along the list's whole height on a computer, and has the letters of other alphabets for the names that use them, such as А to Я for names in Russian.
+- A new contact opens ready to type, with the cursor in the name and a phone and an email field already there, and the page of a contact that has neither offers to add one.
+- A phone number you add is a mobile by default, instead of "Other".
+- When your session expires while you edit a contact, a button opens the sign-in page in a new tab, so you can come back to the form and save.
+- The settings have wider menus that show each choice in full, a cross that closes them on a computer, a switch for the creation and modification dates, and a "Group format" section in place of "Address books".
+- Every dialog has its main action on the right, or on top on a phone, the edit conflict dialog no longer has a cross in its corner, and the dialog that moves a contact names it.
+- The contact list is sorted in the order of your browser's language, so Å comes after Z in Swedish.
+- Natel shows in English instead of French when the browser asks for neither, for example when it is set to German only.
+- Addresses in the United States, Canada, the United Kingdom and Australia show and copy in their country's order, such as New York, NY 10001.
+- A link to a contact or a page that doesn't exist now leads to a page with a link back to your contacts, and an unknown page says so in your language.
+- The user guide opens on GitHub in another tab instead of inside Natel, so reading it needs access to GitHub.
+- natel.app now counts release checks, without identifying installations; `NATEL_UPDATE_CHECKS=false` turns them off.
+- The Docker image runs on Alpine 3.24, the release the official Caddy image is built on, with Alpine's current package updates.
+
+### Removed
+
+- The "Label position" setting is gone: a contact's labels, such as Mobile or Work, always follow the screen width, even if you had chosen Left or Above.
+
+### Fixed
+
+- A tab left open while someone else signs in to Natel in the same browser now reloads on the new account at its next request, dropping its unsaved edits, instead of showing or saving the previous account's contacts (a tab opened before the upgrade needs one reload).
+- A contact whose card writes a type or an encoding without its name, as vCard 2.1 allows in `TEL;HOME:`, now opens, shows all its types, and keeps them when you save.
+- A contact whose phone, email or address repeats `TYPE` with a list, such as `TYPE=pref;TYPE=work,cell`, now opens.
+- Saving a contact no longer rewrites the capitalisation or spacing of its name, such as "JOHN DOE" written as "John Doe", when the edit leaves the first and last names alone.
+- Saving a contact no longer changes the parts, types or labels of a property it does not edit when another app wrote them with backslashes or quotes, such as `work` dropped from `TYPE="home",work`.
+- Choosing another type for a phone, an e-mail or a website no longer deletes the label of another detail in the same vCard group, such as an anniversary.
+- A birthday without a year whose card joins Apple's marker to `VALUE` with a comma, as in `BDAY;VALUE=DATE,X-APPLE-OMIT-YEAR=1604:1604-05-03`, now shows without the year 1604, and saving another field no longer drops the marker.
+- Saving another field no longer rewrites a birthday that is not a date, such as `BDAY:Mai 1987`.
+- A contact whose birthday is a dash and digits, such as `BDAY:-19`, can be saved again: the birthday shows as text and stays as written until it is edited.
+- A birthday whose `VALUE` holds something unknown, such as `BDAY;VALUE=DATE,X-OTHER=1:1987-05-03`, now shows as a date in every vCard version, and saving another field no longer drops that part.
+- A contact whose card holds a `VALUE` parameter with an escaped line break, such as `TEL;VALUE=a^nb:1`, still opens after a save, and one with a quoted `:` keeps its value.
+- Saving a contact whose card holds a nested card, such as a vCard 2.1 `AGENT`, no longer adds a `VALUE` parameter to the details in or after the nested card, cuts a note there at its first comma or garbles a time zone there.
+- Saving another field no longer changes a line with `VALUE=UTC-OFFSET`, such as `TZ;VALUE=UTC-OFFSET:Europe/Zurich`, which was cut to `Europe/`, and a contact with such a note or phone number in words opens again.
+- A phone or email added to a contact and left empty is no longer saved, and an empty one already on a card no longer shows in the list or on the contact's page.
+- On phones, going back to the list finds it where you left it, and on a computer, a contact opened from a link shows in the middle of the list instead of at its edge.
+- Pressing Esc in the address book or group menu closes only the menu, not the contact being edited.
+- On a phone, the postcode field opens a keyboard with letters, for postcodes such as SW1A 2AA.
+- On a computer, Natel no longer asks you to select a contact when there is no address book, or when it is empty or could not be loaded.
+- Saving another field no longer drops a parameter written without a value, last among a line's parameters, when an earlier one holds a quote, as in `TEL;X-A=a"b;VOICE:1`.
+- In the settings, "Check for updates" has the same size as the other buttons.
+
+### Security
+
+- Caddy no longer writes its config to disk (`caddy/autosave.json` in its config folder, in the image and bare metal), where the secret it shares with `natel-session` let anyone who could read the file while Natel ran trade a session cookie for the CardDAV password.
+- `natel-session` is built with Go 1.27.5, which fixes four Go flaws in code it uses; the one with a practical effect concerns release checks, on by default, behind an HTTPS proxy, where an HTTP/2 connection could be reused for another host.
+
 ## [0.8.0] - 2026-11-29
 
 ### Changed
