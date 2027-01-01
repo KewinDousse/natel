@@ -1,4 +1,0 @@
-{
-  "type": "Changed",
-  "text": "The Docker image runs on Alpine 3.24, the release the official Caddy image is built on, with Alpine's current package updates."
-}

@@ -1,4 +1,0 @@
-{
-  "type": "None",
-  "text": "Checks the format of architecture decision records in CI; nothing changes for users or operators."
-}

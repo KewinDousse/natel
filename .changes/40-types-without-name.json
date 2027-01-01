@@ -1,4 +1,0 @@
-{
-  "type": "Fixed",
-  "text": "A contact whose card writes a type or an encoding without its name, as vCard 2.1 allows in `TEL;HOME:`, now opens, shows all its types, and keeps them when you save."
-}
