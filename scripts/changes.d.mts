@@ -1,12 +1,5 @@
 export type ChangeType =
-  | "Upgrade notes"
-  | "Added"
-  | "Changed"
-  | "Deprecated"
-  | "Removed"
-  | "Fixed"
-  | "Security"
-  | "None";
+  "Upgrade notes" | "Added" | "Changed" | "Deprecated" | "Removed" | "Fixed" | "Security" | "None";
 export type ChangeNote = { type: ChangeType; text: string };
 export function assemble(
   changelog: string,

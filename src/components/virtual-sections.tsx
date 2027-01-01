@@ -46,8 +46,7 @@ export const LIST_TOOLBAR_ID = "list-toolbar";
 export type ContactListHandle = { reveal: (contactId: string) => void };
 
 type Slot =
-  | { kind: "gap"; size: number; key: string }
-  | { kind: "row"; contact: Contact; key: string };
+  { kind: "gap"; size: number; key: string } | { kind: "row"; contact: Contact; key: string };
 
 // Each section's `border-t py-2`, modelled as an item before its rows so that
 // offsets match the page without mounting anything.

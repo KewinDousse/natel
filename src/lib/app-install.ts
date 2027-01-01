@@ -5,9 +5,7 @@
  */
 
 export type InstallWay =
-  | { kind: "prompt"; install: () => Promise<void> }
-  | { kind: "share" }
-  | null;
+  { kind: "prompt"; install: () => Promise<void> } | { kind: "share" } | null;
 
 /** Chromium's `beforeinstallprompt` event, which the DOM types lack. */
 type InstallPromptEvent = Event & { prompt: () => Promise<unknown> };

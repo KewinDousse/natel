@@ -13,7 +13,7 @@
  * ones, and `FUZZ_SEED=<seed>` replays a run.
  */
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyDraft, buildDraft } from "../../src/lib/contact-edit";
 import { type DraftAction, draftReducer } from "../../src/lib/draft-reducer";
@@ -345,8 +345,8 @@ const LONE_SURROGATE = /\p{Cs}/u;
 describe("generated cards through the round trip", () => {
   it(
     `keep every property, parameter and group over ${RUNS} cards`,
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(card, (generated) => {
           const text = render(generated);
           const saved = serialise(parse(text));
@@ -363,8 +363,8 @@ describe("generated cards through the round trip", () => {
 
   it(
     `change only the edited property over ${RUNS} cards`,
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(edited, ([generated, edit]) => {
           const { action, property } = edit;
           const at = editedLine(generated.lines, edit);
