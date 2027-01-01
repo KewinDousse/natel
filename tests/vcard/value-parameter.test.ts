@@ -74,13 +74,15 @@ describe.each(["2.1", "3.0", "4.0", ""])(
   },
 );
 
-describe.each(["4.0", ""])(
+describe.each(["3.0", "4.0", ""])(
   "a birthday whose VALUE needs escaping or quotes, version '%s'",
   (version) => {
     it.each([
       ["BDAY;VALUE=a^nb:1987-05-03", "BDAY;VALUE=A^nB:1987-05-03"],
       ['BDAY;VALUE="a:b":1987-05-03', 'BDAY;VALUE="A:B":1987-05-03'],
       ['BDAY;VALUE="a;b":Mai', 'BDAY;VALUE="A;B":Mai'],
+      ['BDAY;VALUE=a"b:ab', "BDAY;VALUE=A^'B:ab"],
+      ['BDAY;VALUE=a"b;X-A=1:1987-05-03', "BDAY;X-A=1;VALUE=A^'B:1987-05-03"],
     ])("saves %s as %s, save after save", (line, saved) => {
       const text = card(version, [line]);
       expect(unfolded(savedTwice(text))).toContain(saved);
@@ -104,6 +106,11 @@ describe.each(["3.0", "4.0"])("a %s line with a parameter without a value", (ver
 });
 
 describe("a nested card", () => {
+  it("keeps a birthday's VALUE that holds a quote, in a 3.0 card", () => {
+    const nested = ["AGENT:", "BEGIN:VCARD", "FN:Bob", 'BDAY;VALUE=a"b:ab', "END:VCARD"];
+    expect(unfolded(savedTwice(card("3.0", nested)))).toContain("BDAY;VALUE=A^'B:ab");
+  });
+
   it("keeps a VALUE that needs quotes, save after save", () => {
     const nested = [
       "AGENT:",

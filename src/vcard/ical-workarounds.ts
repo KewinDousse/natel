@@ -1117,7 +1117,7 @@ function flattenRepeatedParameters<T extends readonly unknown[]>(jCal: T): T {
  * date-time with one, and drops its `VALUE`. A save of another field would
  * then cut `VALUE=DATE,X-APPLE-OMIT-YEAR=1604`, a marker some cards join with
  * a comma, down to `VALUE=DATE`, and add `VALUE=DATE` to `BDAY:Mai 1987`.
- * Hold each such `BDAY` as its line states. See DECISIONS.md 078 and 086.
+ * Hold each such `BDAY` as its line states. See DECISIONS.md 078, 086 and 090.
  */
 function holdBirthdaysAsStated<T extends readonly unknown[]>(jCal: T, vcard3: boolean): T {
   const [, properties, components] = jCal;
@@ -1152,9 +1152,8 @@ function holdBirthdaysAsStated<T extends readonly unknown[]>(jCal: T, vcard3: bo
 function holdBirthdayAsStated(property: unknown[], written: WrittenValue | undefined): void {
   const codecs = ICAL.design.vcard3.value as Record<string, DateCodec | undefined>;
   const noDate = (type: string, value: string) => codecs[type]?.[READS_AS_DATE]?.(value) === false;
-  // A `VALUE` that needs quotes is one ical.js would write without them.
-  const stated =
-    written && WRITABLE_TYPE.test(written.type) ? written.type.toLowerCase() : undefined;
+  // An empty `VALUE` states no type.
+  const stated = written?.type ? written.type.toLowerCase() : undefined;
   if (written && stated !== undefined && !Object.hasOwn(codecs, stated)) {
     property.splice(2, Infinity, stated, written.value);
     return;

@@ -2018,8 +2018,9 @@ ical.js writes a `VALUE` and a parameter name in upper case, so
 `VALUE=date,x-other=Ab` is saved as `VALUE=DATE,X-OTHER=AB`, and it leaves
 out a `VALUE` that names the property's default type. In a 3.0 card, Natel's
 save still drops a birthday's `VALUE` that needs quotes, one holding `:`,
-`;`, `"` or a line break. A 3.0 birthday that is a date is still typed by
-its value: `BDAY:1987-05-03` is saved as `BDAY;VALUE=DATE:19870503`.
+`;`, `"` or a line break. This is amended by ADR 090. A 3.0 birthday that is
+a date is still typed by its value: `BDAY:1987-05-03` is saved as
+`BDAY;VALUE=DATE:19870503`.
 
 ## 087 — A save writes `VALUE` escaped and quoted like any other parameter
 
@@ -2043,7 +2044,7 @@ saved card:
 reads the same. ical.js still writes `VALUE` in upper case, and a caret or a
 quote written without its escape is saved escaped, as in any other parameter:
 `VALUE=a^b` becomes `VALUE=A^^B`. The limits of ADR 086 on a 3.0 birthday
-whose `VALUE` needs quotes stay.
+whose `VALUE` needs quotes stay. ADR 090 amends this.
 
 ## 088 — A date that opens with a single `-` is no date
 
@@ -2079,3 +2080,22 @@ type when its `VALUE` is `utc-offset`, as when it is `integer`, `float` or
 even when the note is not edited. RFC 6350 doesn't allow that type there. In a
 3.0 card, ical.js still writes `TZ` without a `VALUE` that names its default
 type, and a birthday stays typed as ADR 012 and 086 say.
+
+## 090 — A 3.0 birthday keeps a `VALUE` that needs quotes
+
+**Context.** ADR 086 keeps the `VALUE` of a birthday that names no value type
+ical.js knows, except in a 3.0 card when it holds `:`, `;`, `"` or a line
+break: ical.js then wrote it as a line no client reads. Since ADR 087 the save
+writes such a `VALUE` escaped and quoted, yet a save of another field still
+turned `BDAY;VALUE=a"b:ab` into `BDAY:ab` (#87).
+
+**Decision.** Amending ADR 086 and 087, Natel's save of another field keeps
+the `VALUE` of a 3.0 birthday that names no value type ical.js knows, whatever
+characters it holds, with its value as written, in a nested card too. The
+`VALUE` is written as ADR 087 says. An empty `VALUE` names no type: such a
+birthday stays typed by its value (ADR 012).
+
+**Consequences.** A date under such a `VALUE` stays as the card wrote it:
+`BDAY;VALUE=a"b:1987-05-03` was saved as `BDAY;VALUE=DATE:19870503`, which any
+client reads, and is now saved as `BDAY;VALUE=A^'B:1987-05-03`. A 3.0 birthday
+with an empty `VALUE` is still saved with the type of its value.

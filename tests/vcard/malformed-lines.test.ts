@@ -145,11 +145,13 @@ describe.each(["3.0", "4.0"])("a %s birthday whose VALUE names no value type", (
   });
 });
 
-describe("a 3.0 birthday whose VALUE needs quotes", () => {
-  it.each(['BDAY;VALUE="a:b":1987-05-03', "BDAY;VALUE=a^nb:1987-05-03"])(
-    "drops the VALUE of %s rather than write a line no client reads",
+describe("a 3.0 birthday whose VALUE is empty", () => {
+  it.each(["BDAY;VALUE=:1987-05-03", 'BDAY;VALUE="":1987-05-03'])(
+    "types %s by its value, as a birthday without VALUE",
     (line) => {
-      expect(savedTwice(card("3.0", [line]))).toContain("BDAY;VALUE=DATE:19870503");
+      const text = card("3.0", [line]);
+      expect(savedTwice(text)).toContain("BDAY;VALUE=DATE:19870503");
+      expect(parse(text).fields.bday).toMatchObject({ year: 1987, month: 5, day: 3 });
     },
   );
 });

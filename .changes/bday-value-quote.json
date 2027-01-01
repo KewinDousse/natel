@@ -1,0 +1,4 @@
+{
+  "type": "Fixed",
+  "text": "In a vCard 3.0 card, saving another field no longer drops a birthday's `VALUE` parameter that holds a quote, a `:`, a `;` or an escaped line break, as in `BDAY;VALUE=a\"b:ab`."
+}
