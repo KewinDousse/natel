@@ -143,13 +143,13 @@ The backlog is the open issues of `KewinDousse/natel`, in this order:
    then by `effort:` label (S, M, L), a missing label sorting last;
 4. then the lowest number.
 
-Pull requests, issues in « Later », in another milestone or in none, and
-issues of any other repository are not steps, whoever opened them, unless
-the maintainer asks the session for one. Milestones and the `data`,
-`impact:`, `effort:` and `config:breaking` labels are the maintainer's
-triage: a session never changes them unless asked. Refer to an issue as
-`KewinDousse/natel#N`, never with a closing keyword: an issue is closed by
-hand once its change is on `KewinDousse/natel`'s `main`. Run `gh issue`
+Pull requests, and issues in « Later », in another milestone or in none,
+are not steps, whoever opened them, unless the maintainer asks the session
+for one. Milestones and the `data`, `impact:`, `effort:` and
+`config:breaking` labels are the maintainer's triage: a session never
+changes them unless asked. Refer to an issue as `KewinDousse/natel#N`,
+never with a closing keyword: the maintainer closes issues by hand, so an
+open one whose whole change is already merged is not a step. Run `gh issue`
 with `--repo KewinDousse/natel`.
 
 Take the first issue in that order, and read its comments and the pull
